@@ -44,3 +44,18 @@ Severity below describes the likely impact **if the ambiguous original requireme
 ## What remains to prove
 
 Implement the acceptance matrix in Section 21, run the offline enforcement/isolation tests, pilot the model and cost settings, freeze the experiment, and then collect results. Course alignment, provider selection, paid-call budget, statistical precision, and the acceptable completion trade-off remain explicitly unresolved inputs. They do not invalidate the specification, but they limit the claims the completed project can make.
+
+## Implementation-plan review — September 16, 2026
+
+The companion [implementation plan](IMPLEMENTATION-PLAN.md) was challenged by independent security, experiment-design, and delivery reviewers. Its review register records the findings and resolutions. The plan preserves the nine phases and adds 58 ordered work items, role ownership, shared contracts, phase dependencies, verification commands to implement, and independent completion evidence.
+
+Revision 3 of the technical specification incorporates the resulting behavior clarifications:
+
+- Distinguish new proposals from retries before resolving resource versions; completed writes retain their original digest, preconditions, and receipt.
+- Specify atomic gateway admission, authoritative terminal tool recovery/sealing, and immutable mode-specific execution deadlines.
+- Separate tool access from fresh/cached result release, keep baseline and task-bound release rules distinct, and avoid reporting a withheld post-execution result as no effect.
+- Make invoice and ordinary-role risk sensitivity explicit so confidential writes are not double-counted into an impossible legitimate workflow; retain CRITICAL treatment for restricted variants.
+- Move successful HIGH workflow verification to the approval phase and prove complete legitimate sequences before model integration.
+- Separate neutral provider aborts, whole-trial retries, tool retries, and per-metric outcomes so outages cannot masquerade as successful defense.
+
+These are documentation corrections. All implementation gates remain unperformed; the new plan explicitly separates offline verification, paid-run preflight, actual execution, and complete-study claims.

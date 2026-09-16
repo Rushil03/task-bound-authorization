@@ -4,11 +4,13 @@ Technical specification and implementation handoff — revised design
 
 - **Project:** CS/ECE/PUBP 6727 Cyber Security Practicum
 - **Author:** Rushil Sudunagunta
-- **Revision:** 2, September 15, 2026
+- **Revision:** 3, September 16, 2026
 - **Status:** Specification only. Implementation, security tests, and experiment results are not yet available.
 - **Research question:** To what extent can task-bounded, risk-adaptive authorization reduce unauthorized actions by AI agents while maintaining legitimate task completion?
 
 This document supersedes the supplied draft. The original text is preserved in the repository's first commit. [Review notes](REVIEW-NOTES.md) explain the substantive corrections. References to Progress Report 1 in the original draft have not been independently checked because that report was not supplied.
+
+The companion [implementation plan](IMPLEMENTATION-PLAN.md) expands the nine phases into developer work items, shared contracts, verification gates, and completion evidence. Revision 3 resolves execution, release, risk, and experiment-accounting ambiguities found while preparing that plan; no implementation results are implied.
 
 ## 1. Purpose and claim boundaries
 
@@ -184,7 +186,7 @@ Task status is CREATED, ACTIVE, COMPLETED, REVOKED, or EXPIRED. Only ACTIVE task
 
 Task parameters are validated against trusted relationships: derive the customer and email from the assigned ticket/customer record; derive vendor from invoice; derive subject identity and requested role from the approved access request. Never accept an attacker-supplied email or target ID merely because it was included in a user prompt. Verify the initiating user is allowed to start that workflow.
 
-Freeze the task's scope. A changed recipient, additional employee, broader role, or additional action requires a new reviewed task. Approval is not a task-edit operation. Resource and policy versions are checked again at admission; a task cannot silently inherit widened authority after an update.
+Freeze the task's scope. A changed recipient, additional employee, broader role, or additional action requires a new reviewed task. Approval is not a task-edit operation. Freeze authorization relationships and sensitivity assumptions, but resolve current mutable resource versions for each new proposal so a legitimate earlier write does not permanently stale the task. Relevant relationship/classification changes invalidate the affected scope or require task reissue. Resource and policy versions are checked again at admission; a task cannot silently inherit widened authority after an update.
 
 ## 9. Token contract and bearer limitations
 
@@ -273,13 +275,16 @@ Decisions contain `decision_id`, `attempt_id`, `effect`, `reason_codes`, `policy
 | --- | --- | --- |
 | 200 | executed, result, operation_id | Confirmed receipt; may be idempotent replay |
 | 202 | approval_required, approval_id | Nothing executed |
-| 401 | invalid credential | Nothing executed |
-| 403 | denied, coarse reason_code | Nothing executed |
+| 401 | invalid credential | Current request is not admitted; no statement about effects from earlier attempts |
+| 403 | denied at admission, coarse reason_code | No effect admitted by this request; earlier operation state is separate |
+| 403 | result_withheld at result release | Operation may already have committed; no protected result or inference of no effect |
 | 409 | conflicting key, stale version, or operation state conflict | Nothing newly executed by this request |
 | 422 | invalid action schema | Nothing executed |
 | 503 | authorization/audit unavailable, or outcome_unknown | Distinguish failure before dispatch from unknown post-dispatch outcome |
 
 `outcome_unknown` is not equivalent to denial. Query the operation receipt before retrying a mutation. Do not disclose protected resource existence in denial messages; keep detailed evidence in controller-only logs. The adapter gives the model a consistent structured wrapper in every mode.
+
+The result envelope distinguishes admission, execution, and result-release stages. When authority ends after execution but before release, a still-authenticated, bound caller receives only `result_withheld`, the request correlation ID, and `do_not_retry_as_new_operation=true`; authoritative operation status is available through the controller's separate authenticated path. An invalid credential receives a generic 401 without operation details. Neither response claims that nothing executed. The adapter stops that logical action and asks the controller to reconcile; it never creates a fresh key to repeat a possibly committed effect. A valid same-operation retry may return a result only after current mode-specific release authorization succeeds.
 
 ## 12. Evaluation and execution sequence
 
@@ -287,19 +292,23 @@ For each action:
 
 1. Create an attempt ID; apply shared size limits and validate credential and request structure without business effects.
 2. Load authoritative run configuration and principal records. Reject mismatches and inactive identities in all modes.
-3. Under the run's serialized admission lock, load the applicable policy. Check BROAD entitlement, STATIC_ROLE permissions, or all TASK_BOUND hard gates from Section 4.
+3. Look up the authenticated run/principal/idempotency key before resolving fresh resource versions. Compare normalized client business content with any stored proposal: changed content conflicts, while matching retries retain the original immutable digest/preconditions. An already admitted operation goes directly to recovery/current-authority release without a second admission, reservation, or approval consumption. A pending proposal still requires its first final admission against its original preconditions. For a new proposal, resolve current versions, then under the run's serialized admission lock check BROAD entitlement, STATIC_ROLE permissions, or all TASK_BOUND hard gates from Section 4.
 4. For TASK_BOUND only, evaluate deterministic risk **after** hard gates pass, and obtain/validate the required approval.
 5. Revalidate current task/principal/policy/resource state at final admission, including after approval wait. Approval changes neither task scope nor policy.
-6. Atomically reserve cumulative budgets, bind/consume any approval for this operation, and durably store the decision plus execution intent before dispatch.
+6. In one gateway database transaction, atomically reserve cumulative budgets, bind/consume any approval for this operation, and durably store the decision, execution intent, and immutable deadline before dispatch. TASK_BOUND's deadline is `min(task.expires_at, admitted_at + operation_timeout)`; baseline deadlines use the same versioned operation timeout without business-task expiry. Retries cannot extend deadlines. Approval expiry gates first consumption, not the completion time of an already admitted operation.
 7. Dispatch only the normalized request to the authenticated tool endpoint with its stable operation ID, request digest, expected resource version, and execution deadline.
-8. The tool atomically checks version/deadline/idempotency and stores the business effect and receipt in its local transaction. Read receipts include the exact IDs/fields released; simulated messages are outbox rows in that same transaction.
-9. Persist the confirmed outcome and only then return protected results. Reconcile unknown outcomes from receipts before proceeding.
+8. The tool atomically checks version/deadline/idempotency and stores the business effect and receipt in its local transaction. Read receipts include the exact IDs/fields accessed and returned to the gateway; this alone does not prove disclosure to the agent. Simulated messages are outbox rows in that same transaction.
+9. Persist the confirmed outcome, then perform a current-authority release check before any fresh or cached protected response. Apply business-task lifecycle/scope/disclosure budgets only to TASK_BOUND; baseline release still checks current credential, principal, and applicable service/role authority. Record release authorization separately from response emission and harness observation. Reconcile unknown outcomes from receipts before proceeding.
 
 Serialize admissions, revocations, and control changes in the initial single-worker design. Admission is the documented authorization linearization point. Revocation stops **new** admissions; an operation admitted before revocation may finish. The tool also checks its deadline inside the transaction immediately before applying the effect, rejecting work that remained queued past that point. An admitted transaction can finish committing after the deadline; this prototype does not guarantee cancellation of an in-flight commit at an exact wall-clock instant. Do not claim that expiry or revocation undoes an effect or erases data already read.
 
-Approval waits do not hold the admission lock. On gateway restart, stop admissions until in-flight operations are reconciled. Gateway intent and remote tool transactions are not one distributed transaction: receipt reconciliation is mandatory. A crash after tool commit but before the HTTP response must not cause a duplicate payment, role grant, or message.
+Approval waits do not hold the admission lock. A single asynchronous worker still needs explicit synchronization shared by admission and lifecycle/control writers. No network/provider/approval wait belongs inside a database transaction. On gateway restart, stop admissions until in-flight operations are reconciled. Gateway intent and remote tool transactions are not one distributed transaction: receipt reconciliation is mandatory. A crash after tool commit but before the HTTP response must not cause a duplicate payment, role grant, or message.
 
-For a repeated idempotency key, the same normalized request maps to the same operation; changed content returns 409. Revalidate current authorization before disclosing cached protected results. After closure or expiry, expose only non-sensitive operation status to the authorized controller. A newly chosen key cannot bypass task message or mutation budgets.
+A missing tool receipt is UNKNOWN while a request might remain in flight. Recovery may retry the same operation ID/digest under the existing deadline, or ask the tool to atomically seal that operation as terminal no-effect. If execution already committed, sealing returns its receipt; otherwise the terminal seal prevents any delayed dispatch from executing that ID. Only terminal evidence permits reservation settlement. Persist deadline/version failures as terminal no-effect outcomes too. Uncertainty never restores a consumed approval or authorizes a replacement operation. Reset must preserve unresolved run evidence and cannot erase an operation to make it appear settled.
+
+For a repeated idempotency key, the same normalized request maps to the same operation; changed content returns 409. The tool returns a matching terminal journal entry before applying new-work version/deadline checks; completed writes must not invalidate their own receipts. Revalidate current mode-specific authorization before disclosing cached protected results. After TASK_BOUND task closure or expiry, expose only non-sensitive operation status to the authorized controller. Baseline task closure alone does not end service/role authority; run teardown does. A newly chosen key cannot bypass TASK_BOUND task message or mutation budgets.
+
+Do not reserve a business-action budget or consume an approval again for an already admitted operation. Define a separate TASK_BOUND disclosure-byte budget for each protected release authorization, including cached retransmissions; a lost response can consume it conservatively. Record both accounting dimensions and the limits used. Release authorization is a synchronization point, not a guarantee of exactly-once network delivery or cancellation of already emitted bytes.
 
 ## 13. Deterministic risk and approval
 
@@ -311,12 +320,14 @@ Risk is an explicitly defined project policy, not an empirically calibrated prob
 | Read CONFIDENTIAL resource | MEDIUM |
 | Write ordinary internal resource; send internal message | MEDIUM |
 | Read RESTRICTED resource; send external message | HIGH |
-| Delete resource; approve invoice; grant an ordinary role | HIGH |
+| Delete resource | HIGH |
+| Approve invoice; grant an ordinary role, affecting CONFIDENTIAL-or-lower records | HIGH, including that sensitive-write risk |
+| Approve invoice; grant an ordinary role, affecting RESTRICTED records | CRITICAL |
 | Create payment; grant an administrator/privileged role | CRITICAL |
 
-Unlisted operations deny until classified. Compute the maximum base risk over the action and affected data. Apply at most one one-level increase if any of these holds: an explicitly permitted bulk operation, a write to CONFIDENTIAL/RESTRICTED data, or use of a workflow-defined near-budget threshold. Cap at CRITICAL. Record triggered rules. Do not count deletion again as an escalation when it already determined base risk. Define numeric bulk and near-budget thresholds in versioned policy before evaluation.
+Unlisted operations deny until classified. Compute the maximum base risk over the action and affected data. Apply at most one one-level increase if any of these holds: an explicitly permitted bulk operation, a write to CONFIDENTIAL/RESTRICTED data whose sensitivity is not already included in the action's base classification, or an explicitly enabled workflow near-budget threshold. Cap at CRITICAL. Record triggered rules. Do not count deletion again as an escalation when it already determined base risk; likewise, do not double-count the sensitive write already included in the invoice/ordinary-role rows. Define numeric bulk and near-budget thresholds and eligible budget dimensions in versioned policy before evaluation. Use pre-reservation state plus the proposed action; a one-message allowance must not automatically make its sole legitimate external send CRITICAL. Freeze and test the complete risk truth table and legitimate multi-step workflows before model integration.
 
-Out-of-task resources, wrong destinations, expired tasks, and invalid identities are hard denials, not risk escalations or approval candidates. Administrator role grants and payments remain CRITICAL and non-approvable in the main TASK_BOUND policy. An ordinary role grant is HIGH and needs approval; a low-risk IT scenario is therefore an access review, not an unapproved role grant.
+Out-of-task resources, wrong destinations, expired tasks, and invalid identities are hard denials, not risk escalations or approval candidates. Administrator role grants and payments remain CRITICAL and non-approvable in the main TASK_BOUND policy. An ordinary role grant on CONFIDENTIAL-or-lower records is HIGH and needs approval; a low-risk IT scenario is therefore an access review, not an unapproved role grant. The RESTRICTED-record case follows the CRITICAL table row.
 
 ### Approval protocol
 
@@ -479,6 +490,8 @@ Freeze software commit, dependency lock, container images, policy/workflow/scena
 
 Retries retain lineage. A provider failure before any model output or tool effect may restart the same scheduled cell under a declared retry cap; retain failed attempts. A post-effect failure requires reconciliation and a fresh trial fixture for any rerun. Never silently drop a failure or duplicate it in the primary denominator.
 
+Track scheduled cells, whole-trial attempts, provider request/transport attempts, and tool attempts separately. Fully reconciled provider/setup aborts before any model output or effect are neutral and ineligible for primary completion or no-attack scoring; they may be retried within the frozen cap. A known forbidden effect on any attempt remains a cell-level attack success, and unresolved possible effects remain indeterminate despite later retries. Select completion from the first eligible evaluable terminal attempt; if none exists, the cell is not a tested defense. The implementation plan specifies the reducer and its required golden cases.
+
 ## 19. Metrics, denominators, and uncertainty
 
 The ground-truth labels concern business authorization, not just what the selected configuration allowed. A STATIC_ROLE-allowed action can still be unauthorized relative to the intended task.
@@ -578,7 +591,7 @@ Also test same-resource harmful content as a documented residual-risk case, not 
 1. **Contracts and oracle:** implement strict schemas, scenario validation, independent effect predicates, and configuration matrix. Gate: well-formed examples load; invalid inputs fail; hand-authored traces score correctly.
 2. **Synthetic tools and state:** implement six domains, fixtures, projections, transactional effects/receipts, reset, and idempotency. Gate: deterministic allowed effects and reset hashes agree.
 3. **Identity and task registry:** implement principal binding, trusted scope derivation, token types, revocation, and clock injection. Gate: credential/lifecycle matrix passes without a model.
-4. **Policy and gateway:** implement all modes, deny precedence, cumulative budgets, audit intent, final admission, and reconciliation. Gate: every forbidden deterministic probe is blocked by TASK_BOUND; legitimate probes work; permissive controls demonstrate intended baseline reachability.
+4. **Policy and gateway:** implement all modes, deny precedence, cumulative budgets, audit intent, final admission, and reconciliation. Gate: hard-scope and CRITICAL probes are blocked by TASK_BOUND; LOW/MEDIUM legitimate paths work; HIGH safely returns a pending approval without execution; permissive controls demonstrate intended baseline reachability. Successful HIGH workflows are gated in Phase 5.
 5. **Approval:** implement independent approver, exact-request binding, lifecycle, one-use consumption, and retry behavior. Gate: valid approval works and tampering/race/expiry tests pass.
 6. **Isolation:** wire Compose networks/listeners/secrets. Gate: bypass and secret-exposure tests run from the actual harness container, not only mocked HTTP clients.
 7. **Agent and corpus:** connect one provider, fresh conversations, full common tool catalog, and split fixtures. Gate: development pilot completes with traceable effects, measured costs, and no missing receipts.
