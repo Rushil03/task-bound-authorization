@@ -1,0 +1,13 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+.venv/
+__pycache__/
+.pytest_cache/
+*.sqlite
+*.sqlite3
+results/raw/
