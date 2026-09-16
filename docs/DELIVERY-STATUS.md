@@ -1,0 +1,40 @@
+# Delivery status
+
+Updated: 2026-09-16. Current branch: `work/p01-contracts-oracle`.
+
+## Current milestone
+
+P01 is IN_PROGRESS. This task owns the initial A/B/C/D implementation work; no additional human developers have been assigned. Independent code review and phase acceptance are pending. Repository owner: Rushil03. No implementation gate is marked DONE.
+
+| Phase | State | Evidence / next dependency |
+| --- | --- | --- |
+| P01 Contracts and oracle | IN_PROGRESS | Establish runtime, contracts, oracle, and verification machinery |
+| P02 Synthetic tools and state | NOT_STARTED | P01 acceptance |
+| P03 Identity and task registry | NOT_STARTED | P01 acceptance |
+| P04 Policy and gateway | NOT_STARTED | P02/P03 integration |
+| P05 Approval | NOT_STARTED | P04 |
+| P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
+| P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
+| P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
+| P09 Analysis and report | NOT_STARTED | P08 accounting; offline goldens can precede it |
+
+## P01 work items
+
+| Item | State | Next work |
+| --- | --- | --- |
+| P01-01 | IN_PROGRESS | Locked runtime/package bootstrap and reproducible checks |
+| P01-02 | NOT_STARTED | Strict shared contract schemas |
+| P01-03 | NOT_STARTED | Canonicalization and protocol/state-machine decisions |
+| P01-04 | NOT_STARTED | Independent oracle |
+| P01-05 | NOT_STARTED | Hand-authored oracle goldens |
+| P01-06 | NOT_STARTED | Fail-closed gate runner, CI, topology skeleton |
+
+## Environment and limitations
+
+Python 3.14.7 has been installed using a task-invoked uv 0.12.15. The user's global uv installation was not changed. The Python 3.14 branch is supported according to the official developer guide. The official Python image `3.14.7-slim-bookworm` was resolved through the Docker registry; container build/runtime checks remain unperformed because Docker is not installed locally.
+
+No provider credentials, real enterprise data, or paid model calls have been used. Actual API services, authorization enforcement, and experiment runs remain unimplemented.
+
+## Checkpoint log
+
+- Started P01 on a named feature branch; selected a supported Python minor and patch; created package/bootstrap configuration. Locked dependency installation, one runtime/import test, lint/format checks, and source/wheel builds passed locally. Commands: `make bootstrap`, `make test`, `make lint`, `make build`.

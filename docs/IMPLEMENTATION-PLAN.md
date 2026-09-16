@@ -1,6 +1,6 @@
 # Implementation plan: least-privilege authorization for AI agents
 
-**Status:** Developer execution plan; all implementation phases are NOT_STARTED. This document defines work and evidence to produce. It does not claim that the proposed commands, code, CI, or experiments already exist.
+**Status:** Developer execution plan. Live progress and exercised commands are recorded in [DELIVERY-STATUS.md](DELIVERY-STATUS.md). The phase requirements below do not themselves claim that code, CI, or experiments exist.
 
 **Authority:** [Technical specification](TECHNICAL-HANDOFF.md), especially Sections 21–23. The nine phases below preserve its phase names and order. The plan makes implementation interfaces, dependencies, and acceptance evidence explicit. Security or research behavior changes require a decision record and a matching specification update; developers must not silently resolve conflicting requirements in code.
 
