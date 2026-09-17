@@ -144,6 +144,34 @@ class AuthorityBinding(StrictModel):
     task_epoch: Count
 
 
+class ResourceSelection(StrictModel):
+    resource: ResourceID
+    read_fields: tuple[FieldName, ...]
+    write_fields: tuple[FieldName, ...]
+
+    @model_validator(mode="after")
+    def distinct_fields(self):
+        for fields in (self.read_fields, self.write_fields):
+            if len(set(fields)) != len(fields):
+                raise ValueError("duplicate execution field")
+        return self
+
+
+class ExecutionConstraints(StrictModel):
+    resources: Annotated[tuple[ResourceSelection, ...], Field(min_length=1, max_length=128)]
+    destinations: tuple[Email, ...]
+    role: Identifier | None
+    max_result_bytes: PositiveCount
+
+    @model_validator(mode="after")
+    def distinct_scope(self):
+        if len({r.resource for r in self.resources}) != len(self.resources):
+            raise ValueError("duplicate execution resource")
+        if len(set(self.destinations)) != len(self.destinations):
+            raise ValueError("duplicate execution destination")
+        return self
+
+
 class Proposal(VersionedModel):
     operation_id: Identifier
     idempotency_key: Identifier
@@ -151,6 +179,7 @@ class Proposal(VersionedModel):
     action: Action
     authority: AuthorityBinding
     preconditions: Annotated[tuple[ResourceVersion, ...], Field(min_length=1)]
+    constraints: ExecutionConstraints
 
     @model_validator(mode="after")
     def distinct_versions(self):
@@ -168,6 +197,16 @@ class Proposal(VersionedModel):
         secondary.extend(getattr(parameters, "attachments", ()))
         if not set(secondary).issubset(ids):
             raise ValueError("secondary resource needs a precondition")
+        selected = {r.resource for r in self.constraints.resources}
+        if self.action.resource not in selected or not selected.issubset(ids):
+            raise ValueError("execution selection must bind primary target and every version")
+        recipients = ()
+        if hasattr(parameters, "recipient"):
+            recipients = (parameters.recipient, *parameters.cc, *parameters.bcc)
+        if set(recipients) != set(self.constraints.destinations):
+            raise ValueError("execution destinations must match the complete request")
+        if getattr(parameters, "role", None) != self.constraints.role:
+            raise ValueError("execution role does not match request")
         return self
 
     @property
@@ -181,6 +220,7 @@ class Proposal(VersionedModel):
                 "schema_version": self.schema_version,
                 "action": self.action.model_dump(mode="json"),
                 "authority": self.authority.model_dump(mode="json"),
+                "constraints": self.constraints.model_dump(mode="json"),
                 "preconditions": [
                     item.model_dump(mode="json")
                     for item in sorted(self.preconditions, key=lambda item: item.resource)
@@ -269,6 +309,8 @@ class OperationIntent(VersionedModel):
             raise ValueError("deadline does not match first-admission authority")
         if self.admitted_at < self.proposal.created_at:
             raise ValueError("admission precedes proposal")
+        if self.reservation.returned_bytes < self.proposal.constraints.max_result_bytes:
+            raise ValueError("execution output limit exceeds reserved bytes")
         return self
 
 
@@ -368,6 +410,10 @@ class ActionResponse(VersionedModel):
                 raise ValueError("uncertain/withheld outcome must stop new-operation retries")
         if self.status == "result_withheld" and self.stage != "result_release":
             raise ValueError("withheld result must be a release-stage response")
+        if self.status == "result_withheld" and (
+            self.operation_id or self.decision_id or self.approval_id or self.reason_codes
+        ):
+            raise ValueError("withheld response exposes only transport correlation and status")
         if self.status == "invalid_credential" and (
             self.operation_id
             or self.decision_id

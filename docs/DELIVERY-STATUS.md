@@ -23,7 +23,7 @@ P01 is IN_PROGRESS. This task owns the initial A/B/C/D implementation work; no a
 | Item | State | Next work |
 | --- | --- | --- |
 | P01-01 | IN_PROGRESS | Locked runtime/package bootstrap and reproducible checks |
-| P01-02 | IN_PROGRESS | 25 actions and execution/lifecycle contracts pass negative tests; scenario types next |
+| P01-02 | IN_PROGRESS | Execution contracts reviewed and corrected; scenario/trace schemas being validated |
 | P01-03 | READY_FOR_REVIEW | Bounded strict JSON, canonical digests, binding/deadlines, state transitions and transport contract |
 | P01-04 | NOT_STARTED | Independent oracle |
 | P01-05 | NOT_STARTED | Hand-authored oracle goldens |
@@ -40,3 +40,5 @@ No provider credentials, real enterprise data, or paid model calls have been use
 - Started P01 on a named feature branch; selected a supported Python minor and patch; created package/bootstrap configuration. Locked dependency installation, one runtime/import test, lint/format checks, and source/wheel builds passed locally. Commands: `make bootstrap`, `make test`, `make lint`, `make build`.
 
 - Contract checkpoint: 80 tests passed, with all 25 actions exercised and rejection tests for duplicate keys, invalid versions, float/boolean coercion, resource mismatches, unbound secondary resources, altered authority, retry deadlines, unsafe result envelopes and invalid state transitions. Lint/format passed. Service enforcement is still pending.
+
+- Contract review checkpoint: added explicit digest-bound tool resource/field/destination/output constraints; restricted withheld-result envelopes to safe transport correlation; aligned execute/status codes, gateway seal authority and approval resubmission with the handoff. Review findings had local parsing reproductions; service-level enforcement tests remain P02–P06. Current combined suite: 102 passed; lint/format passed.

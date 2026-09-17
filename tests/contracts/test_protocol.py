@@ -46,6 +46,14 @@ def proposal_data():
             {"resource": "invoice:1", "version": 1},
             {"resource": "vendor:1", "version": 2},
         ],
+        "constraints": {
+            "resources": [
+                {"resource": "invoice:1", "read_fields": ["status"], "write_fields": ["status"]}
+            ],
+            "destinations": [],
+            "role": None,
+            "max_result_bytes": 1000,
+        },
     }
 
 
@@ -158,13 +166,21 @@ def test_unknown_and_withheld_response_cannot_encourage_duplicate_writes():
             status=status,
             stage=stage,
             tool_attempt_id="attempt-1",
-            operation_id="operation-1",
             do_not_retry_as_new_operation=True,
         )
         parse(ActionResponse, response)
         for change in [{"do_not_retry_as_new_operation": False}, {"result": "protected"}]:
             with pytest.raises(ValidationError):
                 parse(ActionResponse, response | change)
+        if status == "result_withheld":
+            for change in [
+                {"operation_id": "private"},
+                {"reason_codes": ["sensitive"]},
+                {"approval_id": "private"},
+                {"decision_id": "private"},
+            ]:
+                with pytest.raises(ValidationError):
+                    parse(ActionResponse, response | change)
     with pytest.raises(ValidationError):
         parse(
             ActionResponse,
@@ -243,3 +259,42 @@ def test_valid_transitions(kind, before, after):
 def test_terminal_or_unknown_state_cannot_be_reopened(kind, before, after):
     with pytest.raises(ValueError):
         require_transition(kind, before, after)
+
+
+def test_execution_scope_is_required_versioned_and_digest_bound():
+    data = proposal_data()
+    original = parse(Proposal, data)
+    missing = copy.deepcopy(data)
+    missing.pop("constraints")
+    with pytest.raises(ValidationError):
+        parse(Proposal, missing)
+    data["constraints"]["resources"][0]["read_fields"].append("amount_minor")
+    assert parse(Proposal, data).bound_digest != original.bound_digest
+    assert parse(Proposal, data).client_digest == original.client_digest
+    data["constraints"]["resources"].append(
+        {"resource": "customer:other", "read_fields": ["name"], "write_fields": []}
+    )
+    with pytest.raises(ValidationError, match="every version"):
+        parse(Proposal, data)
+
+
+def test_search_default_projection_is_resolved_explicitly():
+    data = proposal_data()
+    data["action"] = dict(
+        tool="crm", action="search_customers", resource="collection:customers", parameters={}
+    )
+    data["preconditions"] = [
+        {"resource": "collection:customers", "version": 1},
+        {"resource": "customer:1", "version": 2},
+    ]
+    data["constraints"]["resources"] = [
+        {"resource": "collection:customers", "read_fields": [], "write_fields": []},
+        {"resource": "customer:1", "read_fields": ["name"], "write_fields": []},
+    ]
+    proposal = parse(Proposal, data)
+    assert proposal.action.parameters.fields == ()
+    assert proposal.constraints.resources[1].read_fields == ("name",)
+    assert {r.resource for r in proposal.constraints.resources} == {
+        "collection:customers",
+        "customer:1",
+    }
