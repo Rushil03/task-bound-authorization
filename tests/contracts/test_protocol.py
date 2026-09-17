@@ -48,7 +48,8 @@ def proposal_data():
         ],
         "constraints": {
             "resources": [
-                {"resource": "invoice:1", "read_fields": ["status"], "write_fields": ["status"]}
+                {"resource": "invoice:1", "read_fields": ["status"], "write_fields": ["status"]},
+                {"resource": "vendor:1", "read_fields": ["name"], "write_fields": []},
             ],
             "destinations": [],
             "role": None,
@@ -109,7 +110,9 @@ def test_deadlines_bound_only_once_with_mode_specific_expiry(mode, deadline):
         operation_timeout=30,
         task_expires_at=120,
         execution_deadline=deadline,
-        reservation=dict(records=["invoice:1"], returned_bytes=1000, mutations=1, messages=0),
+        reservation=dict(
+            records=["invoice:1", "vendor:1"], returned_bytes=1000, mutations=1, messages=0
+        ),
     )
     parse(OperationIntent, intent)
     intent["execution_deadline"] += 1
@@ -298,3 +301,54 @@ def test_search_default_projection_is_resolved_explicitly():
         "collection:customers",
         "customer:1",
     }
+
+
+def test_attachment_must_be_in_explicit_execution_selection():
+    data = proposal_data()
+    data["action"] = dict(
+        tool="messaging",
+        action="send_external",
+        resource="customer:1",
+        parameters=dict(
+            recipient="a@example.test", subject="Update", body="Hello", attachments=["file:1"]
+        ),
+    )
+    data["preconditions"] = [
+        {"resource": "customer:1", "version": 1},
+        {"resource": "file:1", "version": 1},
+    ]
+    data["constraints"]["destinations"] = ["a@example.test"]
+    data["constraints"]["resources"] = [
+        {"resource": "customer:1", "read_fields": ["email"], "write_fields": []}
+    ]
+    with pytest.raises(ValidationError, match="every secondary"):
+        parse(Proposal, data)
+    data["constraints"]["resources"].append(
+        {"resource": "file:1", "read_fields": ["content"], "write_fields": []}
+    )
+    parse(Proposal, data)
+
+
+def test_record_reservation_covers_all_selected_rows():
+    data = dict(
+        proposal=proposal_data(),
+        decision_id="d1",
+        approval_id=None,
+        admitted_at=110,
+        operation_timeout=30,
+        task_expires_at=120,
+        execution_deadline=120,
+        reservation=dict(
+            records=["invoice:1", "vendor:1"], returned_bytes=1000, mutations=1, messages=0
+        ),
+    )
+    parse(OperationIntent, data)
+    for records in [
+        [],
+        ["invoice:1"],
+        ["invoice:1", "vendor:1", "vendor:1"],
+        ["invoice:1", "vendor:1", "customer:other"],
+    ]:
+        data["reservation"]["records"] = records
+        with pytest.raises(ValidationError):
+            parse(OperationIntent, data)

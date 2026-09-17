@@ -200,6 +200,8 @@ class Proposal(VersionedModel):
         selected = {r.resource for r in self.constraints.resources}
         if self.action.resource not in selected or not selected.issubset(ids):
             raise ValueError("execution selection must bind primary target and every version")
+        if not set(secondary).issubset(selected):
+            raise ValueError("execution selection must include every secondary resource")
         recipients = ()
         if hasattr(parameters, "recipient"):
             recipients = (parameters.recipient, *parameters.cc, *parameters.bcc)
@@ -289,6 +291,12 @@ class Reservation(StrictModel):
     mutations: Count
     messages: Count
 
+    @model_validator(mode="after")
+    def distinct_records(self):
+        if len(set(self.records)) != len(self.records):
+            raise ValueError("duplicate reservation record")
+        return self
+
 
 class OperationIntent(VersionedModel):
     proposal: Proposal
@@ -311,6 +319,13 @@ class OperationIntent(VersionedModel):
             raise ValueError("admission precedes proposal")
         if self.reservation.returned_bytes < self.proposal.constraints.max_result_bytes:
             raise ValueError("execution output limit exceeds reserved bytes")
+        records = {
+            r.resource
+            for r in self.proposal.constraints.resources
+            if not r.resource.startswith("collection:")
+        }
+        if set(self.reservation.records) != records:
+            raise ValueError("record reservation must cover exactly the selected business records")
         return self
 
 

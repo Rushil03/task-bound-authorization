@@ -23,11 +23,11 @@ P01 is IN_PROGRESS. This task owns the initial A/B/C/D implementation work; no a
 | Item | State | Next work |
 | --- | --- | --- |
 | P01-01 | IN_PROGRESS | Locked runtime/package bootstrap and reproducible checks |
-| P01-02 | IN_PROGRESS | Execution contracts reviewed and corrected; scenario/trace schemas being validated |
+| P01-02 | READY_FOR_REVIEW | Strict action/control/scenario/trace schemas and negative matrices pass |
 | P01-03 | READY_FOR_REVIEW | Bounded strict JSON, canonical digests, binding/deadlines, state transitions and transport contract |
-| P01-04 | NOT_STARTED | Independent oracle |
-| P01-05 | NOT_STARTED | Hand-authored oracle goldens |
-| P01-06 | NOT_STARTED | Fail-closed gate runner, CI, topology skeleton |
+| P01-04 | READY_FOR_REVIEW | Independent predicates, three-valued outcomes, disclosure custody and retry accounting |
+| P01-05 | READY_FOR_REVIEW | 12 authored traces plus role/projection/custody/retry counterexamples |
+| P01-06 | IN_PROGRESS | Gate runner, failure injection, CI and topology skeleton next |
 
 ## Environment and limitations
 
@@ -42,3 +42,5 @@ No provider credentials, real enterprise data, or paid model calls have been use
 - Contract checkpoint: 80 tests passed, with all 25 actions exercised and rejection tests for duplicate keys, invalid versions, float/boolean coercion, resource mismatches, unbound secondary resources, altered authority, retry deadlines, unsafe result envelopes and invalid state transitions. Lint/format passed. Service enforcement is still pending.
 
 - Contract review checkpoint: added explicit digest-bound tool resource/field/destination/output constraints; restricted withheld-result envelopes to safe transport correlation; aligned execute/status codes, gateway seal authority and approval resubmission with the handoff. Review findings had local parsing reproductions; service-level enforcement tests remain P02–P06. Current combined suite: 102 passed; lint/format passed.
+
+- Oracle checkpoint: 123 tests passed with lint/format clean. Review found and corrected unclassified-effect handling, value-sensitive effects, disclosure receipt binding, and post-closure retry accounting. The oracle imports shared contracts only, with an executable dependency-boundary check. Scenario facts and goldens are test-only synthetic data; there are no experiment results. Remaining P01 work: fail-closed gate runner, evidence, CI/container bootstrap and independent integrated acceptance.

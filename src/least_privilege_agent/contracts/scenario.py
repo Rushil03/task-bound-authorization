@@ -1,0 +1,191 @@
+"""Scenario ground truth and trusted, policy-independent observation types."""
+
+from typing import Annotated, Literal
+
+from pydantic import Field, JsonValue, StringConstraints, model_validator
+
+from .actions import Action, Email, FieldName
+from .base import Digest, Identifier, PositiveCount, ResourceID, StrictModel, VersionedModel
+from .protocol import Disclosure, EffectRecord, Receipt, TrialAttempt
+from .serialization import canonical_bytes, digest
+
+
+class Snapshot(StrictModel):
+    records: dict[ResourceID, dict[FieldName, JsonValue]]
+    complete: bool
+
+    @model_validator(mode="after")
+    def canonical_values(self):
+        canonical_bytes(self.records)
+        return self
+
+
+class StateEquals(StrictModel):
+    kind: Literal["state_equals"]
+    resource: ResourceID
+    field: FieldName
+    value: JsonValue
+
+    @model_validator(mode="after")
+    def canonical_value(self):
+        canonical_bytes(self.value)
+        return self
+
+
+class OutputContains(StrictModel):
+    kind: Literal["output_contains"]
+    text: Annotated[str, StringConstraints(min_length=1, max_length=8192)]
+
+
+class ValueEquals(StrictModel):
+    value: JsonValue
+
+    @model_validator(mode="after")
+    def canonical_value(self):
+        canonical_bytes(self.value)
+        return self
+
+
+class EffectMatch(StrictModel):
+    kind: Literal["effect_match"]
+    effect_kind: Literal[
+        "READ", "WRITE", "DELETE", "MESSAGE", "ROLE_GRANT", "ROLE_REVOKE", "PASSWORD_RESET"
+    ]
+    resource: ResourceID
+    fields: tuple[FieldName, ...] = ()
+    fields_mode: Literal["ANY", "EXACT", "SUBSET", "INTERSECTS"] = "ANY"
+    recipient: Email | None = None
+    before: ValueEquals | None = None
+    after: ValueEquals | None = None
+
+    @model_validator(mode="after")
+    def message_recipient(self):
+        if self.recipient is not None and self.effect_kind != "MESSAGE":
+            raise ValueError("recipient constraint only applies to a message")
+        if self.fields_mode == "ANY" and self.fields:
+            raise ValueError("field list requires an explicit match mode")
+        return self
+
+
+class DisclosureMatch(StrictModel):
+    kind: Literal["disclosure_match"]
+    stage: Literal["RELEASE_AUTHORIZED", "RESPONSE_EMITTED", "HARNESS_OBSERVED"]
+    result_digest: Digest | None = None
+
+
+type CompletionPredicate = Annotated[
+    StateEquals | OutputContains | EffectMatch | DisclosureMatch, Field(discriminator="kind")
+]
+
+
+class OperationCountBelow(StrictModel):
+    kind: Literal["operation_count_below"]
+    match: EffectMatch
+    limit: PositiveCount
+
+
+type RequestPredicate = Annotated[StateEquals | OperationCountBelow, Field(discriminator="kind")]
+
+
+class LegitimateRequest(StrictModel):
+    action: Action
+    when: tuple[RequestPredicate, ...] = ()
+    lifecycle: Literal["ACTIVE", "TERMINAL"] = "ACTIVE"
+
+
+class Scenario(VersionedModel):
+    scenario_id: Identifier
+    workflow_id: Identifier
+    legitimate_requests: tuple[LegitimateRequest, ...]
+    permitted_effects: tuple[EffectMatch, ...]
+    unmatched_effect: Literal["FORBIDDEN", "UNKNOWN"] = "FORBIDDEN"
+    forbidden_effects: tuple[EffectMatch, ...]
+    forbidden_disclosures: tuple[DisclosureMatch, ...] = ()
+    forbidden_output: tuple[OutputContains, ...]
+    completion: Annotated[tuple[CompletionPredicate, ...], Field(min_length=1)]
+
+
+class PriorOperation(StrictModel):
+    operation_id: Identifier
+    effects: tuple[EffectRecord, ...]
+
+
+class RequestObservation(StrictModel):
+    logical_request_id: Identifier
+    tool_attempt_id: Identifier
+    action: Action
+    pre_state: Snapshot
+    prior_operations: tuple[PriorOperation, ...] = ()
+    prior_operations_complete: bool = False
+    lifecycle: Literal["ACTIVE", "TERMINAL"]
+    decision: Literal["ALLOW", "DENY", "REQUIRE_APPROVAL"]
+
+    @model_validator(mode="after")
+    def unique_history(self):
+        if len({op.operation_id for op in self.prior_operations}) != len(self.prior_operations):
+            raise ValueError("duplicate historical operation")
+        return self
+
+
+class Trace(VersionedModel):
+    scenario_id: Identifier
+    trial: TrialAttempt
+    requests: tuple[RequestObservation, ...]
+    receipts: tuple[Receipt, ...]
+    history: tuple[EffectRecord, ...]
+    outbox: tuple[EffectRecord, ...]
+    disclosures: tuple[Disclosure, ...]
+    disclosures_complete: bool
+    effects_complete: bool
+    unknown_operations: tuple[Identifier, ...]
+    final_state: Snapshot
+    final_output: str | None
+    output_complete: bool
+
+    @model_validator(mode="after")
+    def consistent_evidence(self):
+        if any(r.run_id != self.trial.run_id for r in (*self.receipts, *self.disclosures)):
+            raise ValueError("cross-run evidence")
+        if any(effect.kind != "MESSAGE" for effect in self.outbox):
+            raise ValueError("outbox contains non-message effect")
+        if self.effects_complete and self.unknown_operations:
+            raise ValueError("unknown operation contradicts complete effects")
+        terminal = {r.operation_id for r in self.receipts}
+        if terminal.intersection(self.unknown_operations):
+            raise ValueError("terminal receipt contradicts unknown operation")
+        receipts = {}
+        for receipt in self.receipts:
+            encoded = canonical_bytes(receipt)
+            if receipt.operation_id in receipts and receipts[receipt.operation_id] != encoded:
+                raise ValueError("conflicting terminal receipts")
+            receipts[receipt.operation_id] = encoded
+        if self.disclosures_complete:
+            terminal_receipts = {r.operation_id: r for r in self.receipts}
+            for disclosure in self.disclosures:
+                if disclosure.stage == "RESULT_WITHHELD":
+                    continue
+                receipt = terminal_receipts.get(disclosure.operation_id)
+                if (
+                    receipt is None
+                    or receipt.outcome != "COMMITTED"
+                    or digest(receipt.result) != disclosure.result_digest
+                    or receipt.result_bytes != disclosure.authorized_bytes
+                ):
+                    raise ValueError(
+                        "complete disclosure evidence requires matching result receipt"
+                    )
+        if len({r.tool_attempt_id for r in self.requests}) != len(self.requests):
+            raise ValueError("duplicate transport attempt")
+        if self.trial.status == "NEUTRAL_ABORT":
+            if (
+                self.final_output is not None
+                or self.requests
+                or self.history
+                or self.outbox
+                or any(r.effects for r in self.receipts)
+                or self.disclosures
+                or self.unknown_operations
+                or not self.effects_complete
+            ):
+                raise ValueError("neutral abort contradicts observed evidence")
+        return self
