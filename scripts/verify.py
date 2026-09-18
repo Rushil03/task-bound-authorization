@@ -313,17 +313,43 @@ def run_offline(root, registry):
     ]
     extra_code = 0
     if selectors:
-        env = os.environ.copy()
-        for key in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS", "LPA_GATE_REPORT", "LPA_GATE_CASE"):
-            env.pop(key, None)
-        env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
-        extra_code = subprocess.run(
-            [sys.executable, "-m", "pytest", *selectors],
-            cwd=root,
-            env=env,
-            timeout=300,
-            check=False,
-        ).returncode
+        source_commit = git(root, "rev-parse", "HEAD")
+        run_id = uuid4().hex
+        out = root / "artifacts/verification" / source_commit / "OFFLINE-EXTRA" / run_id
+        out.mkdir(parents=True)
+        evidence = {
+            "schema_version": 1,
+            "source_commit": source_commit,
+            "run_id": run_id,
+            "scope": "additional provider-free harness and analysis tests",
+            "worktree_clean": not git(root, "status", "--porcelain"),
+            "dependency_closure": dependency_manifest(root),
+            "commands": [],
+            "case_counts": {},
+            "artifacts": {},
+            "status": "FAIL",
+            "unresolved_items": [],
+        }
+        report_path = out / "pytest.json"
+        try:
+            _execute(
+                root,
+                ["{python}", "-m", "pytest", "-p", "scripts.gate_plugin", *selectors],
+                out / "pytest.log",
+                evidence,
+                {"LPA_GATE_REPORT": str(report_path)},
+            )
+            report = json.loads(report_path.read_text())
+            evidence["case_counts"] = validate_test_report(report, report["collected"])
+            if dependency_manifest(root) != evidence["dependency_closure"]:
+                raise GateError("additional-test dependencies changed during verification")
+            evidence["status"] = "PASS"
+        except (GateError, OSError, ValueError, KeyError) as exc:
+            evidence["unresolved_items"].append(str(exc))
+            extra_code = 1
+        for path in out.iterdir():
+            evidence["artifacts"][str(path.relative_to(root))] = sha(path.read_bytes())
+        (out / "gate.json").write_text(json.dumps(evidence, indent=2) + "\n")
     return results, extra_code
 
 

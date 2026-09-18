@@ -215,7 +215,17 @@ def test_future_phase_and_partial_stage_stay_unimplemented():
     assert registry.phases["P09"]["analysis-offline"].requires == ["P01:full"]
 
 
-def test_offline_target_runs_all_required_phases_and_additional_offline_tests(miniature_repo):
+@pytest.mark.parametrize(
+    "test_body,exit_code",
+    [
+        ("def test_offline_analysis(): assert False\n", 1),
+        ("import pytest\n@pytest.mark.skip\ndef test_offline_analysis(): pass\n", 0),
+    ],
+    ids=["failure", "skip"],
+)
+def test_offline_target_runs_all_required_phases_and_additional_offline_tests(
+    miniature_repo, test_body, exit_code
+):
     root, config = miniature_repo
     for index in range(2, 7):
         config["phases"][f"P{index:02}"] = {
@@ -229,12 +239,18 @@ def test_offline_target_runs_all_required_phases_and_additional_offline_tests(mi
         }
     extra = root / "tests/analysis"
     extra.mkdir(parents=True)
-    (extra / "test_additional.py").write_text("def test_offline_analysis(): assert False\n")
+    (extra / "test_additional.py").write_text(test_body)
     results, extra_code = run_offline(root, Registry.model_validate(config))
     assert [r["phase"] for r in results] == [f"P{i:02}" for i in range(1, 7)]
     assert results[0]["status"] == "PASS"
     assert all(r["status"] == "FAIL" for r in results[1:])
     assert extra_code == 1
+    import json
+
+    report_path = next((root / "artifacts/verification").glob("*/OFFLINE-EXTRA/*/gate.json"))
+    evidence = json.loads(report_path.read_text())
+    assert evidence["status"] == "FAIL" and evidence["commands"][0]["exit_code"] == exit_code
+    assert evidence["artifacts"]
 
 
 def test_timeout_is_failure_and_records_attempted_command(miniature_repo):
