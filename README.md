@@ -13,19 +13,24 @@ A proposed external authorization gateway that compares broad persistent permiss
 
 The review addresses task provenance, bearer-token limitations, approval replay, execution races, cumulative access limits, isolation, independent ground truth, and experiment validity. The specification includes primary-source links and clearly labels unverified implementation requirements.
 
-The Python package now bootstraps from a pinned runtime and dependency lock. Planned services, phase gates, and experiment commands are not working functionality until the delivery ledger records their verification.
+The package implements strict versioned contracts, an independent scenario oracle, and a fail-closed phase verifier. Application services and experiment execution remain unimplemented; their commands stop explicitly.
 
 The implementation plan covers all nine phases, developer ownership and dependencies, parallel work, shared interfaces, verification commands to implement, and the evidence required to mark each phase complete. Its review record documents corrections from security, evaluation, and delivery reviewers.
 
 ## Development
 
-Use Python 3.14.7 and uv. From the repository root:
+Use Python 3.14.7 and uv 0.12.15 for a fresh setup. If the installed uv cannot download this Python patch, run `uv tool run --from uv==0.12.15 uv python install 3.14.7` first. From the repository root:
 
 ```sh
 make bootstrap
 make test
 make lint
 make build
+make verify-phase PHASE=P01
 ```
 
-These commands have been exercised locally. Docker/container execution and the authorization prototype remain pending.
+The verifier records exact test collection, commands, dependency hashes and report checksums under `artifacts/verification/`. Generated output stays out of Git. See [verification and collaboration](docs/DEVELOPMENT.md), [wire contracts](docs/contracts/v1.md), and [oracle semantics](docs/contracts/oracle.md).
+
+`make verify-all-offline` intentionally fails until all P01–P06 cases exist and pass. P07/P08/P09 stage commands, `pilot`, `evaluate`, and `analyze` also fail explicitly until implemented. No credentials or paid calls are enabled by these commands.
+
+CI verifies P01 and builds/runs the pinned test container. The Compose `scaffold` profile declares future networks and listener bindings, but service processes currently exit without listening. Container topology is not proof of isolation; adversarial network/mount/credential tests belong to P06. Current execution evidence and any CI limitations are recorded in the ledger.

@@ -13,3 +13,14 @@ lint:
 
 build:
 	$(UV) build
+
+STAGE ?= full
+.PHONY: verify-phase verify-all-offline pilot evaluate analyze
+verify-phase:
+	$(UV) run --locked python scripts/verify.py --phase "$(PHASE)" --stage "$(STAGE)"
+
+verify-all-offline:
+	$(UV) run --locked python scripts/verify.py --all-offline
+
+pilot evaluate analyze:
+	$(UV) run --locked python -m least_privilege_agent.cli $@ --manifest "$(MANIFEST)"
