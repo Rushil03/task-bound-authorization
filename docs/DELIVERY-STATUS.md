@@ -1,15 +1,15 @@
 # Delivery status
 
-Updated: 2026-09-18. Current branch: `work/p01-contracts-oracle`.
+Updated: 2026-09-19. Current branch: `work/p02-synthetic-tools`.
 
 ## Current milestone
 
-P01 is READY_FOR_REVIEW. This task owns the initial A/B/C/D implementation work; no additional human developers have been assigned. Focused security, oracle and delivery reviews have been completed and findings corrected. Clean local and CI/container verification pass. The implementation is in PR #1; final phase acceptance and merge remain pending. Repository owner: Rushil03. No implementation gate is marked DONE.
+P01 is DONE and merged through PR #1 at `b807ec068632447fea021af01850bf765fb4d276`. The requested pre-merge review found no blocking defect within P01 scope; a fresh clean gate passed all 159 mandatory tests and exact-head CI was green. Earlier independent source-review findings were corrected and verified. P02 is IN_PROGRESS. This task owns the initial implementation work; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
-| P01 Contracts and oracle | READY_FOR_REVIEW | 159 mandatory tests; 127 container tests; retained evidence below; PR #1 |
-| P02 Synthetic tools and state | NOT_STARTED | P01 acceptance |
+| P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
+| P02 Synthetic tools and state | IN_PROGRESS | Synthetic schema/fixtures, transactional tools and authenticated API |
 | P03 Identity and task registry | NOT_STARTED | P01 acceptance |
 | P04 Policy and gateway | NOT_STARTED | P02/P03 integration |
 | P05 Approval | NOT_STARTED | P04 |
@@ -22,12 +22,12 @@ P01 is READY_FOR_REVIEW. This task owns the initial A/B/C/D implementation work;
 
 | Item | State | Next work |
 | --- | --- | --- |
-| P01-01 | READY_FOR_REVIEW | Locked install/import/build and pinned container verified in CI |
-| P01-02 | READY_FOR_REVIEW | Strict action/control/scenario/trace schemas and negative matrices pass |
-| P01-03 | READY_FOR_REVIEW | Bounded strict JSON, canonical digests, binding/deadlines, state transitions and transport contract |
-| P01-04 | READY_FOR_REVIEW | Independent predicates, three-valued outcomes, disclosure custody and retry accounting |
-| P01-05 | READY_FOR_REVIEW | 12 authored traces plus role/projection/custody/retry counterexamples |
-| P01-06 | READY_FOR_REVIEW | Clean gate, fail-closed negative tests, CI, retained artifacts and topology syntax verified |
+| P01-01 | DONE | Locked install/import/build and pinned container verified in CI |
+| P01-02 | DONE | Strict action/control/scenario/trace schemas and negative matrices pass |
+| P01-03 | DONE | Bounded strict JSON, canonical digests, binding/deadlines, state transitions and transport contract |
+| P01-04 | DONE | Independent predicates, three-valued outcomes, disclosure custody and retry accounting |
+| P01-05 | DONE | 12 authored traces plus role/projection/custody/retry counterexamples |
+| P01-06 | DONE | Clean gate, fail-closed negative tests, CI, retained artifacts and topology syntax verified |
 
 ## Environment and limitations
 
@@ -66,6 +66,19 @@ Implementation source: `05ed1a3349f48d0850257d4a286452666b828577`. PR #1 contain
 | Executed container image | `sha256:ad24bade3fa6b0ce202ef40d9b7467110474c13c1db14fbc3b30ad43f9af3de1`; test user `10001:10001` |
 | Evidence retention | CI archive expires 2026-12-17; a checksum-verified local copy is retained outside Git. Preserve release/freeze evidence before expiration. |
 
-All six P01 items are ready for review. Independent source-review findings were corrected and their focused regressions rechecked. No running authorization service, synthetic business-state implementation, isolation proof, live provider experiment, P02+ completion, branch protection, or merge is claimed. Machine gates do not grant phase acceptance.
+All six P01 items were accepted and merged on 2026-09-19. Independent source-review findings were corrected and their focused regressions rechecked. No running authorization service, synthetic business-state implementation, isolation proof, live provider experiment, P02+ completion or branch protection is claimed. Machine gates do not grant phase acceptance.
 
-Next development boundary: accept and merge P01, then begin P02 synthetic tools/state and P03 trusted identity/task registry in separate worktrees using the committed shared contracts. P04 waits for both integrations. The full offline command remains intentionally failing until P02–P06 are implemented.
+Current development boundary: implement P02 synthetic tools/state; P03 trusted identity/task registry may proceed separately using the accepted shared contracts. P04 waits for both integrations. The full offline command remains intentionally failing until P02–P06 are implemented.
+
+## P02 work items
+
+| Item | State | Next work |
+| --- | --- | --- |
+| P02-01 | IN_PROGRESS | Strict synthetic resource schema, fixture identity/hash, SQLite migrations and canonical snapshots |
+| P02-02 | NOT_STARTED | All 25 action semantics and success/invalid/receipt matrix |
+| P02-03 | NOT_STARTED | Authenticated execution with atomic effects and receipts |
+| P02-04 | NOT_STARTED | Selection/projection before pagination; bound cursors and output limits |
+| P02-05 | NOT_STARTED | Concurrent idempotency, authenticated sealing and delayed dispatch proof |
+| P02-06 | NOT_STARTED | Quiescent reset with immutable prior-run snapshots/receipts |
+
+- Merge checkpoint: PR #1 merged after exact-head review and verification. Fresh local evidence: `artifacts/verification/6cf64ada80639311aae42642fcebca8db8bfb18b/P01/20260918T210839-ea446cf5/gate.json`; exact-head CI 35372229089 passed. P02 starts from the merged main commit on a new branch.
