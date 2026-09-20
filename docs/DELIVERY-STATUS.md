@@ -49,7 +49,7 @@ No provider credentials, real enterprise data, or paid model calls have been use
 
 - CI checkpoint: source `a43debc` passed the clean local P01 gate and CI run 35371606123, including 127 tests in the pinned container and Compose syntax validation. Full offline verification explicitly failed P02–P06 as unimplemented. A follow-up retains wheel/source build artifacts alongside gate reports and records additional offline harness/analysis commands; its local gate passes 159 tests. Fresh clean/CI evidence for that follow-up is pending.
 
-## Current verified checkpoint
+## P01 acceptance evidence
 
 Implementation source: `05ed1a3349f48d0850257d4a286452666b828577`. PR #1 contains six implementation commits. A subsequent ledger-only commit does not change the declared behavioral dependency closure.
 
@@ -88,3 +88,24 @@ Current development boundary: implement P02 synthetic tools/state; P03 trusted i
 - Engine checkpoint (2026-09-19): all 25 actions implemented with strict output projections and actual SQLite effects/receipts. The P02 checkpoint suite passes 119 tests (`uv run python -m pytest tests/tools -q`). New checks cover stale versions for every action, business integrity, replay after expiry/reopen, transaction faults before/after receipt insertion, concurrent duplicates, seal/dispatch, deadline boundaries, output/field/cursor constraints, principal-scoped keys, and seeded message-ID collisions. No HTTP listener has been introduced. The full P02 phase registry intentionally remains unimplemented until authenticated service and controlled reset integration tests exist.
 
 Next implementation: add authenticated gateway execution/receipt/seal routes and fixture-admin quiescence/reset, with strict bounded body parsing before FastAPI decoding and role/run/path binding. Then use the real service plus temporary databases to close all seven P02 groups, re-run the fresh P01 prerequisite, and request integrated review before accepting the phase.
+
+## P02 checkpoint evidence
+
+Implementation commit: `3d67d205ac04c2d7e601277362192526754aa774`. PR #2 is a draft; it has not been merged. A later ledger-only commit does not alter the behavioral closure.
+
+| Verification | Evidence |
+| --- | --- |
+| Local combined suite | 278 passed, 0 skipped; `uv run python -m pytest -q --junitxml=artifacts/p02-engine-checkpoint.xml`; lint and formatting pass |
+| Fresh clean P01 prerequisite | PASS, 159 mandatory cases; `artifacts/verification/3d67d205ac04c2d7e601277362192526754aa774/P01/20260920T032112-295a5fa4/gate.json` |
+| Local gate SHA-256 | `ae4b827ae93c92a2fdd5c19f2930096a05e645bcff1a9faebdb62387792460fd` |
+| Behavioral closure SHA-256 | `d9a59b93bae3e9245e76372746db941cf57eb0ec8f11ef4a324bc5977544f272` |
+| CI | Run 35486349521 passed P01, 119 P02 checkpoint tests, Compose validation, pinned image build and 246 container tests |
+| CI test merge | `1003cf88741f326749a68cceb19de42d7d8304a9`; same behavioral closure as local source; this is not a merge into main |
+| CI gate SHA-256 | `4d515578c6cee4a8b9664f5d2f3f4b2e0152db9b2d03124dbb4a33bd7ccd4f31` |
+| Retained archive | Artifact 10597820787; local `artifacts/ci/p02-engine-evidence-3d67d20.zip` |
+| Archive SHA-256 | `4aeb284b15d2823548216a5d784cd65c778b1bf499f74c6997b5cacb1b89402a`; download digest and all 18 gate-recorded artifact hashes verified. Archive also retains the 119-test JUnit report and container logs. |
+| Container image / user | `sha256:b2717aee45465bd1b42505ad46c43f72ddcac43b8fbf37864a086cb93c929615`; `10001:10001` |
+| Retention | CI archive expires 2026-12-19; checksum-verified local copy retained outside Git |
+| Full P02 gate | Expected FAIL: `phase/stage is not implemented`; `artifacts/verification/3d67d205ac04c2d7e601277362192526754aa774/P02/20260920T032121-533555df/gate.json` |
+
+The checkpoint has no unresolved test failures or live operations. Service authentication, controlled reset, integrated acceptance and P02 completion remain outstanding. P03–P09 status is unchanged.
