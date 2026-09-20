@@ -4,7 +4,7 @@ CS/ECE/PUBP 6727 Cyber Security Practicum — Rushil Sudunagunta.
 
 A proposed external authorization gateway that compares broad persistent permissions, static role permissions, and task-bounded permissions for AI agents in a synthetic enterprise sandbox.
 
-**Current status:** Phase 1 implementation is in progress. See the [delivery ledger](docs/DELIVERY-STATUS.md) for current work, verification evidence, and blockers. No agent experiments have run.
+**Current status:** Phase 1 is accepted and merged. Phase 2 synthetic tools and state are in progress. See the [delivery ledger](docs/DELIVERY-STATUS.md) for current work, verification evidence, and blockers. No agent experiments have run.
 
 - [Technical specification and implementation handoff](docs/TECHNICAL-HANDOFF.md)
 - [Step-by-step implementation plan and phase completion gates](docs/IMPLEMENTATION-PLAN.md)

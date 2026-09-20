@@ -1,0 +1,13 @@
+# 0002: Synthetic state and tool transaction boundary
+
+Status: implementation in progress in P02. The authenticated service and complete phase gate remain pending.
+
+The simulator uses one SQLite database for namespaced business state, operation intents, terminal receipts, and immutable archives. Schema version 1 has five field-value domain tables (`crm`, `hr`, `finance`, `iam`, `files`), the `messaging` outbox, payment records, resource metadata/versions, runs, and an operation journal. Roles are typed identity fields, not experiment-controller credentials. Simulated password resets increment a generation counter; no passwords are issued.
+
+A separate row per business field allows the execution layer to select explicitly authorized fields without loading unrelated protected fields into application memory. All table names come from a fixed internal domain map. SQL parameters carry values and identifiers such as run/resource IDs. Resource metadata is a trusted control-plane read, separate from business-field projections. The database file and administrative snapshot API must never be exposed to the agent process; P06 will verify that isolation.
+
+Each write transaction obtains `BEGIN IMMEDIATE` on its own connection. SQLite serializes writers across connections, including competing dispatch/seal calls. Use explicit SQL `COMMIT`/`ROLLBACK` with Python `autocommit=True`; the Python connection methods do not commit in that mode. Enable foreign keys, WAL, and `synchronous=FULL`; never perform network awaits inside a transaction. These choices follow the [Python 3.14 sqlite3 transaction documentation](https://docs.python.org/3.14/library/sqlite3.html#transaction-control) and [SQLite transaction semantics](https://www.sqlite.org/lang_transaction.html). This is a single-host simulator, not a distributed transaction protocol.
+
+The initial migration refuses unknown schema versions and nonempty unversioned databases. Seeding validates the complete typed fixture again before mutation and refuses to replace an existing namespace. Journal and archive rows reject updates/deletes through database triggers. These protect the application workflow; a host/database administrator can still alter or destroy the database.
+
+Canonical snapshots sort resources and field keys and include versions, deletion state, metadata, business fields, outbox, payments, and fixture identity. Run IDs are omitted from the logical business snapshot so two pristine fixture clones compare equally. Evidence archives will separately bind the run ID, receipts, and final business snapshot. Reset must create a new namespace; it cannot destroy or reopen the original run or its journal.

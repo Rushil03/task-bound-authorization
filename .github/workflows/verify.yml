@@ -31,6 +31,8 @@ jobs:
           echo "$RUNNER_TEMP/uv-tool/bin" >> "$GITHUB_PATH"
       - name: Verify P01 on locked runtime
         run: make verify-phase PHASE=P01
+      - name: Verify implemented P02 checkpoints
+        run: uv run pytest tests/tools --junitxml=artifacts/p02-checkpoint.xml
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

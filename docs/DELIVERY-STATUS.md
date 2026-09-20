@@ -74,7 +74,7 @@ Current development boundary: implement P02 synthetic tools/state; P03 trusted i
 
 | Item | State | Next work |
 | --- | --- | --- |
-| P02-01 | IN_PROGRESS | Strict synthetic resource schema, fixture identity/hash, SQLite migrations and canonical snapshots |
+| P02-01 | IN_PROGRESS | Implemented typed 16-record/six-domain fixture, relationships/classifications, strict loader, SQLite migration, isolated seeding and canonical snapshots; 13 checkpoint tests pass. Await integrated P02 review. |
 | P02-02 | NOT_STARTED | All 25 action semantics and success/invalid/receipt matrix |
 | P02-03 | NOT_STARTED | Authenticated execution with atomic effects and receipts |
 | P02-04 | NOT_STARTED | Selection/projection before pagination; bound cursors and output limits |
@@ -82,3 +82,5 @@ Current development boundary: implement P02 synthetic tools/state; P03 trusted i
 | P02-06 | NOT_STARTED | Quiescent reset with immutable prior-run snapshots/receipts |
 
 - Merge checkpoint: PR #1 merged after exact-head review and verification. Fresh local evidence: `artifacts/verification/6cf64ada80639311aae42642fcebca8db8bfb18b/P01/20260918T210839-ea446cf5/gate.json`; exact-head CI 35372229089 passed. P02 starts from the merged main commit on a new branch.
+
+- State checkpoint (2026-09-19): `uv run pytest tests/tools -q` passes 13 tests covering fixture references/classifications, strict loading, canonical state across reopen/copy, namespace protection, rollback, schema/foreign-key enforcement and immutable journal/archive rows. CI runs these checkpoint tests separately; this is not a P02 phase PASS. Authenticated tool execution, full action semantics and safe reset remain pending.
