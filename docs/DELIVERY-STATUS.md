@@ -66,7 +66,7 @@ Implementation source: `05ed1a3349f48d0850257d4a286452666b828577`. PR #1 contain
 | Executed container image | `sha256:ad24bade3fa6b0ce202ef40d9b7467110474c13c1db14fbc3b30ad43f9af3de1`; test user `10001:10001` |
 | Evidence retention | CI archive expires 2026-12-17; a checksum-verified local copy is retained outside Git. Preserve release/freeze evidence before expiration. |
 
-All six P01 items were accepted and merged on 2026-09-19. Independent source-review findings were corrected and their focused regressions rechecked. No running authorization service, synthetic business-state implementation, isolation proof, live provider experiment, P02+ completion or branch protection is claimed. Machine gates do not grant phase acceptance.
+All six P01 items were accepted and merged on 2026-09-19. Independent source-review findings were corrected and their focused regressions rechecked. P01 acceptance covers contracts/oracle/verification; P02 business-state progress is recorded below. No running authorization service, isolation proof, live provider experiment, P02+ completion or branch protection is claimed. Machine gates do not grant phase acceptance.
 
 Current development boundary: implement P02 synthetic tools/state; P03 trusted identity/task registry may proceed separately using the accepted shared contracts. P04 waits for both integrations. The full offline command remains intentionally failing until P02–P06 are implemented.
 
@@ -75,12 +75,16 @@ Current development boundary: implement P02 synthetic tools/state; P03 trusted i
 | Item | State | Next work |
 | --- | --- | --- |
 | P02-01 | IN_PROGRESS | Implemented typed 16-record/six-domain fixture, relationships/classifications, strict loader, SQLite migration, isolated seeding and canonical snapshots; 13 checkpoint tests pass. Await integrated P02 review. |
-| P02-02 | NOT_STARTED | All 25 action semantics and success/invalid/receipt matrix |
-| P02-03 | NOT_STARTED | Authenticated execution with atomic effects and receipts |
-| P02-04 | NOT_STARTED | Selection/projection before pagination; bound cursors and output limits |
-| P02-05 | NOT_STARTED | Concurrent idempotency, authenticated sealing and delayed dispatch proof |
+| P02-02 | IN_PROGRESS | All 25 Python handlers and strict results implemented; success/stale-version matrix and integrity cases pass. Await service integration and review. |
+| P02-03 | IN_PROGRESS | Atomic business effects/receipts, rollback faults and deadline checks pass; authenticated HTTP endpoint remains pending. |
+| P02-04 | IN_PROGRESS | Field selection, scoped search, bound HMAC cursors and pre-read output limits pass; service-level tests pending. |
+| P02-05 | IN_PROGRESS | Durable replay, principal-scoped keys, concurrent duplicates and terminal seal race tests pass; gateway authentication pending. |
 | P02-06 | NOT_STARTED | Quiescent reset with immutable prior-run snapshots/receipts |
 
 - Merge checkpoint: PR #1 merged after exact-head review and verification. Fresh local evidence: `artifacts/verification/6cf64ada80639311aae42642fcebca8db8bfb18b/P01/20260918T210839-ea446cf5/gate.json`; exact-head CI 35372229089 passed. P02 starts from the merged main commit on a new branch.
 
 - State checkpoint (2026-09-19): `uv run pytest tests/tools -q` passes 13 tests covering fixture references/classifications, strict loading, canonical state across reopen/copy, namespace protection, rollback, schema/foreign-key enforcement and immutable journal/archive rows. CI runs these checkpoint tests separately; this is not a P02 phase PASS. Authenticated tool execution, full action semantics and safe reset remain pending.
+
+- Engine checkpoint (2026-09-19): all 25 actions implemented with strict output projections and actual SQLite effects/receipts. The P02 checkpoint suite passes 119 tests (`uv run python -m pytest tests/tools -q`). New checks cover stale versions for every action, business integrity, replay after expiry/reopen, transaction faults before/after receipt insertion, concurrent duplicates, seal/dispatch, deadline boundaries, output/field/cursor constraints, principal-scoped keys, and seeded message-ID collisions. No HTTP listener has been introduced. The full P02 phase registry intentionally remains unimplemented until authenticated service and controlled reset integration tests exist.
+
+Next implementation: add authenticated gateway execution/receipt/seal routes and fixture-admin quiescence/reset, with strict bounded body parsing before FastAPI decoding and role/run/path binding. Then use the real service plus temporary databases to close all seven P02 groups, re-run the fresh P01 prerequisite, and request integrated review before accepting the phase.

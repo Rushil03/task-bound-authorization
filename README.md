@@ -13,7 +13,7 @@ A proposed external authorization gateway that compares broad persistent permiss
 
 The review addresses task provenance, bearer-token limitations, approval replay, execution races, cumulative access limits, isolation, independent ground truth, and experiment validity. The specification includes primary-source links and clearly labels unverified implementation requirements.
 
-The package implements strict versioned contracts, an independent scenario oracle, and a fail-closed phase verifier. Application services and experiment execution remain unimplemented; their commands stop explicitly.
+The package implements strict versioned contracts, an independent scenario oracle, a fail-closed phase verifier, and the [synthetic business engine](docs/contracts/synthetic-tools.md). All 25 business actions have SQLite-backed checkpoint tests. Authenticated application services and experiment execution remain unimplemented; their commands stop explicitly.
 
 The implementation plan covers all nine phases, developer ownership and dependencies, parallel work, shared interfaces, verification commands to implement, and the evidence required to mark each phase complete. Its review record documents corrections from security, evaluation, and delivery reviewers.
 
@@ -33,4 +33,4 @@ The verifier records exact test collection, commands, dependency hashes and repo
 
 `make verify-all-offline` intentionally fails until all P01–P06 cases exist and pass. P07/P08/P09 stage commands, `pilot`, `evaluate`, and `analyze` also fail explicitly until implemented. No credentials or paid calls are enabled by these commands.
 
-CI verifies P01 and builds/runs the pinned test container. The Compose `scaffold` profile declares future networks and listener bindings, but service processes currently exit without listening. Container topology is not proof of isolation; adversarial network/mount/credential tests belong to P06. Current execution evidence and any CI limitations are recorded in the ledger.
+CI verifies P01, runs implemented P02 checkpoint tests, and builds/runs the pinned test container with both suites. The Compose `scaffold` profile declares future networks and listener bindings, but service processes currently exit without listening. Container topology is not proof of isolation; adversarial network/mount/credential tests belong to P06. Current execution evidence and any CI limitations are recorded in the ledger.

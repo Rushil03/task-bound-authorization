@@ -119,6 +119,19 @@ type BusinessData = Annotated[
     Field(discriminator="kind"),
 ]
 DATA_ADAPTER = TypeAdapter(BusinessData)
+DATA_MODELS = {
+    cls.model_fields["kind"].annotation.__args__[0]: cls
+    for cls in (
+        TicketData,
+        CustomerData,
+        EmployeeData,
+        PayrollData,
+        VendorData,
+        InvoiceData,
+        IdentityData,
+        FileData,
+    )
+}
 KINDS = ("ticket", "customer", "employee", "payroll", "vendor", "invoice", "identity", "file")
 DOMAIN = {
     "ticket": "crm",
