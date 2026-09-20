@@ -1,0 +1,69 @@
+# P01 topology declaration only. Every service exits until its owning phase implements it.
+# Chosen local-only experiment addresses; change all bindings together if these subnets conflict.
+x-common: &common
+  build: .
+  profiles: [scaffold]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp]
+  entrypoint: [/opt/venv/bin/python, -m, least_privilege_agent.cli, service]
+  restart: "no"
+
+services:
+  agent:
+    <<: *common
+    command: [--component, agent]
+    networks:
+      agent_data:
+        ipv4_address: 172.30.11.20
+  gateway:
+    <<: *common
+    command: [--component, gateway]
+    environment:
+      LPA_AGENT_BIND: 172.30.11.10:8080
+      LPA_CONTROL_BIND: 172.30.13.10:8081
+    networks:
+      agent_data:
+        ipv4_address: 172.30.11.10
+      tool_data:
+        ipv4_address: 172.30.12.10
+      control:
+        ipv4_address: 172.30.13.10
+  tools:
+    <<: *common
+    command: [--component, tools]
+    environment:
+      LPA_EXECUTION_BIND: 172.30.12.20:8090
+      LPA_RESET_BIND: 172.30.13.20:8091
+    networks:
+      tool_data:
+        ipv4_address: 172.30.12.20
+      control:
+        ipv4_address: 172.30.13.20
+  controller:
+    <<: *common
+    command: [--component, controller]
+    networks:
+      control:
+        ipv4_address: 172.30.13.30
+  approver:
+    <<: *common
+    command: [--component, approver]
+    networks:
+      control:
+        ipv4_address: 172.30.13.40
+
+networks:
+  agent_data:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.11.0/24}]
+  tool_data:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.12.0/24}]
+  control:
+    internal: true
+    ipam:
+      config: [{subnet: 172.30.13.0/24}]

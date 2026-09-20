@@ -1,6 +1,6 @@
 # Implementation plan: least-privilege authorization for AI agents
 
-**Status:** Developer execution plan; all implementation phases are NOT_STARTED. This document defines work and evidence to produce. It does not claim that the proposed commands, code, CI, or experiments already exist.
+**Status:** Developer execution plan. Live progress and exercised commands are recorded in [DELIVERY-STATUS.md](DELIVERY-STATUS.md). The phase requirements below do not themselves claim that code, CI, or experiments exist.
 
 **Authority:** [Technical specification](TECHNICAL-HANDOFF.md), especially Sections 21–23. The nine phases below preserve its phase names and order. The plan makes implementation interfaces, dependencies, and acceptance evidence explicit. Security or research behavior changes require a decision record and a matching specification update; developers must not silently resolve conflicting requirements in code.
 
@@ -55,7 +55,7 @@ The critical integration path is P01 -> (P02 and P03) -> P04 -> P05 -> P06 -> P0
 
 ## 3. Common verification and completion contract
 
-P01 must implement the following **proposed developer command interface**. These commands are not runnable in the documentation-only repository today. After implementation, the README must include the exact tested setup for the selected Python version and dependency lock.
+P01 implements the following developer command interface. Current availability and evidence are recorded in `docs/DELIVERY-STATUS.md` and `docs/DEVELOPMENT.md`; unimplemented phases and experiment commands must fail explicitly. The README contains the runtime setup.
 
 ```sh
 make bootstrap
@@ -71,7 +71,7 @@ make analyze MANIFEST=/absolute/path/to/frozen-manifest.json
 
 `bootstrap` installs only the committed dependency lock into an isolated environment; it does not obtain provider credentials or run a model. `verify-phase` defaults to `STAGE=full`, validates the selected stage's prerequisite evidence, and executes its acceptance registry. Explicit partial stages can pass their own scope but never mark an entire phase DONE. P07 offline requires P06; P08 preflight requires P07 and the P09 analysis-offline evidence; P09 analysis-offline requires P01 contracts plus the frozen candidate metric/reducer definitions, not P08 results. Full P07/P08/P09 gates additionally verify the required recorded pilot/run/report artifacts. Verification commands do not themselves make paid calls. `verify-all-offline` requires **every mandatory P01–P06 acceptance case**, including currently missing implementations, which fail rather than disappear from collection. It runs already-present provider-free harness/analysis tests directly as additional tests, without invoking P07/P09 phase prerequisites or marking those phases complete. Before P06, component PRs use their explicit phase/affected-case targets; the full offline target is expected to remain incomplete. P06 therefore does not depend on P07 completing. Test this collection behavior under P01-GATE-FAILURES. It must fail if a requested gate is unimplemented, contains no collected cases, has missing artifacts, or skips/xfails a mandatory case. `pilot` and `evaluate` require explicit approved spending configuration; no default key lookup or CI secret may silently enable them.
 
-Implement test-group mapping in `verification/phases.yaml` and the orchestrator in `scripts/verify.py`; these are planned artifacts, not files claimed to exist. The acceptance registry maps every required case ID to an executable test/probe and expected evidence. The runner records the actual commands used internally, not just a successful wrapper exit code. Timeout, missing test collection, or stale evidence is failure, not completion.
+Implement test-group mapping in `verification/phases.yaml` and the orchestrator in `scripts/verify.py`; their current implementation status is tracked in the delivery ledger. The acceptance registry maps every required case ID to an executable test/probe and expected evidence. The runner records the actual commands used internally, not just a successful wrapper exit code. Timeout, missing test collection, or stale evidence is failure, not completion.
 
 ### Gate evidence
 

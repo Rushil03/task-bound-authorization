@@ -1,0 +1,10 @@
+FROM python:3.14.7-slim-bookworm@sha256:9ab8d9c8514b44f90cf0029dd42fdd7e9e211e639c8b995304cc04568dee900f AS test
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_CACHE_DIR=/tmp/uv-cache PYTHONDONTWRITEBYTECODE=1
+WORKDIR /workspace
+RUN python -m pip install --no-cache-dir uv==0.12.15
+COPY pyproject.toml uv.lock .python-version ./
+RUN uv sync --locked --no-install-project
+COPY . .
+RUN uv sync --locked && uv build
+USER 10001:10001
+CMD ["/opt/venv/bin/python", "-m", "pytest", "tests/contracts", "tests/oracle", "tests/unit", "-p", "no:cacheprovider"]

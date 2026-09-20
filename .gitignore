@@ -11,3 +11,8 @@ __pycache__/
 *.sqlite
 *.sqlite3
 results/raw/
+.ruff_cache/
+artifacts/
+dist/
+*.egg-info/
+.coverage

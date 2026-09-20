@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling==1.32.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "least-privilege-agent"
+version = "0.1.0"
+description = "A synthetic enterprise authorization experiment"
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+  "fastapi>=0.141.1,<1",
+  "httpx>=0.28,<1",
+  "pydantic>=2.13.5,<3",
+  "pyjwt>=2.10,<3",
+  "pyyaml>=6,<7",
+  "sqlalchemy>=2,<3",
+  "uvicorn>=0.30,<1",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.1.1,<10", "ruff>=0.16.8,<0.17"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/least_privilege_agent"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers --strict-config"
+testpaths = ["tests"]
+markers = ["gate_case(name): required acceptance case identifier"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
