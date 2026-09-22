@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-09-22. Current branch: `work/p03-identity-tasks`.
+Updated: 2026-09-22. Current branch: `work/p03-task-provenance`.
 
 ## Current milestone
 
@@ -146,8 +146,8 @@ P03 began from merged P02 on `work/p03-identity-tasks`. The P03-01 catalog is a 
 
 | Item | State | Next work |
 | --- | --- | --- |
-| P03-01 | READY_FOR_REVIEW | 49 cases, independent acceptance, clean gates and CI/container evidence complete; PR #3 merge next |
-| P03-02 | NOT_STARTED | Trusted task creation and frozen scope derived from real resource metadata |
+| P03-01 | DONE | PR #3 merged at b4f08327820e28af2da6b1b6597dc1f2c8fcb84b; 49 cases and 397 container tests pass |
+| P03-02 | IN_PROGRESS | Scope/metadata requirements inspected; add explicit onboarding manager association, then authenticated metadata and durable task provenance |
 | P03-03 | NOT_STARTED | Durable lifecycle, revisions, epochs and idempotent control updates |
 | P03-04 | NOT_STARTED | Distinct task/baseline tokens, registry checks and runtime secret issuance |
 | P03-05 | NOT_STARTED | Trusted clock, current resource versions, relationship-change invalidation and actual-service integration |
@@ -176,3 +176,7 @@ PR #3 implements the principal-catalog section at source `38e3b26fd097d5452ac82e
 | Container image / user | `sha256:0dcca165bb2bad4247b6e209ddedca86bd9ab205a22a01b21ed198b2a7df6bc2`; `10001:10001` |
 
 Only this ledger changes in the acceptance commit, preserving the tested closure. Next section P03-02 must derive scope from trusted metadata. Current EmployeeData has no manager relationship; add an explicit synthetic relationship and its classifications/references before deriving onboarding recipients. Do not substitute the new hire's email or a prompt-supplied address for a missing manager. Task creation must also bind approved policy files and freeze provenance separately from mutable record versions.
+
+- Section transition (2026-09-22): PR #3 merged expected head `07294678a528ef52a23fd0978f1b8ab1fad82b2b` at `b4f08327820e28af2da6b1b6597dc1f2c8fcb84b`. Its final commit changed only the evidence ledger. Started `work/p03-task-provenance` from that merged main. P03-01 is DONE; full P03 remains IN_PROGRESS.
+
+P03-02 implementation order: (1) represent and validate the synthetic onboarding manager relationship without inferring a recipient; (2) expose a bounded gateway-authenticated metadata contract with current record versions and only trusted scope facts; (3) validate controller workflow initiation against the principal catalog and derive targets/destinations/roles from those facts; (4) persist the task's immutable scope, source/fixture/catalog/workflow provenance and relationship/classification fingerprint in gateway-owned control state; (5) test substituted source/recipient/subject/role, malformed or stale metadata and valid workflows against actual P02 state/service. Later ordinary writes may advance record versions without widening the frozen scope. Lifecycle/credential work follows in P03-03/P03-04. These are next-section requirements, not implemented endpoints or passing tests.
