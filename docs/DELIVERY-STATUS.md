@@ -146,7 +146,7 @@ P03 began from merged P02 on `work/p03-identity-tasks`. The P03-01 catalog is a 
 
 | Item | State | Next work |
 | --- | --- | --- |
-| P03-01 | IN_PROGRESS | Strict YAML principal catalog, immutable hash, active binding and base entitlement intersections implemented; 49 focused cases pass; independent security review accepted; clean section/CI gates pending |
+| P03-01 | READY_FOR_REVIEW | 49 cases, independent acceptance, clean gates and CI/container evidence complete; PR #3 merge next |
 | P03-02 | NOT_STARTED | Trusted task creation and frozen scope derived from real resource metadata |
 | P03-03 | NOT_STARTED | Durable lifecycle, revisions, epochs and idempotent control updates |
 | P03-04 | NOT_STARTED | Distinct task/baseline tokens, registry checks and runtime secret issuance |
@@ -155,3 +155,24 @@ P03 began from merged P02 on `work/p03-identity-tasks`. The P03-01 catalog is a 
 The last P02 acceptance commit changed only this ledger, outside the verified behavioral closure. GitHub merged expected head `7f6febe0ab875e6c4ff39483dde6a5e38a46adc6`; the retained implementation CI/evidence above is unchanged. P03 has not yet implemented a gateway authorization decision or issued a token.
 
 - P03-01 review checkpoint: 429 combined tests and lint/format pass. Independent security review accepted 49 principal cases after a default-expansion issue was fixed: a loaded catalog must remain within the wire limit after schema defaults materialize. Exact 65,536/65,537-byte regressions verify usable acceptance versus fail-closed rejection. Dedicated P03/principals CI and container coverage added; full P03 remains unimplemented.
+
+## P03-01 acceptance evidence
+
+PR #3 implements the principal-catalog section at source `38e3b26fd097d5452ac82e1ec5a7ef98a6ffb660`. Independent security review accepted 49 passing focused tests after the expanded-default boundary fix; the lead verified scope, exact section collection and retained evidence. Full P03 remains IN_PROGRESS; no task/token/lifecycle completion is claimed.
+
+| Evidence | Verified result / location |
+| --- | --- |
+| Combined local suite | 429 passed; lint/format pass; one upstream Starlette warning |
+| Clean local gates | P01/full 159; P02/full 221; P03/principals 49; no mandatory skips |
+| Local P01 | `artifacts/verification/38e3b26fd097d5452ac82e1ec5a7ef98a6ffb660/P01/20260922T205636-04d0c8bc/gate.json`; SHA-256 `b17582420486b2b5e7d5bef46e2e696a60d5b69142ea59883add817569ed0da3` |
+| Local P02 | `artifacts/verification/38e3b26fd097d5452ac82e1ec5a7ef98a6ffb660/P02/20260922T205647-69dc508b/gate.json`; SHA-256 `5461f2d3a82d8f4125bf485f378f884150f54f5c40243764e7d7dcd624082a8d` |
+| Local P03 section | `artifacts/verification/38e3b26fd097d5452ac82e1ec5a7ef98a6ffb660/P03/20260922T205655-956e41d9/gate.json`; SHA-256 `b46d0581bf092c88979cf72bf493c30f4e09b55a6a29c4b22478e276fcfb1423` |
+| Behavioral closure | `7e6d07956394581c45e9201719f715aa0ea52c2dfd98690d3c749f043b6427d9` |
+| CI | Run 35783583741: all three gates, Compose syntax, pinned build and 397 container tests PASS |
+| CI test merge | `d0580426b64a851e1a59898beee4f7024eaa9f9d`; same behavioral closure |
+| CI gate hashes | P01 `f7d79e768c9a72e7dae1716a4c21dfaf13f5b0e78219d74e6afa4155b26a6a4d`; P02 `4f1de7e800ebb5d2623fb4fb855b69e151d00ebb6c4d2daeb42f711d8674bd19`; P03/principals `49372046cafcbfdb728a309ebc7333524196b832d40c8707ac6a2505c6c3dbe8` |
+| Retained archive | Artifact 10719551009; local `artifacts/ci/p03-principals-evidence-38e3b26.zip`; SHA-256 `2a49da151dbdbbd4f884c7970a80dafb47091e38039260422f506c9f038b9425` |
+| Artifact verification | Download hash and all 36 gate-recorded artifact checksums verified; expires 2026-12-21 |
+| Container image / user | `sha256:0dcca165bb2bad4247b6e209ddedca86bd9ab205a22a01b21ed198b2a7df6bc2`; `10001:10001` |
+
+Only this ledger changes in the acceptance commit, preserving the tested closure. Next section P03-02 must derive scope from trusted metadata. Current EmployeeData has no manager relationship; add an explicit synthetic relationship and its classifications/references before deriving onboarding recipients. Do not substitute the new hire's email or a prompt-supplied address for a missing manager. Task creation must also bind approved policy files and freeze provenance separately from mutable record versions.
