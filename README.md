@@ -4,7 +4,7 @@ CS/ECE/PUBP 6727 Cyber Security Practicum — Rushil Sudunagunta.
 
 A proposed external authorization gateway that compares broad persistent permissions, static role permissions, and task-bounded permissions for AI agents in a synthetic enterprise sandbox.
 
-**Current status:** Phase 1 implementation is in progress. See the [delivery ledger](docs/DELIVERY-STATUS.md) for current work, verification evidence, and blockers. No agent experiments have run.
+**Current status:** Phase 1 is accepted and merged. Phase 2 synthetic tools and state are in progress. See the [delivery ledger](docs/DELIVERY-STATUS.md) for current work, verification evidence, and blockers. No agent experiments have run.
 
 - [Technical specification and implementation handoff](docs/TECHNICAL-HANDOFF.md)
 - [Step-by-step implementation plan and phase completion gates](docs/IMPLEMENTATION-PLAN.md)
@@ -13,7 +13,7 @@ A proposed external authorization gateway that compares broad persistent permiss
 
 The review addresses task provenance, bearer-token limitations, approval replay, execution races, cumulative access limits, isolation, independent ground truth, and experiment validity. The specification includes primary-source links and clearly labels unverified implementation requirements.
 
-The package implements strict versioned contracts, an independent scenario oracle, and a fail-closed phase verifier. Application services and experiment execution remain unimplemented; their commands stop explicitly.
+The package implements strict versioned contracts, an independent scenario oracle, a fail-closed phase verifier, and the [authenticated synthetic tool service](docs/contracts/synthetic-tools.md). All 25 business actions have SQLite-backed service tests. The tool API includes run-bound service authentication, atomic receipts, replay/sealing, and controlled reset with immutable archives. Gateway, agent, controller and approver applications and experiment execution remain later-phase work.
 
 The implementation plan covers all nine phases, developer ownership and dependencies, parallel work, shared interfaces, verification commands to implement, and the evidence required to mark each phase complete. Its review record documents corrections from security, evaluation, and delivery reviewers.
 
@@ -27,10 +27,11 @@ make test
 make lint
 make build
 make verify-phase PHASE=P01
+make verify-phase PHASE=P02
 ```
 
 The verifier records exact test collection, commands, dependency hashes and report checksums under `artifacts/verification/`. Generated output stays out of Git. See [verification and collaboration](docs/DEVELOPMENT.md), [wire contracts](docs/contracts/v1.md), and [oracle semantics](docs/contracts/oracle.md).
 
 `make verify-all-offline` intentionally fails until all P01–P06 cases exist and pass. P07/P08/P09 stage commands, `pilot`, `evaluate`, and `analyze` also fail explicitly until implemented. No credentials or paid calls are enabled by these commands.
 
-CI verifies P01 and builds/runs the pinned test container. The Compose `scaffold` profile declares future networks and listener bindings, but service processes currently exit without listening. Container topology is not proof of isolation; adversarial network/mount/credential tests belong to P06. Current execution evidence and any CI limitations are recorded in the ledger.
+CI verifies P01 and P02 and builds/runs the pinned test container with both suites. The tool service starts only with an explicit configuration and private runtime key files; see [startup instructions](docs/contracts/synthetic-tools.md#local-startup). The Compose `scaffold` profile still exits because runtime secrets/configuration have not been provisioned. Container topology is not proof of isolation; adversarial network/mount/credential tests belong to P06. Current execution evidence and any CI limitations are recorded in the ledger.

@@ -7,4 +7,4 @@ RUN uv sync --locked --no-install-project
 COPY . .
 RUN uv sync --locked && uv build
 USER 10001:10001
-CMD ["/opt/venv/bin/python", "-m", "pytest", "tests/contracts", "tests/oracle", "tests/unit", "-p", "no:cacheprovider"]
+CMD ["/opt/venv/bin/python", "-m", "pytest", "tests/contracts", "tests/oracle", "tests/unit", "tests/tools", "-p", "no:cacheprovider"]

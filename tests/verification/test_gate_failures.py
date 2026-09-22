@@ -207,7 +207,9 @@ def test_registry_rejects_duplicate_alias_and_coerced_version(tmp_path, raw):
 
 def test_future_phase_and_partial_stage_stay_unimplemented():
     registry = load_registry(ROOT / "verification/phases.yaml")
-    for phase in [f"P{i:02}" for i in range(2, 10)]:
+    assert registry.phases["P02"]["full"].implemented is True
+    assert registry.phases["P02"]["full"].requires == ["P01:full"]
+    for phase in [f"P{i:02}" for i in range(3, 10)]:
         assert registry.phases[phase]["full"].implemented is False
         assert registry.phases[phase]["full"].cases
     assert registry.phases["P07"]["offline"].requires == ["P06:full"]

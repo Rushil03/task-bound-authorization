@@ -19,7 +19,11 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=9.1.1,<10", "ruff>=0.16.8,<0.17"]
+dev = [
+    "httpx2>=2.13.0,<3",
+    "pytest>=9.1.1,<10",
+    "ruff>=0.16.8,<0.17",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/least_privilege_agent"]
