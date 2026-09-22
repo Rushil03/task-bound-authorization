@@ -1,6 +1,6 @@
 # 0002: Synthetic state and tool transaction boundary
 
-Status: implemented in P02, pending clean verification and independent phase acceptance. The authenticated service and full phase gate are now present; see `docs/contracts/synthetic-tools.md`.
+Status: accepted and merged in P02 after clean verification and independent security review. The authenticated service and full phase gate are now present; see `docs/contracts/synthetic-tools.md`.
 
 The simulator uses one SQLite database for namespaced business state, operation intents, terminal receipts, and immutable archives. Schema version 2 has five field-value domain tables (`crm`, `hr`, `finance`, `iam`, `files`), the `messaging` outbox, payment records, resource metadata/versions, runs, an operation journal, and immutable execution attempts. Roles are typed identity fields, not experiment-controller credentials. Simulated password resets increment a generation counter; no passwords are issued.
 

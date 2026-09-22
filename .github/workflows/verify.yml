@@ -33,6 +33,8 @@ jobs:
         run: make verify-phase PHASE=P01
       - name: Verify P02 with the fresh P01 prerequisite
         run: make verify-phase PHASE=P02
+      - name: Verify P03 principal catalog section
+        run: make verify-phase PHASE=P03 STAGE=principals
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container
