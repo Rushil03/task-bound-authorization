@@ -1,0 +1,13 @@
+# Principal catalog section
+
+P03-01 implements trusted setup parsing and base entitlements in `identity/catalog.py`. It does not yet issue credentials, create tasks or admit actions. The later gateway must also enforce current registry state, workflow scope, lifecycle, risk, approval and budgets.
+
+A single YAML object contains wire schema version 1, `users`, `agents`, `roles` and explicit `broad_entitlements`. User/Agent records reuse P01 contracts. Roles have a `role_id` and an explicit list of registered tool/action pairs. Empty grants mean no authority. Every user must reference a declared role, and every agent must reference a declared owner. Duplicate IDs/entitlements, unknown actions/fields and unresolved references reject the entire catalog. These organizational principals are independent of the synthetic IAM records changed by tool actions.
+
+The loader reads at most 65,537 bytes and rejects input over 65,536 bytes, invalid UTF-8, aliases/anchors, explicit YAML tags, duplicate or non-string mapping keys, multiple documents and nesting beyond 32 collections. It uses a SafeLoader subclass and then the strict shared wire parser. No arbitrary expression, Python object constructor, network reference or partial catalog is accepted. JSON is accepted as a YAML subset. Catalogs are trusted controller files, never model-supplied action parameters.
+
+The loader also bounds the final snapshot after defaults materialize, so accepted catalogs remain usable by downstream consumers. The validated snapshot uses frozen records and tuples. Its canonical SHA-256 sorts user/agent/role IDs and entitlement sets, so YAML formatting or irrelevant list order does not change identity. Changing an active flag, owner, role or grant changes the hash. Runtime hot reload and durable principal epochs belong to the later control registry; loading a catalog is not a reload authorization.
+
+`binding(user_id, agent_id)` requires known active identities and the recorded owner relationship. `base_entitlements(run)` additionally requires an active, valid RunRecord in every mode. BROAD uses the explicitly configured service grants. STATIC_ROLE and TASK_BOUND use the intersection of the user's role grants and the agent's static grants. A TASK_BOUND base grant alone cannot authorize an operation. These methods validate copied inputs before deriving authority.
+
+Run `make verify-phase PHASE=P01`, then `make verify-phase PHASE=P03 STAGE=principals` on a clean tree for section evidence. The full `make verify-phase PHASE=P03` must continue to fail until task provenance, lifecycle, token and resource-version cases are implemented and integrated. Tests use explicitly synthetic controller catalogs; no deployed identities or enterprise authentication are claimed.

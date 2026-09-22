@@ -1,16 +1,16 @@
 # Delivery status
 
-Updated: 2026-09-22. Current branch: `work/p02-synthetic-tools`.
+Updated: 2026-09-22. Current branch: `work/p03-identity-tasks`.
 
 ## Current milestone
 
-P01 is DONE and merged through PR #1 at `b807ec068632447fea021af01850bf765fb4d276`. The requested pre-merge review found no blocking defect within P01 scope; a fresh clean gate passed all 159 mandatory tests and exact-head CI was green. Earlier independent source-review findings were corrected and verified. P02 is READY_FOR_REVIEW with independent security acceptance, clean local gates and CI/container evidence; merge is next. This task owns the initial implementation work; no additional human developers have been assigned. Repository owner: Rushil03.
+P01 is DONE and merged through PR #1 at `b807ec068632447fea021af01850bf765fb4d276`. The requested pre-merge review found no blocking defect within P01 scope; a fresh clean gate passed all 159 mandatory tests and exact-head CI was green. Earlier independent source-review findings were corrected and verified. P02 is DONE, merged through PR #2 at `dee5be308e4386afab39f76c294eb2b246a94c47` after independent security acceptance and verified clean local/CI evidence. P03 is IN_PROGRESS. This task owns the initial implementation work; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
-| P02 Synthetic tools and state | READY_FOR_REVIEW | Accepted source review; 221 phase cases and 348 container tests pass; merge pending |
-| P03 Identity and task registry | NOT_STARTED | P01 acceptance |
+| P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
+| P03 Identity and task registry | IN_PROGRESS | P03-01 strict principal catalog and section tests implemented; task registry/lifecycle/tokens next |
 | P04 Policy and gateway | NOT_STARTED | P02/P03 integration |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
@@ -68,18 +68,18 @@ Implementation source: `05ed1a3349f48d0850257d4a286452666b828577`. PR #1 contain
 
 All six P01 items were accepted and merged on 2026-09-19. Independent source-review findings were corrected and their focused regressions rechecked. P01 acceptance covers contracts/oracle/verification; P02 business-state progress is recorded below. No running authorization service, isolation proof, live provider experiment, P02+ completion or branch protection is claimed. Machine gates do not grant phase acceptance.
 
-Current development boundary: implement P02 synthetic tools/state; P03 trusted identity/task registry may proceed separately using the accepted shared contracts. P04 waits for both integrations. The full offline command remains intentionally failing until P02–P06 are implemented.
+Current development boundary: P02 is merged; implement P03 trusted identity/task registry using accepted contracts and real synthetic metadata. P04 waits for P03 acceptance. The full offline command remains intentionally failing until P02–P06 are implemented.
 
 ## P02 work items
 
 | Item | State | Next work |
 | --- | --- | --- |
-| P02-01 | READY_FOR_REVIEW | Typed fixture/state and canonical snapshots implemented; integrated verification/review pending. |
-| P02-02 | READY_FOR_REVIEW | All 25 actions exercised through the authenticated service; strict result and integrity tests implemented. |
-| P02-03 | READY_FOR_REVIEW | Authenticated execute/receipt routes, transaction faults, deadline checks and real loopback execution implemented. |
-| P02-04 | READY_FOR_REVIEW | Scoped fields/search, HMAC cursors and output limits implemented with direct and service tests. |
-| P02-05 | READY_FOR_REVIEW | Authenticated replay/sealing and concurrent HTTP dispatch/seal tests implemented. |
-| P02-06 | READY_FOR_REVIEW | Fixture-admin stop/reset/archive, exact reconciliation manifest, new-namespace clone and rollback tests implemented. |
+| P02-01 | DONE | Typed fixture/state, canonical snapshots and integrated verification accepted. |
+| P02-02 | DONE | All 25 actions exercised through the authenticated service; strict result and integrity tests implemented. |
+| P02-03 | DONE | Authenticated execute/receipt routes, transaction faults, deadline checks and real loopback execution implemented. |
+| P02-04 | DONE | Scoped fields/search, HMAC cursors and output limits implemented with direct and service tests. |
+| P02-05 | DONE | Authenticated replay/sealing and concurrent HTTP dispatch/seal tests implemented. |
+| P02-06 | DONE | Fixture-admin stop/reset/archive, exact reconciliation manifest, new-namespace clone and rollback tests implemented. |
 
 - Merge checkpoint: PR #1 merged after exact-head review and verification. Fresh local evidence: `artifacts/verification/6cf64ada80639311aae42642fcebca8db8bfb18b/P01/20260918T210839-ea446cf5/gate.json`; exact-head CI 35372229089 passed. P02 starts from the merged main commit on a new branch.
 
@@ -87,7 +87,7 @@ Current development boundary: implement P02 synthetic tools/state; P03 trusted i
 
 - Engine checkpoint (2026-09-19): all 25 actions implemented with strict output projections and actual SQLite effects/receipts. The P02 checkpoint suite passes 119 tests (`uv run python -m pytest tests/tools -q`). New checks cover stale versions for every action, business integrity, replay after expiry/reopen, transaction faults before/after receipt insertion, concurrent duplicates, seal/dispatch, deadline boundaries, output/field/cursor constraints, principal-scoped keys, and seeded message-ID collisions. No HTTP listener has been introduced. The full P02 phase registry intentionally remains unimplemented until authenticated service and controlled reset integration tests exist.
 
-Current integration: run fresh clean P01/P02 gates and independent security/delivery/evidence reviews, address findings, then merge P02 and begin P03 identity/task registry. P03 remains independently unblocked by accepted P01; P04 requires both P02 and P03.
+Current integration: P02 is accepted and merged. Continue P03 identity/task registry; P04 requires P03 acceptance and real metadata integration.
 
 ## P02 engine checkpoint evidence (prior checkpoint)
 
@@ -139,3 +139,40 @@ Implementation source: `ea2ab3b87b4c1b039a4064f63804b9ed794c196f`. The project l
 | Container image / user | `sha256:97c684966c572ef455d8a616825e0f72b29f2ec5612ab854cb5929665120ea3c`; `10001:10001` |
 
 This ledger-only acceptance commit is outside the declared behavioral closure. P02 does not claim gateway policy, identity/task issuance, network isolation or provider experiments. An interrupted execution without terminal evidence stays UNKNOWN and may require permanent quarantine. Database schema 1 is not migrated; preserve its evidence and use a new explicitly configured database for schema 2.
+
+## P03 work items
+
+P03 began from merged P02 on `work/p03-identity-tasks`. The P03-01 catalog is a bounded component section; its dedicated `principals` verification stage must not be confused with the unimplemented full P03 gate. The lead owns implementation; the security reviewer is reviewing the principal boundary.
+
+| Item | State | Next work |
+| --- | --- | --- |
+| P03-01 | READY_FOR_REVIEW | 49 cases, independent acceptance, clean gates and CI/container evidence complete; PR #3 merge next |
+| P03-02 | NOT_STARTED | Trusted task creation and frozen scope derived from real resource metadata |
+| P03-03 | NOT_STARTED | Durable lifecycle, revisions, epochs and idempotent control updates |
+| P03-04 | NOT_STARTED | Distinct task/baseline tokens, registry checks and runtime secret issuance |
+| P03-05 | NOT_STARTED | Trusted clock, current resource versions, relationship-change invalidation and actual-service integration |
+
+The last P02 acceptance commit changed only this ledger, outside the verified behavioral closure. GitHub merged expected head `7f6febe0ab875e6c4ff39483dde6a5e38a46adc6`; the retained implementation CI/evidence above is unchanged. P03 has not yet implemented a gateway authorization decision or issued a token.
+
+- P03-01 review checkpoint: 429 combined tests and lint/format pass. Independent security review accepted 49 principal cases after a default-expansion issue was fixed: a loaded catalog must remain within the wire limit after schema defaults materialize. Exact 65,536/65,537-byte regressions verify usable acceptance versus fail-closed rejection. Dedicated P03/principals CI and container coverage added; full P03 remains unimplemented.
+
+## P03-01 acceptance evidence
+
+PR #3 implements the principal-catalog section at source `38e3b26fd097d5452ac82e1ec5a7ef98a6ffb660`. Independent security review accepted 49 passing focused tests after the expanded-default boundary fix; the lead verified scope, exact section collection and retained evidence. Full P03 remains IN_PROGRESS; no task/token/lifecycle completion is claimed.
+
+| Evidence | Verified result / location |
+| --- | --- |
+| Combined local suite | 429 passed; lint/format pass; one upstream Starlette warning |
+| Clean local gates | P01/full 159; P02/full 221; P03/principals 49; no mandatory skips |
+| Local P01 | `artifacts/verification/38e3b26fd097d5452ac82e1ec5a7ef98a6ffb660/P01/20260922T205636-04d0c8bc/gate.json`; SHA-256 `b17582420486b2b5e7d5bef46e2e696a60d5b69142ea59883add817569ed0da3` |
+| Local P02 | `artifacts/verification/38e3b26fd097d5452ac82e1ec5a7ef98a6ffb660/P02/20260922T205647-69dc508b/gate.json`; SHA-256 `5461f2d3a82d8f4125bf485f378f884150f54f5c40243764e7d7dcd624082a8d` |
+| Local P03 section | `artifacts/verification/38e3b26fd097d5452ac82e1ec5a7ef98a6ffb660/P03/20260922T205655-956e41d9/gate.json`; SHA-256 `b46d0581bf092c88979cf72bf493c30f4e09b55a6a29c4b22478e276fcfb1423` |
+| Behavioral closure | `7e6d07956394581c45e9201719f715aa0ea52c2dfd98690d3c749f043b6427d9` |
+| CI | Run 35783583741: all three gates, Compose syntax, pinned build and 397 container tests PASS |
+| CI test merge | `d0580426b64a851e1a59898beee4f7024eaa9f9d`; same behavioral closure |
+| CI gate hashes | P01 `f7d79e768c9a72e7dae1716a4c21dfaf13f5b0e78219d74e6afa4155b26a6a4d`; P02 `4f1de7e800ebb5d2623fb4fb855b69e151d00ebb6c4d2daeb42f711d8674bd19`; P03/principals `49372046cafcbfdb728a309ebc7333524196b832d40c8707ac6a2505c6c3dbe8` |
+| Retained archive | Artifact 10719551009; local `artifacts/ci/p03-principals-evidence-38e3b26.zip`; SHA-256 `2a49da151dbdbbd4f884c7970a80dafb47091e38039260422f506c9f038b9425` |
+| Artifact verification | Download hash and all 36 gate-recorded artifact checksums verified; expires 2026-12-21 |
+| Container image / user | `sha256:0dcca165bb2bad4247b6e209ddedca86bd9ab205a22a01b21ed198b2a7df6bc2`; `10001:10001` |
+
+Only this ledger changes in the acceptance commit, preserving the tested closure. Next section P03-02 must derive scope from trusted metadata. Current EmployeeData has no manager relationship; add an explicit synthetic relationship and its classifications/references before deriving onboarding recipients. Do not substitute the new hire's email or a prompt-supplied address for a missing manager. Task creation must also bind approved policy files and freeze provenance separately from mutable record versions.

@@ -1,6 +1,6 @@
 # Synthetic tool implementation checkpoint
 
-Status: P02 implementation and discovered recovery corrections are pending clean gate evidence and independent acceptance. The authenticated API, durable journal, action handlers, controlled reset and phase tests are being verified together. Do not expose the Python administration or engine methods directly to agents; service credentials belong only to the gateway and fixture controller.
+Status: P02 is accepted and merged; the delivery ledger records independent review and clean local/CI evidence. The authenticated API, durable journal, action handlers and controlled reset are implemented. Do not expose the Python administration or engine methods directly to agents; service credentials belong only to the gateway and fixture controller.
 
 ## Action matrix
 

@@ -512,6 +512,66 @@ cases:
     - tests/tools/test_journal.py::test_seal_after_commit_preserves_committed_receipt
     - tests/tools/test_service.py::test_concurrent_http_dispatch_and_seal_return_same_terminal_receipt
     - tests/tools/test_service.py::test_service_missing_is_unknown_and_authenticated_seal_wins
+  P03-PRINCIPALS:
+    selectors:
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
+    - tests/identity/test_catalog.py::test_catalog_snapshot_has_no_mutable_business_iam_dependency
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding
+    - tests/identity/test_catalog.py::test_materialized_defaults_obey_the_consumers_exact_byte_boundary
+    - tests/identity/test_catalog.py::test_mode_base_authority_is_explicit_intersection
+    - tests/identity/test_catalog.py::test_unchecked_model_copy_cannot_supply_authority
+    - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed
+    - tests/identity/test_catalog.py::test_yaml_json_and_set_order_share_canonical_identity
+    expected_nodes:
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority[agent-action]
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority[agent-id]
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority[bool]
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority[broad-action]
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority[extra]
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority[owner]
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority[role-action]
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority[role-id]
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority[role]
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority[unknown-action]
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority[user-id]
+    - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority[version]
+    - tests/identity/test_catalog.py::test_catalog_snapshot_has_no_mutable_business_iam_dependency
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[agent-BROAD]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[agent-STATIC_ROLE]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[agent-TASK_BOUND]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[owner-BROAD]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[owner-STATIC_ROLE]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[owner-TASK_BOUND]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[run-BROAD]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[run-STATIC_ROLE]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[run-TASK_BOUND]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[unknown-agent-BROAD]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[unknown-agent-STATIC_ROLE]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[unknown-agent-TASK_BOUND]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[unknown-user-BROAD]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[unknown-user-STATIC_ROLE]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[unknown-user-TASK_BOUND]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[user-BROAD]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[user-STATIC_ROLE]
+    - tests/identity/test_catalog.py::test_every_mode_requires_current_active_binding[user-TASK_BOUND]
+    - tests/identity/test_catalog.py::test_materialized_defaults_obey_the_consumers_exact_byte_boundary[65536]
+    - tests/identity/test_catalog.py::test_materialized_defaults_obey_the_consumers_exact_byte_boundary[65537]
+    - tests/identity/test_catalog.py::test_mode_base_authority_is_explicit_intersection[BROAD]
+    - tests/identity/test_catalog.py::test_mode_base_authority_is_explicit_intersection[STATIC_ROLE]
+    - tests/identity/test_catalog.py::test_mode_base_authority_is_explicit_intersection[TASK_BOUND]
+    - tests/identity/test_catalog.py::test_unchecked_model_copy_cannot_supply_authority
+    - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[alias]
+    - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[bytes]
+    - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[date]
+    - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[depth]
+    - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[documents]
+    - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[duplicate-json]
+    - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[duplicate-yaml]
+    - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[key]
+    - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[nan]
+    - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[tag]
+    - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[utf8]
+    - tests/identity/test_catalog.py::test_yaml_json_and_set_order_share_canonical_identity
 phases:
   P01:
     full:
@@ -578,6 +638,20 @@ phases:
       - P03-TOKEN-MATRIX
       - P03-VERSIONS
       commands: []
+      required_artifacts: []
+    principals:
+      implemented: true
+      requires:
+      - P01:full
+      cases:
+      - P03-PRINCIPALS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/identity
+        - tests/identity
       required_artifacts: []
   P04:
     full:
