@@ -139,7 +139,8 @@ def test_journal_and_archives_are_append_only(database):
             "INSERT INTO operations VALUES('run-one','op','key','binding','{}','{}')"
         )
         connection.execute("INSERT INTO archives VALUES('run-one','{}','digest')")
-        for table in ("operations", "archives"):
+        connection.execute("INSERT INTO attempts VALUES('run-one','op','key','binding','{}')")
+        for table in ("operations", "attempts", "archives"):
             with pytest.raises(sqlite3.IntegrityError, match="immutable"):
                 connection.execute(f"DELETE FROM {table}")
             with pytest.raises(sqlite3.IntegrityError, match="immutable"):

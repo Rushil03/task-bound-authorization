@@ -198,3 +198,65 @@ ACTIONS = {
         },
     ),
 }
+
+
+@pytest.fixture
+def credentials(clock):
+    from least_privilege_agent.tools.auth import Credentials, ServiceKey
+
+    return Credentials(
+        issuer="urn:test-only:lpa",
+        gateway=ServiceKey("test-gateway", b"g" * 32),
+        admin=ServiceKey("test-admin", b"a" * 32),
+        clock=clock,
+    )
+
+
+@pytest.fixture
+def token(credentials, clock):
+    import jwt
+
+    def issue(audience="lpa-tool", *, run_id="run-one", changes=None, headers=None, key=None):
+        service_key = credentials.keys.get(audience, credentials.keys["lpa-tool"])
+        claims = {
+            "iss": credentials.issuer,
+            "aud": audience,
+            "sub": "test-service",
+            "run_id": run_id,
+            "jti": "test-token",
+            "token_use": "service",
+            "iat": clock.now,
+            "nbf": clock.now,
+            "exp": clock.now + 60,
+        }
+        claims.update(changes or {})
+        header = {"typ": "lpa-service+jwt", "kid": service_key.key_id}
+        header.update(headers or {})
+        return jwt.encode(
+            claims, service_key.secret if key is None else key, algorithm="HS256", headers=header
+        )
+
+    return issue
+
+
+@pytest.fixture
+def client(engine, credentials):
+    from fastapi.testclient import TestClient
+
+    from least_privilege_agent.tools.service import create_app
+
+    with TestClient(create_app(engine, credentials)) as client:
+        yield client
+
+
+@pytest.fixture
+def post(client, token):
+    def request(path, value, *, audience="lpa-tool", run_id="run-one", bearer=None, headers=None):
+        header = {
+            "authorization": "Bearer " + (bearer or token(audience, run_id=run_id)),
+            "content-type": "application/json",
+        }
+        header.update(headers or {})
+        return client.post(path, content=canonical_bytes(value), headers=header)
+
+    return request

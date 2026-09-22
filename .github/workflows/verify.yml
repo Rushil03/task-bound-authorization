@@ -31,8 +31,8 @@ jobs:
           echo "$RUNNER_TEMP/uv-tool/bin" >> "$GITHUB_PATH"
       - name: Verify P01 on locked runtime
         run: make verify-phase PHASE=P01
-      - name: Verify implemented P02 checkpoints
-        run: uv run pytest tests/tools --junitxml=artifacts/p02-checkpoint.xml
+      - name: Verify P02 with the fresh P01 prerequisite
+        run: make verify-phase PHASE=P02
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container
@@ -45,7 +45,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: p01-evidence-${{ github.sha }}
+          name: phase-evidence-${{ github.sha }}
           path: |
             artifacts/
             dist/

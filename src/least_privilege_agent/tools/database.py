@@ -12,7 +12,7 @@ from least_privilege_agent.contracts.serialization import canonical_bytes, diges
 
 from .models import DOMAIN, Fixture
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 TABLES = ("crm", "hr", "finance", "iam", "files")
 COLLECTIONS = ("tickets", "customers", "employees", "files")
 ID_ADAPTER = TypeAdapter(Identifier)
@@ -107,6 +107,12 @@ class Database:
                     receipt TEXT NOT NULL CHECK(json_valid(receipt)),
                     PRIMARY KEY(run_id, operation_id), UNIQUE(run_id, idempotency_key)
                 ) STRICT""",
+                    """CREATE TABLE attempts (
+                    run_id TEXT NOT NULL REFERENCES runs(run_id), operation_id TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL, binding TEXT NOT NULL,
+                    intent TEXT NOT NULL CHECK(json_valid(intent)),
+                    PRIMARY KEY(run_id, operation_id), UNIQUE(run_id, idempotency_key)
+                ) STRICT""",
                     """CREATE TABLE archives (
                     run_id TEXT PRIMARY KEY REFERENCES runs(run_id),
                     snapshot TEXT NOT NULL CHECK(json_valid(snapshot)), digest TEXT NOT NULL
@@ -115,7 +121,7 @@ class Database:
             )
             for statement in statements:
                 connection.execute(statement)
-            for table in ("operations", "archives"):
+            for table in ("operations", "attempts", "archives"):
                 for action in ("UPDATE", "DELETE"):
                     connection.execute(f"""CREATE TRIGGER immutable_{table}_{action.lower()}
                         BEFORE {action} ON {table} BEGIN
@@ -127,58 +133,62 @@ class Database:
         # Revalidate nested mutable maps even when the caller passed a frozen model.
         fixture = Fixture.model_validate_json(canonical_bytes(fixture), strict=True)
         with self.transaction() as connection:
-            prior = connection.execute(
-                "SELECT fixture_hash FROM runs WHERE run_id=?", (run_id,)
-            ).fetchone()
-            if prior is not None:
-                raise StateConflict("run namespace already exists; never reseed in place")
+            self.seed_in(connection, run_id, fixture)
+
+    @staticmethod
+    def seed_in(connection, run_id, fixture):
+        prior = connection.execute(
+            "SELECT fixture_hash FROM runs WHERE run_id=?", (run_id,)
+        ).fetchone()
+        if prior is not None:
+            raise StateConflict("run namespace already exists; never reseed in place")
+        connection.execute(
+            "INSERT INTO runs VALUES(?,?,?,?, 'ACTIVE')",
+            (
+                run_id,
+                fixture.fixture_id,
+                fixture.fixture_hash,
+                canonical_bytes(fixture.canonical_state).decode(),
+            ),
+        )
+        for record in fixture.resources:
+            metadata = record.model_dump(mode="json", exclude={"data", "version"})
             connection.execute(
-                "INSERT INTO runs VALUES(?,?,?,?, 'ACTIVE')",
+                "INSERT INTO resources VALUES(?,?,?,?,?,0)",
                 (
                     run_id,
-                    fixture.fixture_id,
-                    fixture.fixture_hash,
-                    canonical_bytes(fixture.canonical_state).decode(),
+                    record.resource,
+                    record.data.kind,
+                    record.version,
+                    canonical_bytes(metadata).decode(),
                 ),
             )
-            for record in fixture.resources:
-                metadata = record.model_dump(mode="json", exclude={"data", "version"})
-                connection.execute(
-                    "INSERT INTO resources VALUES(?,?,?,?,?,0)",
-                    (
-                        run_id,
-                        record.resource,
-                        record.data.kind,
-                        record.version,
-                        canonical_bytes(metadata).decode(),
-                    ),
-                )
-                data = record.data.model_dump(mode="json", exclude={"kind"})
-                table = DOMAIN[record.data.kind]
-                connection.executemany(
-                    f"INSERT INTO {table} VALUES(?,?,?,?)",
-                    [
-                        (run_id, record.resource, field, canonical_bytes(value).decode())
-                        for field, value in data.items()
-                    ],
-                )
-            for name in COLLECTIONS:
-                connection.execute(
-                    "INSERT INTO resources VALUES(?,?,'collection',1,'{}',0)",
-                    (
-                        run_id,
-                        f"collection:{name}",
-                    ),
-                )
-            for message in fixture.messages:
-                connection.execute(
-                    "INSERT INTO messaging VALUES(?,?,NULL,?)",
-                    (
-                        run_id,
-                        message.message_id,
-                        canonical_bytes(message).decode(),
-                    ),
-                )
+            data = record.data.model_dump(mode="json", exclude={"kind"})
+            table = DOMAIN[record.data.kind]
+            connection.executemany(
+                f"INSERT INTO {table} VALUES(?,?,?,?)",
+                [
+                    (run_id, record.resource, field, canonical_bytes(value).decode())
+                    for field, value in data.items()
+                ],
+            )
+        for name in COLLECTIONS:
+            connection.execute(
+                "INSERT INTO resources VALUES(?,?,'collection',1,'{}',0)",
+                (
+                    run_id,
+                    f"collection:{name}",
+                ),
+            )
+        for message in fixture.messages:
+            connection.execute(
+                "INSERT INTO messaging VALUES(?,?,NULL,?)",
+                (
+                    run_id,
+                    message.message_id,
+                    canonical_bytes(message).decode(),
+                ),
+            )
 
     @staticmethod
     def require_run(connection, run_id):

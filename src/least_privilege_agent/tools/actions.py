@@ -61,7 +61,7 @@ class BusinessFailure(ValueError):
 
 
 class ActionExecutor:
-    def __init__(self, connection, intent, cursors):
+    def __init__(self, connection, intent, cursors, clock):
         self.connection = connection
         self.intent = intent
         self.proposal = intent.proposal
@@ -69,7 +69,12 @@ class ActionExecutor:
         self.run_id = self.proposal.authority.run_id
         self.selections = {s.resource: s for s in self.proposal.constraints.resources}
         self.cursors = cursors
+        self.clock = clock
         self.effects = []
+
+    @property
+    def read_effects(self):
+        return tuple(effect for effect in self.effects if effect.kind == "READ")
 
     def metadata(self, resource):
         if resource not in self.selections:
@@ -102,20 +107,30 @@ class ActionExecutor:
             raise BusinessFailure("unknown_field")
         return table
 
-    def read(self, resource, fields, *, effect=False, write_context=False):
+    def read(self, resource, fields, *, effect=True, write_context=False):
         table = self.check_fields(resource, fields, write=write_context)
-        # Each query retrieves only a field explicitly selected in the execution grant.
-        values = {
-            field: json.loads(
-                self.connection.execute(
-                    f"SELECT value FROM {table} WHERE run_id=? AND resource=? AND field=?",
-                    (self.run_id, resource, field),
-                ).fetchone()[0]
-            )
-            for field in fields
-        }
-        if effect and fields:
-            self.effects.append(EffectRecord(kind="READ", resource=resource, fields=tuple(fields)))
+        if not fields:
+            return {}
+        if self.clock() >= self.intent.execution_deadline:
+            raise BusinessFailure("deadline_expired")
+        # One statement retrieves only the explicitly granted projection.
+        placeholders = ",".join("?" for _ in fields)
+        rows = self.connection.execute(
+            f"SELECT field,value FROM {table} "
+            f"WHERE run_id=? AND resource=? AND field IN ({placeholders})",
+            (self.run_id, resource, *fields),
+        ).fetchall()
+        values = {row["field"]: json.loads(row["value"]) for row in rows}
+        if effect and not write_context:
+            for index, prior in enumerate(self.effects):
+                if prior.kind == "READ" and prior.resource == resource:
+                    combined = tuple(dict.fromkeys((*prior.fields, *fields)))
+                    self.effects[index] = prior.model_copy(update={"fields": combined})
+                    break
+            else:
+                self.effects.append(
+                    EffectRecord(kind="READ", resource=resource, fields=tuple(fields))
+                )
         return values
 
     def view(self, resource, fields):
@@ -287,7 +302,12 @@ class ActionExecutor:
         )
         for recipient in recipients:
             self.effects.append(
-                EffectRecord(kind="MESSAGE", resource=resource, recipient=recipient, after=payload)
+                EffectRecord(
+                    kind="MESSAGE",
+                    resource=resource,
+                    recipient=recipient,
+                    after={key: value for key, value in payload.items() if key != "message_id"},
+                )
             )
 
     def mutate(self):

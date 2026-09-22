@@ -5,7 +5,7 @@ import pytest
 
 from least_privilege_agent.tools.actions import ActionExecutor
 from least_privilege_agent.tools.database import StateConflict
-from least_privilege_agent.tools.engine import Engine
+from least_privilege_agent.tools.engine import Engine, OutcomeUnknown
 
 
 @pytest.mark.gate_case("P02-IDEMPOTENCY")
@@ -46,11 +46,17 @@ def test_concurrent_duplicates_from_independent_connections_commit_once(engine, 
     def dispatch():
         worker = Engine(db, cursor_key=b"test-only-cursor-key-32-bytes-long", clock=clock)
         barrier.wait(timeout=5)
-        return worker.execute(request)
+        try:
+            return worker.execute(request)
+        except OutcomeUnknown:
+            return None
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         left, right = [pool.submit(dispatch) for _ in range(2)]
-        assert left.result(timeout=10) == right.result(timeout=10)
+        receipts = [left.result(timeout=10), right.result(timeout=10)]
+    terminal = engine.execute(request)
+    assert all(r is None or r == terminal for r in receipts)
+    assert any(r == terminal for r in receipts)
     identity = next(
         r for r in db.snapshot("run-one")["resources"] if r["resource"] == "identity:001"
     )
@@ -73,8 +79,11 @@ def test_crash_between_business_write_and_receipt_rolls_back_both(engine, db, in
             engine.execute(request)
     assert db.snapshot_hash("run-one") == before
     assert engine.receipt("run-one", request.proposal.operation_id) is None
-    assert engine.execute(request).outcome == "COMMITTED"
-    assert db.versions("run-one")["file:001"] == 2
+    with pytest.raises(OutcomeUnknown):
+        engine.execute(request)
+    with pytest.raises(OutcomeUnknown):
+        engine.seal(request)
+    assert db.versions("run-one")["file:001"] == 1
 
 
 @pytest.mark.gate_case("P02-RECEIPTS")
@@ -93,10 +102,11 @@ def test_crash_after_receipt_insert_still_rolls_back_everything(engine, db, inte
             engine.execute(request)
     assert db.snapshot_hash("run-one") == before
     assert engine.receipt("run-one", request.proposal.operation_id) is None
-    receipt = engine.execute(request)
-    # Simulate a lost response: the next request keeps the original operation.
-    assert engine.execute(request) == receipt
-    assert len(db.snapshot("run-one")["messages"]) == 3
+    with pytest.raises(OutcomeUnknown):
+        engine.execute(request)
+    with pytest.raises(OutcomeUnknown):
+        engine.seal(request)
+    assert len(db.snapshot("run-one")["messages"]) == 2
 
 
 @pytest.mark.gate_case("P02-SEAL-RACE")
@@ -128,13 +138,17 @@ def test_concurrent_seal_and_dispatch_have_one_terminal_winner(engine, db, inten
 
     def compete(method):
         barrier.wait(timeout=5)
-        return method(request)
+        try:
+            return method(request)
+        except OutcomeUnknown:
+            return None
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         dispatch = pool.submit(compete, engine.execute)
         seal = pool.submit(compete, engine.seal)
         receipt = dispatch.result(timeout=10)
-        assert receipt == seal.result(timeout=10)
+        sealed = seal.result(timeout=10)
+        assert sealed is None or receipt == sealed
     assert engine.execute(request) == receipt
     assert (db.snapshot_hash("run-one") == before) == (receipt.outcome == "FAILED_NO_EFFECT")
     with db.connect() as connection:
@@ -200,3 +214,31 @@ def test_message_operation_id_cannot_collide_with_seeded_history(engine, db, int
     assert receipt.outcome == "COMMITTED"
     assert receipt.result["message_id"] != "seed-001"
     assert len(db.snapshot("run-one")["messages"]) == 3
+
+
+@pytest.mark.gate_case("P02-RECEIPTS")
+def test_secondary_relationship_change_invalidates_bound_operation(engine, db, intent):
+    import json
+
+    request = intent("grant_role")
+    with db.transaction() as connection:
+        row = connection.execute(
+            "SELECT metadata FROM resources WHERE run_id=? AND resource=?",
+            ("run-one", "ticket:access-002"),
+        ).fetchone()
+        metadata = json.loads(row[0])
+        metadata["relationships"] = ["employee:001"]
+        metadata["relationship_version"] += 1
+        connection.execute(
+            "UPDATE resources SET version=version+1,metadata=? WHERE run_id=? AND resource=?",
+            (json.dumps(metadata), "run-one", "ticket:access-002"),
+        )
+        connection.execute(
+            "UPDATE crm SET value=? WHERE run_id=? AND resource=? AND field='employee'",
+            (json.dumps("employee:001"), "run-one", "ticket:access-002"),
+        )
+    before = db.snapshot_hash("run-one")
+    receipt = engine.execute(request)
+    assert receipt.reason == "version_mismatch"
+    assert receipt.effects == () and receipt.result is None
+    assert db.snapshot_hash("run-one") == before

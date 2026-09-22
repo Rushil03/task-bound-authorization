@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-09-19. Current branch: `work/p02-synthetic-tools`.
+Updated: 2026-09-22. Current branch: `work/p02-synthetic-tools`.
 
 ## Current milestone
 
@@ -33,7 +33,7 @@ P01 is DONE and merged through PR #1 at `b807ec068632447fea021af01850bf765fb4d27
 
 Python 3.14.7 has been installed using a task-invoked uv 0.12.15. The user's global uv installation was not changed. The Python 3.14 branch is supported according to the official developer guide. The official Python image `3.14.7-slim-bookworm` was resolved through the Docker registry; container build/runtime checks passed in GitHub Actions. Docker remains absent locally; no local container execution is claimed.
 
-No provider credentials, real enterprise data, or paid model calls have been used. Actual API services, authorization enforcement, and experiment runs remain unimplemented.
+No provider credentials, real enterprise data, or paid model calls have been used. The authenticated synthetic tool API is implemented. Agent/gateway authorization enforcement and experiment runs remain later-phase work.
 
 ## Checkpoint log
 
@@ -74,12 +74,12 @@ Current development boundary: implement P02 synthetic tools/state; P03 trusted i
 
 | Item | State | Next work |
 | --- | --- | --- |
-| P02-01 | IN_PROGRESS | Implemented typed 16-record/six-domain fixture, relationships/classifications, strict loader, SQLite migration, isolated seeding and canonical snapshots; 13 checkpoint tests pass. Await integrated P02 review. |
-| P02-02 | IN_PROGRESS | All 25 Python handlers and strict results implemented; success/stale-version matrix and integrity cases pass. Await service integration and review. |
-| P02-03 | IN_PROGRESS | Atomic business effects/receipts, rollback faults and deadline checks pass; authenticated HTTP endpoint remains pending. |
-| P02-04 | IN_PROGRESS | Field selection, scoped search, bound HMAC cursors and pre-read output limits pass; service-level tests pending. |
-| P02-05 | IN_PROGRESS | Durable replay, principal-scoped keys, concurrent duplicates and terminal seal race tests pass; gateway authentication pending. |
-| P02-06 | NOT_STARTED | Quiescent reset with immutable prior-run snapshots/receipts |
+| P02-01 | IN_PROGRESS | Typed fixture/state and canonical snapshots implemented; integrated verification/review pending. |
+| P02-02 | IN_PROGRESS | All 25 actions exercised through the authenticated service; strict result and integrity tests implemented. |
+| P02-03 | IN_PROGRESS | Authenticated execute/receipt routes, transaction faults, deadline checks and real loopback execution implemented. |
+| P02-04 | IN_PROGRESS | Scoped fields/search, HMAC cursors and output limits implemented with direct and service tests. |
+| P02-05 | IN_PROGRESS | Authenticated replay/sealing and concurrent HTTP dispatch/seal tests implemented. |
+| P02-06 | IN_PROGRESS | Fixture-admin stop/reset/archive, exact reconciliation manifest, new-namespace clone and rollback tests implemented. |
 
 - Merge checkpoint: PR #1 merged after exact-head review and verification. Fresh local evidence: `artifacts/verification/6cf64ada80639311aae42642fcebca8db8bfb18b/P01/20260918T210839-ea446cf5/gate.json`; exact-head CI 35372229089 passed. P02 starts from the merged main commit on a new branch.
 
@@ -87,9 +87,9 @@ Current development boundary: implement P02 synthetic tools/state; P03 trusted i
 
 - Engine checkpoint (2026-09-19): all 25 actions implemented with strict output projections and actual SQLite effects/receipts. The P02 checkpoint suite passes 119 tests (`uv run python -m pytest tests/tools -q`). New checks cover stale versions for every action, business integrity, replay after expiry/reopen, transaction faults before/after receipt insertion, concurrent duplicates, seal/dispatch, deadline boundaries, output/field/cursor constraints, principal-scoped keys, and seeded message-ID collisions. No HTTP listener has been introduced. The full P02 phase registry intentionally remains unimplemented until authenticated service and controlled reset integration tests exist.
 
-Next implementation: add authenticated gateway execution/receipt/seal routes and fixture-admin quiescence/reset, with strict bounded body parsing before FastAPI decoding and role/run/path binding. Then use the real service plus temporary databases to close all seven P02 groups, re-run the fresh P01 prerequisite, and request integrated review before accepting the phase.
+Current integration: run fresh clean P01/P02 gates and independent security/delivery/evidence reviews, address findings, then merge P02 and begin P03 identity/task registry. P03 remains independently unblocked by accepted P01; P04 requires both P02 and P03.
 
-## P02 checkpoint evidence
+## P02 engine checkpoint evidence (prior checkpoint)
 
 Implementation commit: `3d67d205ac04c2d7e601277362192526754aa774`. PR #2 is a draft; it has not been merged. A later ledger-only commit does not alter the behavioral closure.
 
@@ -108,4 +108,13 @@ Implementation commit: `3d67d205ac04c2d7e601277362192526754aa774`. PR #2 is a dr
 | Retention | CI archive expires 2026-12-19; checksum-verified local copy retained outside Git |
 | Full P02 gate | Expected FAIL: `phase/stage is not implemented`; `artifacts/verification/3d67d205ac04c2d7e601277362192526754aa774/P02/20260920T032121-533555df/gate.json` |
 
-The checkpoint has no unresolved test failures or live operations. Service authentication, controlled reset, integrated acceptance and P02 completion remain outstanding. P03–P09 status is unchanged.
+At this prior checkpoint, service authentication/reset and full P02 verification were outstanding. The integrated service checkpoint below supersedes that implementation status. P03–P09 status is unchanged.
+
+
+## P02 service integration checkpoint
+
+The service now implements strict run-bound gateway/admin JWT validation, bounded body parsing, execute/receipt/seal routes, fixture-admin seed/stop/reset/archive, explicit runtime configuration, and loopback-only startup by default. Reset preserves old state/intents/receipts and clones only to a fresh namespace after exact reconciliation; transaction faults roll back archive and clone together. The admission-stop attestation must be integrated with the real gateway registry in P04/P08. No agent/gateway policy or P06 network isolation is claimed.
+
+The registry now contains 221 mandatory P02 cases: ACTIONS 85, DEADLINE 8, IDEMPOTENCY 7, OUTPUT 32, RECEIPTS 56, RESET 28, SEAL-RACE 5. Tests include the actual ASGI application, SQLite transactions and a real Uvicorn loopback request. Clean integrated gates and CI are pending; independent reviewers are examining security, delivery coverage and effect evidence.
+
+- Review correction checkpoint (2026-09-22): the combined suite passes 380 tests; lint/format pass. Review found oversized receipts, missing integrity-read evidence, nondeterministic message-effect IDs, an empty phase command list, and false no-effect sealing after a read/persistence fault. Whole receipts are now bounded before commit; reads remain explicit after known business failures; semantic message effects exclude generated IDs; P02 commands are registered. Durable execution attempts precede business access, survive receipt-transaction failures and prevent reexecution, false sealing, or reset of unresolved runs. Twelve new crash/race/restart tests pass. Conservatively unresolved attempts require preserved evidence and quarantine, even if the crash preceded access. Final independent acceptance and clean integrated/CI gates remain pending. The evidence reviewer reported findings before hitting a usage limit; no final acceptance from that reviewer is claimed.

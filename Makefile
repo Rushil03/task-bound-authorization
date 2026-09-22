@@ -5,7 +5,7 @@ bootstrap:
 	$(UV) sync --locked
 
 test:
-	$(UV) run --locked pytest
+	$(UV) run --locked python -m pytest
 
 lint:
 	$(UV) run --locked ruff check .

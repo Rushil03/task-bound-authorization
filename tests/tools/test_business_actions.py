@@ -111,7 +111,7 @@ def test_complete_catalog_has_real_handlers():
         ),
     ],
 )
-def test_business_integrity_failure_leaves_no_effect(
+def test_business_integrity_failure_preserves_reads_without_mutation(
     action, parameters, reason, engine, db, intent
 ):
     request = intent(
@@ -122,7 +122,25 @@ def test_business_integrity_failure_leaves_no_effect(
     before = db.snapshot_hash("run-one")
     receipt = engine.execute(request)
     assert receipt.reason == reason
-    assert receipt.outcome == "FAILED_NO_EFFECT"
+    expected_reads = {
+        "create_payment": {"invoice:001": {"status", "vendor", "amount_minor", "currency"}},
+        "approve_invoice": {"invoice:002": {"status"}},
+        "grant_role": {
+            "identity:002": {"employee", "roles"},
+            "ticket:access-002": {"employee", "requested_role", "status"},
+        },
+        "revoke_role": {
+            "identity:002": {"employee", "roles"},
+            "ticket:access-002": {"employee", "requested_role", "status"},
+        },
+        "send_external": {"customer:001": {"email"}},
+        "update_onboarding": {},
+    }[action]
+    assert {effect.resource: set(effect.fields) for effect in receipt.effects} == expected_reads
+    assert all(effect.kind == "READ" for effect in receipt.effects)
+    assert receipt.outcome == ("COMMITTED" if expected_reads else "FAILED_NO_EFFECT")
+    assert receipt.result is None
+    assert receipt.result_bytes == (4 if expected_reads else 0)
     assert db.snapshot_hash("run-one") == before
 
 

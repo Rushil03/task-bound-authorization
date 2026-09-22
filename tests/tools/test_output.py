@@ -189,7 +189,7 @@ def test_complete_destination_set_is_recorded_once(engine, db, intent):
         "body": "Test",
     }
     receipt = engine.execute(intent("send_internal", parameters=parameters))
-    assert {e.recipient for e in receipt.effects} == {
+    assert {e.recipient for e in receipt.effects if e.kind == "MESSAGE"} == {
         "employee-001@example.test",
         "cc@example.test",
         "bcc@example.test",
