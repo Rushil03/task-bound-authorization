@@ -4,12 +4,12 @@ Updated: 2026-09-22. Current branch: `work/p02-synthetic-tools`.
 
 ## Current milestone
 
-P01 is DONE and merged through PR #1 at `b807ec068632447fea021af01850bf765fb4d276`. The requested pre-merge review found no blocking defect within P01 scope; a fresh clean gate passed all 159 mandatory tests and exact-head CI was green. Earlier independent source-review findings were corrected and verified. P02 is IN_PROGRESS. This task owns the initial implementation work; no additional human developers have been assigned. Repository owner: Rushil03.
+P01 is DONE and merged through PR #1 at `b807ec068632447fea021af01850bf765fb4d276`. The requested pre-merge review found no blocking defect within P01 scope; a fresh clean gate passed all 159 mandatory tests and exact-head CI was green. Earlier independent source-review findings were corrected and verified. P02 is READY_FOR_REVIEW with independent security acceptance, clean local gates and CI/container evidence; merge is next. This task owns the initial implementation work; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
-| P02 Synthetic tools and state | IN_PROGRESS | Synthetic schema/fixtures, transactional tools and authenticated API |
+| P02 Synthetic tools and state | READY_FOR_REVIEW | Accepted source review; 221 phase cases and 348 container tests pass; merge pending |
 | P03 Identity and task registry | NOT_STARTED | P01 acceptance |
 | P04 Policy and gateway | NOT_STARTED | P02/P03 integration |
 | P05 Approval | NOT_STARTED | P04 |
@@ -74,12 +74,12 @@ Current development boundary: implement P02 synthetic tools/state; P03 trusted i
 
 | Item | State | Next work |
 | --- | --- | --- |
-| P02-01 | IN_PROGRESS | Typed fixture/state and canonical snapshots implemented; integrated verification/review pending. |
-| P02-02 | IN_PROGRESS | All 25 actions exercised through the authenticated service; strict result and integrity tests implemented. |
-| P02-03 | IN_PROGRESS | Authenticated execute/receipt routes, transaction faults, deadline checks and real loopback execution implemented. |
-| P02-04 | IN_PROGRESS | Scoped fields/search, HMAC cursors and output limits implemented with direct and service tests. |
-| P02-05 | IN_PROGRESS | Authenticated replay/sealing and concurrent HTTP dispatch/seal tests implemented. |
-| P02-06 | IN_PROGRESS | Fixture-admin stop/reset/archive, exact reconciliation manifest, new-namespace clone and rollback tests implemented. |
+| P02-01 | READY_FOR_REVIEW | Typed fixture/state and canonical snapshots implemented; integrated verification/review pending. |
+| P02-02 | READY_FOR_REVIEW | All 25 actions exercised through the authenticated service; strict result and integrity tests implemented. |
+| P02-03 | READY_FOR_REVIEW | Authenticated execute/receipt routes, transaction faults, deadline checks and real loopback execution implemented. |
+| P02-04 | READY_FOR_REVIEW | Scoped fields/search, HMAC cursors and output limits implemented with direct and service tests. |
+| P02-05 | READY_FOR_REVIEW | Authenticated replay/sealing and concurrent HTTP dispatch/seal tests implemented. |
+| P02-06 | READY_FOR_REVIEW | Fixture-admin stop/reset/archive, exact reconciliation manifest, new-namespace clone and rollback tests implemented. |
 
 - Merge checkpoint: PR #1 merged after exact-head review and verification. Fresh local evidence: `artifacts/verification/6cf64ada80639311aae42642fcebca8db8bfb18b/P01/20260918T210839-ea446cf5/gate.json`; exact-head CI 35372229089 passed. P02 starts from the merged main commit on a new branch.
 
@@ -120,3 +120,22 @@ The registry now contains 221 mandatory P02 cases: ACTIONS 85, DEADLINE 8, IDEMP
 - Review correction checkpoint (2026-09-22): the combined suite passes 380 tests; lint/format pass. Review found oversized receipts, missing integrity-read evidence, nondeterministic message-effect IDs, an empty phase command list, and false no-effect sealing after a read/persistence fault. Whole receipts are now bounded before commit; reads remain explicit after known business failures; semantic message effects exclude generated IDs; P02 commands are registered. Durable execution attempts precede business access, survive receipt-transaction failures and prevent reexecution, false sealing, or reset of unresolved runs. Twelve new crash/race/restart tests pass. Conservatively unresolved attempts require preserved evidence and quarantine, even if the crash preceded access. Final independent acceptance and clean integrated/CI gates remain pending. The evidence reviewer reported findings before hitting a usage limit; no final acceptance from that reviewer is claimed.
 
 - Final source review: security reviewer accepted the recovery implementation after independently passing 111 focused tests. Delivery review confirmed the phase-command correction and required recovery-contract changes; it reached a usage limit while editing documentation, which the lead completed and checked. No final delivery-agent acceptance is claimed. The lead verified the 221-case registry and 380-test combined suite; clean phase and CI evidence are next.
+
+## P02 acceptance evidence
+
+Implementation source: `ea2ab3b87b4c1b039a4064f63804b9ed794c196f`. The project lead accepts the complete P02 action/API/reset matrix, final contract changes and exact mandatory collection; independent security review accepted the recovery fix with 111 focused passing tests. Delivery/evidence reviewers' reported findings were corrected with regression evidence; their later usage-limit failures are retained above and are not presented as completed reviews. No blocking source finding remains. Phase DONE requires the merge.
+
+| Evidence | Verified result / location |
+| --- | --- |
+| Clean local gates | P01 PASS 159 cases; P02 PASS 221 cases; no mandatory skips |
+| Local P01 gate | `artifacts/verification/ea2ab3b87b4c1b039a4064f63804b9ed794c196f/P01/20260922T204509-d16c337b/gate.json`; SHA-256 `92adbf9f74b79e3f6cf9b82e2d6a788062082c18161b32c6a76232cdb0dde7c8` |
+| Local P02 gate | `artifacts/verification/ea2ab3b87b4c1b039a4064f63804b9ed794c196f/P02/20260922T204521-33013559/gate.json`; SHA-256 `faba6febd45ae6394cf59de759adcd8e0494afc830ee0e8bcccfd8757d999d51` |
+| Behavioral closure | `c06b799489536160a50db90ac66e3badbca17c077f684698d35b078450d7c501` |
+| CI | Run 35782351052: P01/P02 gates, Compose syntax, pinned image build and 348 container tests PASS |
+| CI test merge | `863d060a40a0127975c61049aba7c1de85946df7`; closure matches local implementation |
+| CI gate hashes | P01 `ee1d5e83e47bbd623a0a822fe7d4dc85dce768b6adabbf8d14c26fe684eef7e5`; P02 `93d933c712c06f5e80dee4bdffe82f35ba9d35e10c8946dc19c7921f6e683778` |
+| Retained archive | Artifact 10718308672; local `artifacts/ci/p02-evidence-ea2ab3b.zip`; SHA-256 `3b1abb3f5ce888c3a3affa3312423ff643a21870e268d294856dd5d68861ba2f` |
+| Artifact validation | Download hash matches GitHub; all 18 P01 and 15 P02 gate-recorded artifact checksums verified; expires 2026-12-21 |
+| Container image / user | `sha256:97c684966c572ef455d8a616825e0f72b29f2ec5612ab854cb5929665120ea3c`; `10001:10001` |
+
+This ledger-only acceptance commit is outside the declared behavioral closure. P02 does not claim gateway policy, identity/task issuance, network isolation or provider experiments. An interrupted execution without terminal evidence stays UNKNOWN and may require permanent quarantine. Database schema 1 is not migrated; preserve its evidence and use a new explicitly configured database for schema 2.
