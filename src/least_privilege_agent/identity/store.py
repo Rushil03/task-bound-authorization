@@ -6,11 +6,19 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
-from least_privilege_agent.contracts.base import Identifier
+from least_privilege_agent.contracts.base import Epoch, Identifier
 from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 from least_privilege_agent.identity.compile import CompiledTask
 from least_privilege_agent.identity.initiation import ScheduledTask
+from least_privilege_agent.identity.lifecycle import (
+    LifecycleDenied,
+    RunLifecycle,
+    RunStop,
+    TaskLifecycle,
+    TaskTransition,
+    transition_task,
+)
 
 
 class ControlConflict(ValueError):
@@ -91,6 +99,24 @@ class ControlStore:
                     UNIQUE(run_id, command_id),
                     UNIQUE(assignment_id)
                 );
+                CREATE TABLE IF NOT EXISTS run_states (
+                    run_id TEXT PRIMARY KEY REFERENCES runs(run_id),
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS task_states (
+                    task_id TEXT PRIMARY KEY REFERENCES tasks(task_id),
+                    run_id TEXT NOT NULL REFERENCES runs(run_id),
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS lifecycle_commands (
+                    command_id TEXT PRIMARY KEY,
+                    run_id TEXT NOT NULL REFERENCES runs(run_id),
+                    request_digest TEXT NOT NULL,
+                    result BLOB NOT NULL,
+                    result_digest TEXT NOT NULL
+                );
                 CREATE TRIGGER IF NOT EXISTS runs_no_update BEFORE UPDATE ON runs
                     BEGIN SELECT RAISE(ABORT, 'immutable run snapshot'); END;
                 CREATE TRIGGER IF NOT EXISTS runs_no_delete BEFORE DELETE ON runs
@@ -103,6 +129,12 @@ class ControlStore:
                     BEGIN SELECT RAISE(ABORT, 'immutable task and provenance'); END;
                 CREATE TRIGGER IF NOT EXISTS tasks_no_delete BEFORE DELETE ON tasks
                     BEGIN SELECT RAISE(ABORT, 'immutable task and provenance'); END;
+                CREATE TRIGGER IF NOT EXISTS lifecycle_commands_no_update
+                    BEFORE UPDATE ON lifecycle_commands
+                    BEGIN SELECT RAISE(ABORT, 'immutable lifecycle command'); END;
+                CREATE TRIGGER IF NOT EXISTS lifecycle_commands_no_delete
+                    BEFORE DELETE ON lifecycle_commands
+                    BEGIN SELECT RAISE(ABORT, 'immutable lifecycle command'); END;
                 """
             )
 
@@ -130,6 +162,17 @@ class ControlStore:
                     "INSERT INTO assignments VALUES(?,?,?,?)",
                     (assignment.assignment_id, run.run_id, assignment_bytes, digest(assignment)),
                 )
+                state = RunLifecycle(
+                    run_id=run.run_id,
+                    active=True,
+                    revision=0,
+                    run_epoch=run.run_epoch,
+                    updated_at=0,
+                )
+                connection.execute(
+                    "INSERT INTO run_states VALUES(?,?,?)",
+                    (run.run_id, canonical_bytes(state), digest(state)),
+                )
         except sqlite3.IntegrityError as exc:
             raise ControlConflict("run or assignment already registered") from exc
 
@@ -147,6 +190,221 @@ class ControlStore:
         except ValueError as exc:
             raise ControlCorrupt("stored task evidence is invalid") from exc
 
+    @staticmethod
+    def _state(row: sqlite3.Row | None, model):
+        if row is None:
+            raise ControlCorrupt("lifecycle state is missing")
+        try:
+            value = parse_wire(model, row["payload"])
+            if digest(value) != row["payload_digest"]:
+                raise ControlCorrupt("lifecycle state digest mismatch")
+            if "task_id" in row.keys() and value.task_id != row["task_id"]:
+                raise ControlCorrupt("task state association mismatch")
+            if value.run_id != row["run_id"]:
+                raise ControlCorrupt("run state association mismatch")
+            return value
+        except ValueError as exc:
+            raise ControlCorrupt("lifecycle state is invalid") from exc
+
+    @staticmethod
+    def _command_result(connection, command_id: str, request_hash: str, model):
+        row = connection.execute(
+            "SELECT * FROM lifecycle_commands WHERE command_id=?", (command_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        if row["request_digest"] != request_hash:
+            raise ControlConflict("lifecycle command ID reused with different input")
+        try:
+            result = parse_wire(model, row["result"])
+            if digest(result) != row["result_digest"] or result.run_id != row["run_id"]:
+                raise ControlCorrupt("lifecycle command result mismatch")
+            return result
+        except ValueError as exc:
+            raise ControlCorrupt("lifecycle command result is invalid") from exc
+
+    @staticmethod
+    def _record_command(connection, command_id: str, run_id: str, request_hash: str, result):
+        connection.execute(
+            "INSERT INTO lifecycle_commands VALUES(?,?,?,?,?)",
+            (command_id, run_id, request_hash, canonical_bytes(result), digest(result)),
+        )
+
+    def lifecycle(self, task_id: Identifier) -> tuple[RunLifecycle, TaskLifecycle]:
+        task_id = TypeAdapter(Identifier).validate_python(task_id, strict=True)
+        with self.connect() as connection:
+            task_row = connection.execute(
+                "SELECT * FROM task_states WHERE task_id=?", (task_id,)
+            ).fetchone()
+            if task_row is None:
+                raise ControlConflict("unknown task")
+            run_row = connection.execute(
+                "SELECT * FROM run_states WHERE run_id=?", (task_row["run_id"],)
+            ).fetchone()
+        return self._state(run_row, RunLifecycle), self._state(task_row, TaskLifecycle)
+
+    def lifecycle_at(
+        self, task_id: Identifier, *, now: Epoch
+    ) -> tuple[RunLifecycle, TaskLifecycle]:
+        """Persist expiry under the control write lock before reporting current state.
+
+        A later action admission must perform this check inside its own shared
+        control transaction; this read method alone does not reserve authority.
+        """
+        task_id = TypeAdapter(Identifier).validate_python(task_id, strict=True)
+        now = TypeAdapter(Epoch).validate_python(now, strict=True)
+        with self.transaction() as connection:
+            task_row = connection.execute(
+                "SELECT * FROM tasks WHERE task_id=?", (task_id,)
+            ).fetchone()
+            if task_row is None:
+                raise ControlConflict("unknown task")
+            bundle = self._load_bundle(task_row)
+            state_row = connection.execute(
+                "SELECT * FROM task_states WHERE task_id=?", (task_id,)
+            ).fetchone()
+            run_row = connection.execute(
+                "SELECT * FROM run_states WHERE run_id=?", (bundle.task.run_id,)
+            ).fetchone()
+            state = self._state(state_row, TaskLifecycle)
+            run = self._state(run_row, RunLifecycle)
+            if state.status in ("CREATED", "ACTIVE") and (
+                now < state.updated_at or now < bundle.task.created_at
+            ):
+                raise LifecycleDenied("trusted clock moved before task state")
+            if state.status in ("CREATED", "ACTIVE") and now >= bundle.task.expires_at:
+                state = transition_task(
+                    state,
+                    "EXPIRED",
+                    now=now,
+                    created_at=bundle.task.created_at,
+                    expires_at=bundle.task.expires_at,
+                    run_active=run.active,
+                )
+                connection.execute(
+                    "UPDATE task_states SET payload=?,payload_digest=? WHERE task_id=?",
+                    (canonical_bytes(state), digest(state), task_id),
+                )
+        return run, state
+
+    def transition(
+        self, command: TaskTransition, *, actor: Identifier, now: Epoch
+    ) -> TaskLifecycle:
+        command = parse_wire(TaskTransition, canonical_bytes(command))
+        actor = TypeAdapter(Identifier).validate_python(actor, strict=True)
+        now = TypeAdapter(Epoch).validate_python(now, strict=True)
+        request_hash = digest({"command": command.model_dump(mode="json"), "actor": actor})
+        with self.transaction() as connection:
+            row = connection.execute(
+                "SELECT * FROM tasks WHERE task_id=?", (command.task_id,)
+            ).fetchone()
+            if row is None:
+                raise ControlConflict("unknown task")
+            replay = self._command_result(
+                connection, command.command_id, request_hash, TaskLifecycle
+            )
+            if replay is not None:
+                if replay.task_id != command.task_id or replay.run_id != row["run_id"]:
+                    raise ControlCorrupt("lifecycle command target mismatch")
+                return replay
+            bundle = self._load_bundle(row)
+            task_row = connection.execute(
+                "SELECT * FROM task_states WHERE task_id=?", (command.task_id,)
+            ).fetchone()
+            run_row = connection.execute(
+                "SELECT * FROM run_states WHERE run_id=?", (row["run_id"],)
+            ).fetchone()
+            current = self._state(task_row, TaskLifecycle)
+            run = self._state(run_row, RunLifecycle)
+            if (
+                current.revision != command.expected_revision
+                or current.revocation_epoch != command.expected_epoch
+            ):
+                raise ControlConflict("stale task lifecycle revision or epoch")
+            updated = transition_task(
+                current,
+                command.target,
+                now=now,
+                created_at=bundle.task.created_at,
+                expires_at=bundle.task.expires_at,
+                run_active=run.active,
+            )
+            connection.execute(
+                "UPDATE task_states SET payload=?,payload_digest=? WHERE task_id=?",
+                (canonical_bytes(updated), digest(updated), updated.task_id),
+            )
+            self._record_command(connection, command.command_id, run.run_id, request_hash, updated)
+        return updated
+
+    def stop_run(self, command: RunStop, *, actor: Identifier, now: Epoch) -> RunLifecycle:
+        command = parse_wire(RunStop, canonical_bytes(command))
+        actor = TypeAdapter(Identifier).validate_python(actor, strict=True)
+        now = TypeAdapter(Epoch).validate_python(now, strict=True)
+        request_hash = digest({"command": command.model_dump(mode="json"), "actor": actor})
+        with self.transaction() as connection:
+            replay = self._command_result(
+                connection, command.command_id, request_hash, RunLifecycle
+            )
+            if replay is not None:
+                if replay.run_id != command.run_id:
+                    raise ControlCorrupt("run-stop command target mismatch")
+                return replay
+            row = connection.execute(
+                "SELECT * FROM run_states WHERE run_id=?", (command.run_id,)
+            ).fetchone()
+            if row is None:
+                raise ControlConflict("unknown run")
+            current = self._state(row, RunLifecycle)
+            if (
+                not current.active
+                or current.revision != command.expected_revision
+                or current.run_epoch != command.expected_epoch
+                or now < current.updated_at
+            ):
+                raise ControlConflict("run stop is stale or run already stopped")
+            updated = RunLifecycle(
+                run_id=current.run_id,
+                active=False,
+                revision=current.revision + 1,
+                run_epoch=current.run_epoch + 1,
+                updated_at=now,
+            )
+            connection.execute(
+                "UPDATE run_states SET payload=?,payload_digest=? WHERE run_id=?",
+                (canonical_bytes(updated), digest(updated), updated.run_id),
+            )
+            task_rows = connection.execute(
+                "SELECT tasks.*,task_states.payload AS state_payload,"
+                "task_states.payload_digest AS state_digest FROM tasks "
+                "JOIN task_states ON task_states.task_id=tasks.task_id WHERE tasks.run_id=?",
+                (command.run_id,),
+            ).fetchall()
+            for task_row in task_rows:
+                state = parse_wire(TaskLifecycle, task_row["state_payload"])
+                if (
+                    digest(state) != task_row["state_digest"]
+                    or state.task_id != task_row["task_id"]
+                ):
+                    raise ControlCorrupt("task state mismatch during run stop")
+                if state.status in ("CREATED", "ACTIVE"):
+                    bundle = self._load_bundle(task_row)
+                    revoked = transition_task(
+                        state,
+                        "REVOKED",
+                        now=now,
+                        created_at=bundle.task.created_at,
+                        expires_at=bundle.task.expires_at,
+                        run_active=False,
+                    )
+                    connection.execute(
+                        "UPDATE task_states SET payload=?,payload_digest=? WHERE task_id=?",
+                        (canonical_bytes(revoked), digest(revoked), revoked.task_id),
+                    )
+            self._record_command(
+                connection, command.command_id, command.run_id, request_hash, updated
+            )
+        return updated
+
     def context(self, run_id: Identifier) -> tuple[RunRecord, ScheduledTask]:
         run_id = TypeAdapter(Identifier).validate_python(run_id, strict=True)
         with self.connect() as connection:
@@ -154,8 +412,14 @@ class ControlStore:
             assignment_row = connection.execute(
                 "SELECT * FROM assignments WHERE run_id=?", (run_id,)
             ).fetchone()
+            state_row = connection.execute(
+                "SELECT * FROM run_states WHERE run_id=?", (run_id,)
+            ).fetchone()
         if run_row is None or assignment_row is None:
             raise ControlConflict("run or assignment is not registered")
+        state = self._state(state_row, RunLifecycle)
+        if not state.active or state.run_id != run_id:
+            raise ControlConflict("run is stopped")
         try:
             run = parse_wire(RunRecord, run_row["snapshot"])
             assignment = parse_wire(ScheduledTask, assignment_row["snapshot"])
@@ -186,9 +450,14 @@ class ControlStore:
             request, run, assignment, creator, principal_catalog_hash, workflow_catalog_hash
         )
         with self.connect() as connection:
+            state_row = connection.execute(
+                "SELECT * FROM run_states WHERE run_id=?", (run.run_id,)
+            ).fetchone()
             row = connection.execute(
                 "SELECT * FROM tasks WHERE run_id=? AND command_id=?", (run.run_id, command_id)
             ).fetchone()
+        if not self._state(state_row, RunLifecycle).active:
+            raise ControlConflict("run is stopped")
         if row is None:
             return None
         if row["command_digest"] != expected:
@@ -221,6 +490,11 @@ class ControlStore:
                 ).fetchone()
                 if run_row is None or assignment_row is None:
                     raise ControlConflict("run or assignment is not registered")
+                state_row = connection.execute(
+                    "SELECT * FROM run_states WHERE run_id=?", (run.run_id,)
+                ).fetchone()
+                if not self._state(state_row, RunLifecycle).active:
+                    raise ControlConflict("run is stopped")
                 if (
                     run_row["snapshot"] != canonical_bytes(run)
                     or run_row["snapshot_digest"] != digest(run)
@@ -247,6 +521,18 @@ class ControlStore:
                         payload,
                         digest(bundle),
                     ),
+                )
+                state = TaskLifecycle(
+                    task_id=bundle.task.task_id,
+                    run_id=run.run_id,
+                    status="CREATED",
+                    revision=0,
+                    revocation_epoch=bundle.task.revocation_epoch,
+                    updated_at=bundle.task.created_at,
+                )
+                connection.execute(
+                    "INSERT INTO task_states VALUES(?,?,?,?)",
+                    (state.task_id, state.run_id, canonical_bytes(state), digest(state)),
                 )
         except sqlite3.IntegrityError as exc:
             raise ControlConflict("task ID or assignment already has authority") from exc
