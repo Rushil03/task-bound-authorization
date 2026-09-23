@@ -64,6 +64,8 @@ def test_metadata_refresh_can_share_a_business_transaction(compiled_setup):
         resources=tuple(record.resource for record in compiled.provenance.metadata.records)
     )
     before = db.metadata("run-1", selection)
+    with db.connect() as connection, pytest.raises(ValueError):
+        db.metadata_in(connection, "run-1", selection)
 
     class Rollback(Exception):
         pass

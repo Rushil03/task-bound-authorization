@@ -18,7 +18,8 @@ prompt-supplied metadata for the trusted response.
 
 P02 serves a selected metadata response from one SQLite transaction. Its
 `metadata_in` helper also reads within a caller-held business-state
-transaction; a rollback test proves it sees that transaction's uncommitted
+transaction and rejects a connection without an active transaction; a rollback
+test proves it sees that transaction's uncommitted
 version and leaves no change after rollback. The P03 comparison is currently
 a component check; it does not yet coordinate that P02 transaction with the
 separate control-store transaction. P04 admission must establish a consistent

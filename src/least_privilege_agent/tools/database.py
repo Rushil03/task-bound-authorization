@@ -290,6 +290,8 @@ class Database:
     @staticmethod
     def metadata_in(connection, run_id: str, request: MetadataRequest) -> MetadataResponse:
         """Read selected facts inside a caller-held business-state transaction."""
+        if not connection.in_transaction:
+            raise StateConflict("metadata requires an active business transaction")
         ID_ADAPTER.validate_python(run_id)
         request = parse_wire(MetadataRequest, canonical_bytes(request))
         records = []
