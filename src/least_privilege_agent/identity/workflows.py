@@ -1,0 +1,162 @@
+"""Versioned, explicit workflow action-to-resource policy for the synthetic sandbox."""
+
+from pathlib import Path
+from typing import Annotated, Literal
+
+import yaml
+from pydantic import Field, model_validator
+from yaml.events import (
+    AliasEvent,
+    MappingEndEvent,
+    MappingStartEvent,
+    ScalarEvent,
+    SequenceEndEvent,
+    SequenceStartEvent,
+)
+
+from least_privilege_agent.contracts.actions import RESOURCE_TYPES, FieldName
+from least_privilege_agent.contracts.base import (
+    MAX_JSON_DEPTH,
+    MAX_WIRE_BYTES,
+    Identifier,
+    PositiveCount,
+    VersionedModel,
+)
+from least_privilege_agent.contracts.protocol import ActionKey, TaskLimits
+from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
+from least_privilege_agent.identity.catalog import _UniqueSafeLoader
+from least_privilege_agent.tools.models import DATA_MODELS
+
+type ScopePath = Literal[
+    "source", "customer", "employee", "vendor", "manager", "policy_file", "identity"
+]
+type RecipientPath = Literal["none", "customer", "manager", "vendor", "employee"]
+
+PATH_KINDS = {
+    "support_resolution": {"source": "ticket", "customer": "customer"},
+    "employee_onboarding": {
+        "source": "employee",
+        "manager": "employee",
+        "policy_file": "file",
+        "identity": "identity",
+    },
+    "invoice_review": {"source": "invoice", "vendor": "vendor"},
+    "it_access_request": {"source": "ticket", "employee": "employee", "identity": "identity"},
+}
+
+
+class ActionScope(VersionedModel):
+    action: ActionKey
+    target: ScopePath
+    returned_fields: Annotated[tuple[FieldName, ...], Field(max_length=32)] = ()
+    writable_fields: Annotated[tuple[FieldName, ...], Field(max_length=32)] = ()
+
+    @model_validator(mode="after")
+    def unique_fields(self):
+        if len(set(self.returned_fields)) != len(self.returned_fields):
+            raise ValueError("duplicate returned field")
+        if len(set(self.writable_fields)) != len(self.writable_fields):
+            raise ValueError("duplicate writable field")
+        return self
+
+
+class WorkflowPolicy(VersionedModel):
+    workflow_id: Identifier
+    version: PositiveCount
+    allowed_start_roles: Annotated[tuple[Identifier, ...], Field(min_length=1, max_length=16)]
+    ttl_seconds: Annotated[int, Field(ge=1, le=3600)]
+    actions: Annotated[tuple[ActionScope, ...], Field(min_length=1, max_length=25)]
+    recipient: RecipientPath
+    derive_requested_role: bool
+    limits: TaskLimits
+
+    @model_validator(mode="after")
+    def consistent_actions(self):
+        paths = PATH_KINDS.get(self.workflow_id)
+        if paths is None:
+            raise ValueError("unknown workflow")
+        if len(set(self.allowed_start_roles)) != len(self.allowed_start_roles):
+            raise ValueError("duplicate starting role")
+        if len({(r.action.tool, r.action.action) for r in self.actions}) != len(self.actions):
+            raise ValueError("duplicate action binding")
+        for rule in self.actions:
+            kind = paths.get(rule.target)
+            if kind is None or kind not in RESOURCE_TYPES[rule.action.action]:
+                raise ValueError("action target does not match workflow path or resource kind")
+            fields = set(DATA_MODELS[kind].model_fields) - {"kind"}
+            if not set(rule.returned_fields + rule.writable_fields) <= fields:
+                raise ValueError("action fields are not in the target record schema")
+            if rule.action.action.startswith(("read_", "search_", "list_")):
+                if not rule.returned_fields or rule.writable_fields:
+                    raise ValueError("read action requires only explicit returned fields")
+            elif rule.action.tool == "messaging":
+                if rule.returned_fields or rule.writable_fields:
+                    raise ValueError("message action cannot widen record fields")
+            elif not rule.writable_fields or rule.returned_fields:
+                raise ValueError("write action requires only explicit writable fields")
+        if self.recipient != "none" and self.recipient not in paths:
+            raise ValueError("recipient path is absent from workflow")
+        if self.derive_requested_role != (self.workflow_id == "it_access_request"):
+            raise ValueError("requested role selector disagrees with workflow")
+        if self.recipient == "none" and any(r.action.tool == "messaging" for r in self.actions):
+            raise ValueError("messaging requires explicit trusted recipient path")
+        return self
+
+
+class WorkflowCatalog(VersionedModel):
+    policies: Annotated[tuple[WorkflowPolicy, ...], Field(min_length=4, max_length=4)]
+
+    @model_validator(mode="after")
+    def complete(self):
+        if {p.workflow_id for p in self.policies} != set(PATH_KINDS):
+            raise ValueError("all four workflows must be present exactly once")
+        return self
+
+    @property
+    def catalog_hash(self):
+        data = self.model_dump(mode="json")
+        data["policies"].sort(key=lambda p: p["workflow_id"])
+        for policy in data["policies"]:
+            policy["actions"].sort(key=lambda a: (a["action"]["tool"], a["action"]["action"]))
+        return digest(data)
+
+    def policy(self, workflow_id: str) -> WorkflowPolicy:
+        selected = next((p for p in self.policies if p.workflow_id == workflow_id), None)
+        if selected is None:
+            raise WorkflowCatalogError("unknown workflow")
+        return selected
+
+
+class WorkflowCatalogError(ValueError):
+    """Invalid authored workflow policy; no partial policy may be used."""
+
+
+def parse_workflow_catalog(raw: bytes) -> WorkflowCatalog:
+    try:
+        if not isinstance(raw, bytes) or len(raw) > MAX_WIRE_BYTES:
+            raise WorkflowCatalogError("workflow policy exceeds input limit")
+        source = raw.decode("utf-8", errors="strict")
+        depth = 0
+        for event in yaml.parse(source, Loader=yaml.SafeLoader):
+            if isinstance(event, AliasEvent) or getattr(event, "anchor", None):
+                raise WorkflowCatalogError("workflow policy aliases and anchors are forbidden")
+            if isinstance(event, (ScalarEvent, MappingStartEvent, SequenceStartEvent)):
+                if event.tag is not None:
+                    raise WorkflowCatalogError("workflow policy tags are forbidden")
+            if isinstance(event, (MappingStartEvent, SequenceStartEvent)):
+                depth += 1
+                if depth > MAX_JSON_DEPTH:
+                    raise WorkflowCatalogError("workflow policy nesting exceeds limit")
+            if isinstance(event, (MappingEndEvent, SequenceEndEvent)):
+                depth -= 1
+        catalog = parse_wire(
+            WorkflowCatalog, canonical_bytes(yaml.load(source, Loader=_UniqueSafeLoader))
+        )
+        return parse_wire(WorkflowCatalog, canonical_bytes(catalog))
+    except (ValueError, TypeError, yaml.YAMLError, RecursionError) as exc:
+        raise WorkflowCatalogError("invalid workflow policy") from exc
+
+
+def load_workflow_catalog(path: Path) -> WorkflowCatalog:
+    with path.open("rb") as source:
+        return parse_workflow_catalog(source.read(MAX_WIRE_BYTES + 1))
