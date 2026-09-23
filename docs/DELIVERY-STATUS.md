@@ -224,3 +224,26 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Controller API checkpoint (2026-09-23): `POST /v1/control/tasks` now authenticates a run-bound controller credential before body parsing, loads trusted schedule/catalog state, drives the actual P02 metadata route, compiles and persists task/provenance, and returns a narrow CREATED result. Four workflow integration cases plus wrong-source, conflicting-command and malformed-auth/body cases pass; identical command retry returns the original without another metadata fetch. Combined suite: 512 passed; lint/format pass. The exact P03 task-provenance gate, clean prerequisite chain and CI evidence are next. P03-03 lifecycle/stop state and P03-04 credentials remain unimplemented.
 
 - Verification wiring (2026-09-23): the exact 72-case `P03-TASK-PROVENANCE` collection covers initiation, real-route derivation, authored workflow policy, compilation/provenance, durable store and authenticated controller API. The dedicated `task-provenance` stage depends on accepted P03 metadata and is included in CI. Final review tightened IT access to a synthetic ordinary-role allowlist: `analyst` is accepted, administrator roles are rejected by policy loading and task compilation. The previous 68-case local and CI gate artifacts predate that fix and are superseded; clean source gates and retained CI evidence must be captured after this change.
+
+## P03-02 task creation and provenance checkpoint acceptance
+
+PR #5 implements the trusted task-creation section at source `7b587fdeabf12f65057811ec5ccfe521152caf86`. Independent review found no remaining merge blocker after the ordinary-role correction and exercised administrator-role denial against actual SQLite metadata. The lead verified the final source, clean prerequisite chain, retained CI archive, and all checksums. This accepts task creation/provenance only; mutable lifecycle, agent credentials, action admission and the full P03 gate remain IN_PROGRESS.
+
+| Evidence | Verified result / location |
+| --- | --- |
+| Combined local suite | 516 passed; lint/format pass; one upstream Starlette warning |
+| Clean local gates | P01/full 159, P02/full 221, P03/principals 49, P03/metadata 15, P03/task-provenance 72; no mandatory skips |
+| Local P01 | `artifacts/verification/7b587fdeabf12f65057811ec5ccfe521152caf86/P01/20260923T153358-a87631d5/gate.json`; SHA-256 `02ab771ef78c11c5267efba2523b7feef5e12c08351180233d09569a4a155018` |
+| Local P02 | `artifacts/verification/7b587fdeabf12f65057811ec5ccfe521152caf86/P02/20260923T153403-4a49c2b9/gate.json`; SHA-256 `5b36845c9f3234df0d13071c67b22a758e5396c1c5f1efe2503da82842f805d8` |
+| Local P03/principals | `artifacts/verification/7b587fdeabf12f65057811ec5ccfe521152caf86/P03/20260923T153407-2d99fe48/gate.json`; SHA-256 `53dae14d5a32462bf17b63cf1fb80c47568ecd08ada7fdcbbdeede332b2417a6` |
+| Local P03/metadata | `artifacts/verification/7b587fdeabf12f65057811ec5ccfe521152caf86/P03/20260923T153408-afdbb6f9/gate.json`; SHA-256 `724ff87f26876540248d27ef07e2fa8e6347c8623ff07f2e9f66fc1a1c3f44ca` |
+| Local P03/task-provenance | `artifacts/verification/7b587fdeabf12f65057811ec5ccfe521152caf86/P03/20260923T153409-ba5b844e/gate.json`; SHA-256 `cc0ed73789dc22634a8e1a4037ccd13a7c8363adb4d0a14c22ffdb255738a09f` |
+| Behavioral closure | `0131f0aa04658d0c0a656e8b58815b263e9996bf9f211d78eb2dd8f4d8129bd6` |
+| CI | Run 35882487333: five gates, Compose syntax, pinned image build and 484 container tests PASS |
+| CI test merge | `c0aac71b6041ac030d2311c7f18ac3002b2c506d`; same behavioral closure as local implementation |
+| CI gate hashes | P01 `949ad8125bb19efd76a320b5098518580634dac341e3d415cc7d17386cfd04ed`; P02 `e2a7ce2b9e9d996ae5ff66096f349069417d79d5d415ef03eb15d5e4d498381c`; P03/principals `3ce08fbb2d8a3b9861173efa5e4c6d128450c3e47848ab11ecafa7974107c2f6`; P03/metadata `ad396e15c1caac926f78d76551eab31241f1c75b6a9e3f2c6c542189270112c2`; P03/task-provenance `a9a86052f711c0ed88a4dc2cc696811babecfba6f96e4809bd6ecde4e997591d` |
+| Retained archive | Artifact 10761500747; local `artifacts/ci/p03-task-provenance-evidence-7b587fd.zip`; SHA-256 `f2bbe5fe565e58c443b6e5d680a2ec6e229e0ac3d4d5501f004db9c770086a23` |
+| Artifact verification | Download hash matches GitHub; all 42 gate-recorded artifact checksums verified; expires 2026-12-22 |
+| Container image / user | `sha256:d9825c170e6a4611cad369b003922d801686b6cbedb8bf8b5088601280523c99`; `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. A CREATED task and controller response do not issue agent authority.
