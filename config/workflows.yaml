@@ -73,6 +73,7 @@ policies:
     ttl_seconds: 600
     recipient: none
     derive_requested_role: true
+    allowed_requested_roles: [analyst]
     limits: {distinct_records: 3, returned_bytes: 65536, disclosure_bytes: 65536, mutations: 2, messages: 0}
     actions:
       - action: {tool: crm, action: read_ticket}

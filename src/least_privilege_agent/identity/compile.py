@@ -105,6 +105,10 @@ class TaskProvenance(StrictModel):
         )
         if validated.scope_fingerprint != self.scope_fingerprint:
             raise ValueError("scope fingerprint disagrees with metadata")
+        if self.workflow_policy.derive_requested_role and (
+            validated.approved_role not in self.workflow_policy.allowed_requested_roles
+        ):
+            raise ValueError("requested role is outside authored ordinary-role scope")
         paths = _paths(self.request, self.metadata)
         if len(self.action_bindings) != len(self.workflow_policy.actions):
             raise ValueError("action binding count disagrees with policy")
@@ -312,6 +316,8 @@ def compile_task(
         )
         destinations = links.destinations if policy.recipient != "none" else ()
         role = links.approved_role if policy.derive_requested_role else None
+        if policy.derive_requested_role and role not in policy.allowed_requested_roles:
+            raise TaskCompilationDenied("requested role is outside authored ordinary-role scope")
         task = Task(
             task_id=task_id,
             run_id=run.run_id,

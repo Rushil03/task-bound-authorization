@@ -32,6 +32,7 @@ def test_authored_catalog_has_four_explicit_bounded_workflows():
     assert len(catalog.catalog_hash) == 64
     access = catalog.policy("it_access_request")
     assert access.recipient == "none" and access.derive_requested_role
+    assert access.allowed_requested_roles == ("analyst",)
     grant = next(rule for rule in access.actions if rule.action.action == "grant_role")
     assert grant.target == "identity" and grant.writable_fields == ("roles",)
     assert grant.returned_fields == ()
@@ -60,6 +61,9 @@ def test_authored_catalog_has_four_explicit_bounded_workflows():
         "invoice-payment",
         "it-one-mutation",
         "it-no-close",
+        "it-no-ordinary-role",
+        "it-duplicate-ordinary-role",
+        "it-admin-role",
     ],
 )
 def test_invalid_policy_is_rejected(policy_data, change):
@@ -101,6 +105,12 @@ def test_invalid_policy_is_rejected(policy_data, change):
             for rule in data["policies"][3]["actions"]
             if rule["action"]["action"] != "update_ticket"
         ]
+    elif change == "it-no-ordinary-role":
+        data["policies"][3]["allowed_requested_roles"] = []
+    elif change == "it-duplicate-ordinary-role":
+        data["policies"][3]["allowed_requested_roles"] = ["analyst", "analyst"]
+    elif change == "it-admin-role":
+        data["policies"][3]["allowed_requested_roles"] = ["administrator"]
     else:
         support["actions"][0]["action"]["action"] = "unknown_action"
     with pytest.raises(WorkflowCatalogError):

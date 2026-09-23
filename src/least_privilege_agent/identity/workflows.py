@@ -49,6 +49,7 @@ RECIPIENT_PATH = {
     "invoice_review": "none",
     "it_access_request": "none",
 }
+ORDINARY_ROLE_IDS = frozenset({"analyst"})
 
 
 class IntegrityRead(VersionedModel):
@@ -88,6 +89,7 @@ class WorkflowPolicy(VersionedModel):
     actions: Annotated[tuple[ActionScope, ...], Field(min_length=1, max_length=25)]
     recipient: RecipientPath
     derive_requested_role: bool
+    allowed_requested_roles: Annotated[tuple[Identifier, ...], Field(max_length=16)] = ()
     limits: TaskLimits
 
     @model_validator(mode="after")
@@ -138,6 +140,15 @@ class WorkflowPolicy(VersionedModel):
             raise ValueError("recipient path disagrees with workflow")
         if self.derive_requested_role != (self.workflow_id == "it_access_request"):
             raise ValueError("requested role selector disagrees with workflow")
+        if self.workflow_id == "it_access_request":
+            if not self.allowed_requested_roles or len(set(self.allowed_requested_roles)) != len(
+                self.allowed_requested_roles
+            ):
+                raise ValueError("access workflow needs unique approved ordinary roles")
+            if not set(self.allowed_requested_roles) <= ORDINARY_ROLE_IDS:
+                raise ValueError("access workflow requests a non-ordinary role")
+        elif self.allowed_requested_roles:
+            raise ValueError("non-access workflow cannot approve an IAM role")
         if self.recipient == "none" and any(r.action.tool == "messaging" for r in self.actions):
             raise ValueError("messaging requires explicit trusted recipient path")
         names = {rule.action.action for rule in self.actions}

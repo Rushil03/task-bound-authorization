@@ -6,11 +6,12 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from least_privilege_agent.contracts.metadata import MetadataResponse
 from least_privilege_agent.contracts.protocol import OperationIntent, RunRecord, TrustedTaskInput
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 from least_privilege_agent.identity.catalog import PrincipalCatalog
 from least_privilege_agent.identity.compile import CompiledTask, TaskCompilationDenied, compile_task
-from least_privilege_agent.identity.derivation import resolve_links
+from least_privilege_agent.identity.derivation import resolve_links, validate_links
 from least_privilege_agent.identity.initiation import ScheduledTask
 from least_privilege_agent.identity.store import ControlConflict, ControlStore
 from least_privilege_agent.identity.workflows import load_workflow_catalog
@@ -161,6 +162,26 @@ def test_wrong_assignment_or_forged_derivation_denies(setup):
     links = links.model_copy(update={"records": (forged, *links.records[1:])})
     with pytest.raises(TaskCompilationDenied):
         compile_example(setup, "support_resolution", "ticket:support-001", changes={"links": links})
+
+
+def test_access_ticket_requesting_administrator_role_denied(setup):
+    good = compile_example(setup, "it_access_request", "ticket:access-002")
+    metadata = good.provenance.metadata
+    source = metadata.records[0]
+    changed = source.model_copy(
+        update={"facts": source.facts.model_copy(update={"requested_role": "administrator"})}
+    )
+    discovery = MetadataResponse(
+        run_id=metadata.run_id, fixture_hash=metadata.fixture_hash, records=(changed,)
+    )
+    batch = MetadataResponse(
+        run_id=metadata.run_id,
+        fixture_hash=metadata.fixture_hash,
+        records=(changed, *metadata.records[1:]),
+    )
+    links = validate_links(good.provenance.request, discovery, batch)
+    with pytest.raises(TaskCompilationDenied):
+        compile_example(setup, "it_access_request", "ticket:access-002", changes={"links": links})
 
 
 def test_lifetime_overflow_and_fixture_mismatch_denied(setup):
