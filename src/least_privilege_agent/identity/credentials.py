@@ -229,7 +229,8 @@ class AgentCredentials:
             bundle, state = self._current_task(claims.task_id, now)
             task = bundle.task
             if (
-                claims.exp > task.expires_at
+                claims.iat < task.created_at
+                or claims.exp > task.expires_at
                 or claims.sub != task.agent_id
                 or claims.user_id != task.user_id
                 or claims.run_id != task.run_id

@@ -665,6 +665,41 @@ cases:
     - "tests/identity/test_lifecycle.py::test_run_stop_atomically_revokes_task_and_prevents_creation"
     - "tests/identity/test_lifecycle.py::test_current_state_persists_expiry_and_blocks_reactivation"
     - "tests/identity/test_lifecycle.py::test_authenticated_lifecycle_routes_bind_task_and_run"
+  P03-TOKEN-MATRIX:
+    selectors:
+    - tests/identity/test_credentials.py::test_task_token_is_capped_to_task_and_rejected_after_completion
+    - tests/identity/test_credentials.py::test_task_token_expires_at_immutable_task_deadline
+    - tests/identity/test_credentials.py::test_forged_header_claims_or_signature_denied
+    - tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied
+    - tests/identity/test_credentials.py::test_wrong_agent_key_configuration_rejected
+    - tests/identity/test_credentials.py::test_controller_credential_route_authenticates_before_parsing_and_binds_run
+    expected_nodes:
+    - "tests/identity/test_credentials.py::test_task_token_is_capped_to_task_and_rejected_after_completion"
+    - "tests/identity/test_credentials.py::test_task_token_expires_at_immutable_task_deadline"
+    - "tests/identity/test_credentials.py::test_forged_header_claims_or_signature_denied"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[missing-jti]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[string-exp]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[future-iat]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[pre-task-iat]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[future-nbf]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[past-exp]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[excessive-lifetime]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[wrong-audience]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[wrong-use]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[wrong-issuer]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[wrong-subject]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[wrong-trial]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[wrong-policy]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[extra-claim]"
+    - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[remote-key-header]"
+    - "tests/identity/test_credentials.py::test_wrong_agent_key_configuration_rejected"
+    - "tests/identity/test_credentials.py::test_controller_credential_route_authenticates_before_parsing_and_binds_run"
+  P03-BASELINE-LIFETIME:
+    selectors:
+    - tests/identity/test_credentials.py::test_baseline_refresh_survives_transport_expiry_but_not_run_stop
+    expected_nodes:
+    - "tests/identity/test_credentials.py::test_baseline_refresh_survives_transport_expiry_but_not_run_stop[BROAD]"
+    - "tests/identity/test_credentials.py::test_baseline_refresh_survives_transport_expiry_but_not_run_stop[STATIC_ROLE]"
   P03-METADATA:
     selectors:
     - tests/identity/test_metadata.py::test_actual_api_returns_only_selected_trusted_scope_facts
@@ -809,6 +844,21 @@ phases:
       - P03:task-provenance
       cases:
       - P03-LIFECYCLE
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/identity
+        - tests/identity
+      required_artifacts: []
+    credentials:
+      implemented: true
+      requires:
+      - P03:lifecycle
+      cases:
+      - P03-TOKEN-MATRIX
+      - P03-BASELINE-LIFETIME
       commands:
       - - '{python}'
         - -m

@@ -19,6 +19,7 @@ from least_privilege_agent.identity.credentials import (
     AgentKey,
     InvalidAgentCredential,
 )
+from least_privilege_agent.identity.derivation import resolve_links
 from least_privilege_agent.identity.lifecycle import RunStop, TaskTransition
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.identity.workflows import load_workflow_catalog
@@ -72,6 +73,7 @@ def authority(tmp_path):
     return store, bundle, credentials, clock
 
 
+@pytest.mark.gate_case("P03-TOKEN-MATRIX")
 def test_task_token_is_capped_to_task_and_rejected_after_completion(authority):
     store, bundle, credentials, clock = authority
     token = credentials.issue_task(bundle.task.task_id)
@@ -101,6 +103,19 @@ def test_task_token_is_capped_to_task_and_rejected_after_completion(authority):
         credentials.validate_task(token)
 
 
+@pytest.mark.gate_case("P03-TOKEN-MATRIX")
+def test_task_token_expires_at_immutable_task_deadline(authority):
+    store, bundle, credentials, clock = authority
+    clock[0] = 699
+    token = credentials.issue_task(bundle.task.task_id)
+    assert credentials.validate_task(token).exp == bundle.task.expires_at == 700
+    clock[0] = 700
+    with pytest.raises(InvalidAgentCredential):
+        credentials.validate_task(token)
+    assert store.lifecycle_at(bundle.task.task_id, now=700)[1].status == "EXPIRED"
+
+
+@pytest.mark.gate_case("P03-TOKEN-MATRIX")
 def test_forged_header_claims_or_signature_denied(authority):
     _, bundle, credentials, _ = authority
     token = credentials.issue_task(bundle.task.task_id)
@@ -145,6 +160,7 @@ def test_forged_header_claims_or_signature_denied(authority):
         "missing-jti",
         "string-exp",
         "future-iat",
+        "pre-task-iat",
         "future-nbf",
         "past-exp",
         "excessive-lifetime",
@@ -158,6 +174,7 @@ def test_forged_header_claims_or_signature_denied(authority):
         "remote-key-header",
     ],
 )
+@pytest.mark.gate_case("P03-TOKEN-MATRIX")
 def test_signed_but_invalid_task_token_denied(authority, change):
     _, bundle, credentials, _ = authority
     valid = credentials.issue_task(bundle.task.task_id)
@@ -169,6 +186,9 @@ def test_signed_but_invalid_task_token_denied(authority, change):
         payload["exp"] = "401"
     elif change == "future-iat":
         payload["iat"] = 102
+    elif change == "pre-task-iat":
+        payload["iat"] = 99
+        payload["nbf"] = 99
     elif change == "future-nbf":
         payload["nbf"] = 102
     elif change == "past-exp":
@@ -196,6 +216,7 @@ def test_signed_but_invalid_task_token_denied(authority, change):
         credentials.validate_task(signed)
 
 
+@pytest.mark.gate_case("P03-TOKEN-MATRIX")
 def test_wrong_agent_key_configuration_rejected(authority):
     store, _, credentials, _ = authority
     with pytest.raises(ValueError):
@@ -211,17 +232,62 @@ def test_wrong_agent_key_configuration_rejected(authority):
 
 
 @pytest.mark.parametrize("mode", ["BROAD", "STATIC_ROLE"])
+@pytest.mark.gate_case("P03-BASELINE-LIFETIME")
 def test_baseline_refresh_survives_transport_expiry_but_not_run_stop(authority, mode):
     store, bundle, credentials, clock = authority
+    root = Path(__file__).parents[2]
+    fixture = load_fixture(root / "fixtures/synthetic/enterprise-v1.json")
+    workflows = load_workflow_catalog(root / "config/workflows.yaml")
+    db = Database(store.path.parent / "business.sqlite")
+    db.seed("run-baseline", fixture)
     run = bundle.provenance.run.model_copy(update={"run_id": "run-baseline", "configuration": mode})
     assignment = bundle.provenance.assignment.model_copy(
         update={"assignment_id": "assignment-baseline", "run_id": "run-baseline"}
     )
+    request = bundle.provenance.request.model_copy(update={"run_id": "run-baseline"})
+    links = resolve_links(request, lambda selection: db.metadata("run-baseline", selection))
+    baseline_bundle = compile_example(
+        (db, fixture, workflows),
+        "support_resolution",
+        "ticket:support-001",
+        changes={
+            "run": run,
+            "assignment": assignment,
+            "request": request,
+            "links": links,
+            "task_id": "baseline-task",
+        },
+    )
     store.register(run, assignment)
+    store.create("create-baseline", baseline_bundle)
     first = credentials.issue_baseline(run.run_id)
     assert credentials.validate_baseline(first).configuration == mode
     with pytest.raises(InvalidAgentCredential):
         credentials.validate_task(first)
+    store.transition(
+        TaskTransition(
+            command_id="activate-baseline-task",
+            task_id="baseline-task",
+            target="ACTIVE",
+            expected_revision=0,
+            expected_epoch=0,
+        ),
+        actor="controller-1",
+        now=101,
+    )
+    store.transition(
+        TaskTransition(
+            command_id="complete-baseline-task",
+            task_id="baseline-task",
+            target="COMPLETED",
+            expected_revision=1,
+            expected_epoch=0,
+        ),
+        actor="controller-1",
+        now=102,
+    )
+    clock[0] = 102
+    assert credentials.validate_baseline(first).configuration == mode
     clock[0] = 402
     with pytest.raises(InvalidAgentCredential):
         credentials.validate_baseline(first)
@@ -239,6 +305,7 @@ def test_baseline_refresh_survives_transport_expiry_but_not_run_stop(authority, 
         credentials.validate_baseline(refreshed)
 
 
+@pytest.mark.gate_case("P03-TOKEN-MATRIX")
 def test_controller_credential_route_authenticates_before_parsing_and_binds_run(authority):
     store, bundle, credentials, clock = authority
     root = Path(__file__).parents[2]
