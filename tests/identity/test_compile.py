@@ -18,6 +18,8 @@ from least_privilege_agent.tools.database import Database
 from least_privilege_agent.tools.engine import Engine
 from least_privilege_agent.tools.models import load_fixture
 
+pytestmark = pytest.mark.gate_case("P03-TASK-PROVENANCE")
+
 
 @pytest.fixture
 def setup(tmp_path):

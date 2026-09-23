@@ -12,6 +12,8 @@ from least_privilege_agent.identity.workflows import (
     parse_workflow_catalog,
 )
 
+pytestmark = pytest.mark.gate_case("P03-TASK-PROVENANCE")
+
 
 @pytest.fixture
 def policy_data():

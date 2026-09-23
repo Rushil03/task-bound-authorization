@@ -11,6 +11,8 @@ from least_privilege_agent.identity.initiation import (
     authorize_initiation,
 )
 
+pytestmark = pytest.mark.gate_case("P03-TASK-PROVENANCE")
+
 
 @pytest.fixture
 def valid():
