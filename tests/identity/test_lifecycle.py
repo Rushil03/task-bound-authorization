@@ -144,6 +144,7 @@ def test_run_stop_atomically_revokes_task_and_prevents_creation(stored):
     run_state, task_state = store.lifecycle(bundle.task.task_id)
     assert run_state == stopped
     assert task_state.status == "REVOKED" and task_state.revocation_epoch == 1
+    assert store.lifecycle_at(bundle.task.task_id, now=104)[1] == task_state
     with pytest.raises(ControlConflict):
         store.context("run-1")
     with pytest.raises(ControlConflict):
@@ -238,6 +239,8 @@ def test_authenticated_lifecycle_routes_bind_task_and_run(system):
         client.post(stop_path, content=canonical_bytes(stop), headers=headers).json()
         == result.json()
     )
+    stale_retry = client.post(path, content=canonical_bytes(activate), headers=headers)
+    assert stale_retry.status_code == 200 and stale_retry.json()["status"] == "REVOKED"
     assert (
         client.post(
             "/v1/control/tasks", content=created.request.content, headers=headers

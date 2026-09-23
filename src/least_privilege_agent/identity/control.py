@@ -242,7 +242,9 @@ class Controller:
         run, state = self.store.lifecycle(command.task_id)
         if run.run_id != claims.run_id or state.run_id != claims.run_id:
             raise ControlConflict("task is outside credential run")
-        return self.store.transition(command, actor=claims.sub, now=self.clock())
+        now = self.clock()
+        self.store.transition(command, actor=claims.sub, now=now)
+        return self.store.lifecycle_at(command.task_id, now=now)[1]
 
     def stop_run(self, claims: ControllerClaims, command: RunStop) -> RunLifecycle:
         claims = parse_wire(ControllerClaims, canonical_bytes(claims))

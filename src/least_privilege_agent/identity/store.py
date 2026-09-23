@@ -268,7 +268,9 @@ class ControlStore:
             ).fetchone()
             state = self._state(state_row, TaskLifecycle)
             run = self._state(run_row, RunLifecycle)
-            if now < state.updated_at or now < bundle.task.created_at:
+            if state.status in ("CREATED", "ACTIVE") and (
+                now < state.updated_at or now < bundle.task.created_at
+            ):
                 raise LifecycleDenied("trusted clock moved before task state")
             if state.status in ("CREATED", "ACTIVE") and now >= bundle.task.expires_at:
                 state = transition_task(
