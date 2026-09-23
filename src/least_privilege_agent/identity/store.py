@@ -243,6 +243,14 @@ class ControlStore:
             ).fetchone()
         return self._state(run_row, RunLifecycle), self._state(task_row, TaskLifecycle)
 
+    def run_lifecycle(self, run_id: Identifier) -> RunLifecycle:
+        run_id = TypeAdapter(Identifier).validate_python(run_id, strict=True)
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM run_states WHERE run_id=?", (run_id,)
+            ).fetchone()
+        return self._state(row, RunLifecycle)
+
     def lifecycle_at(
         self, task_id: Identifier, *, now: Epoch
     ) -> tuple[RunLifecycle, TaskLifecycle]:

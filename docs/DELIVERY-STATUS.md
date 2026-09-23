@@ -281,3 +281,7 @@ PR #6 implements durable lifecycle/run-stop state and authenticated control at s
 | Container image / user | `sha256:f1014200bd335b141f30cf74415fec9d376303c56b323fde95877de3f6ccaf81`; `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04 admission must share the control write transaction; lifecycle reads alone do not grant authority.
+
+- Section transition (2026-09-23): PR #6 merged expected head `bbeb5f18aa34ffa1f1d4877ffd1301bba73ae503` at `66b66f7e89da17631620fd4fd7a9901eeaf17fd2`. Started `work/p03-credentials` from merged main. P03-03 lifecycle is DONE; full P03 remains IN_PROGRESS.
+
+- P03-04 credential foundation checkpoint (2026-09-23): distinct HS256 task and baseline claim sets, key IDs, audiences and token types are implemented against the durable registry. Task issuance requires an active task and caps expiry at the immutable task deadline; baseline refresh depends on active run/principal state rather than task lifetime. Four focused tests cover signed claim/registry binding, signature/type rejection, completion invalidation, baseline expiry/refresh and run stop. This internal credential component has no authenticated issuance endpoint, complete token matrix, or accepted P03 gate yet; P03-04 remains IN_PROGRESS.
