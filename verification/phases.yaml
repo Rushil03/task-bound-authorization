@@ -780,9 +780,9 @@ phases:
       required_artifacts: []
   P03:
     full:
-      implemented: false
+      implemented: true
       requires:
-      - P01:full
+      - P02:full
       cases:
       - P03-BASELINE-LIFETIME
       - P03-LIFECYCLE
@@ -791,7 +791,13 @@ phases:
       - P03-TASK-PROVENANCE
       - P03-TOKEN-MATRIX
       - P03-VERSIONS
-      commands: []
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/identity
+        - tests/identity
       required_artifacts: []
     principals:
       implemented: true
@@ -867,6 +873,21 @@ phases:
         - ruff
         - check
         - src/least_privilege_agent/identity
+        - tests/identity
+      required_artifacts: []
+    versions:
+      implemented: true
+      requires:
+      - P03:credentials
+      cases:
+      - P03-VERSIONS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/identity
+        - src/least_privilege_agent/tools/database.py
         - tests/identity
       required_artifacts: []
   P04:

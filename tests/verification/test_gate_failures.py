@@ -205,11 +205,14 @@ def test_registry_rejects_duplicate_alias_and_coerced_version(tmp_path, raw):
         load_registry(path)
 
 
-def test_future_phase_and_partial_stage_stay_unimplemented():
+def test_completed_identity_phase_and_future_phases():
     registry = load_registry(ROOT / "verification/phases.yaml")
     assert registry.phases["P02"]["full"].implemented is True
     assert registry.phases["P02"]["full"].requires == ["P01:full"]
-    for phase in [f"P{i:02}" for i in range(3, 10)]:
+    assert registry.phases["P03"]["full"].implemented is True
+    assert registry.phases["P03"]["full"].requires == ["P02:full"]
+    assert registry.phases["P03"]["versions"].requires == ["P03:credentials"]
+    for phase in [f"P{i:02}" for i in range(4, 10)]:
         assert registry.phases[phase]["full"].implemented is False
         assert registry.phases[phase]["full"].cases
     assert registry.phases["P07"]["offline"].requires == ["P06:full"]

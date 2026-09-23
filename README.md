@@ -13,7 +13,7 @@ A proposed external authorization gateway that compares broad persistent permiss
 
 The review addresses task provenance, bearer-token limitations, approval replay, execution races, cumulative access limits, isolation, independent ground truth, and experiment validity. The specification includes primary-source links and clearly labels unverified implementation requirements.
 
-The package implements strict versioned contracts, an independent scenario oracle, a fail-closed phase verifier, and the [authenticated synthetic tool service](docs/contracts/synthetic-tools.md). All 25 business actions have SQLite-backed service tests. The tool API includes run-bound service authentication, atomic receipts, replay/sealing, and controlled reset with immutable archives. The [trusted principal catalog](docs/contracts/principal-catalog.md) validates controller users, agents, roles and base grants. A [gateway-authenticated metadata route](docs/contracts/metadata.md) supplies narrow current scope facts from the synthetic tool state. [Trusted task creation](docs/contracts/task-creation.md), [durable lifecycle state](docs/contracts/lifecycle.md), and [distinct agent credentials](docs/contracts/agent-credentials.md) are implemented as bounded P03 sections. Gateway admission, agent and approver applications, and experiments remain later work.
+The package implements strict versioned contracts, an independent scenario oracle, a fail-closed phase verifier, and the [authenticated synthetic tool service](docs/contracts/synthetic-tools.md). All 25 business actions have SQLite-backed service tests. The tool API includes run-bound service authentication, atomic receipts, replay/sealing, and controlled reset with immutable archives. The [trusted principal catalog](docs/contracts/principal-catalog.md) validates controller users, agents, roles and base grants. A [gateway-authenticated metadata route](docs/contracts/metadata.md) supplies narrow current scope facts from the synthetic tool state. [Trusted task creation](docs/contracts/task-creation.md), [durable lifecycle state](docs/contracts/lifecycle.md), [distinct agent credentials](docs/contracts/agent-credentials.md), and [resource version refresh](docs/contracts/resource-versions.md) are implemented as P03 components. Gateway action admission, agent and approver applications, and experiments remain later work.
 
 The implementation plan covers all nine phases, developer ownership and dependencies, parallel work, shared interfaces, verification commands to implement, and the evidence required to mark each phase complete. Its review record documents corrections from security, evaluation, and delivery reviewers.
 
@@ -33,6 +33,8 @@ make verify-phase PHASE=P03 STAGE=metadata
 make verify-phase PHASE=P03 STAGE=task-provenance
 make verify-phase PHASE=P03 STAGE=lifecycle
 make verify-phase PHASE=P03 STAGE=credentials
+make verify-phase PHASE=P03 STAGE=versions
+make verify-phase PHASE=P03
 ```
 
 The verifier records exact test collection, commands, dependency hashes and report checksums under `artifacts/verification/`. Generated output stays out of Git. See [verification and collaboration](docs/DEVELOPMENT.md), [wire contracts](docs/contracts/v1.md), and [oracle semantics](docs/contracts/oracle.md).
