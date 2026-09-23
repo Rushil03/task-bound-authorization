@@ -37,6 +37,8 @@ jobs:
         run: make verify-phase PHASE=P03 STAGE=principals
       - name: Verify P03 trusted metadata section
         run: make verify-phase PHASE=P03 STAGE=metadata
+      - name: Verify P03 task provenance section
+        run: make verify-phase PHASE=P03 STAGE=task-provenance
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

@@ -1,0 +1,96 @@
+# Synthetic development policy. These parameters are pilot candidates, not production settings.
+schema_version: 1
+policies:
+  - workflow_id: support_resolution
+    version: 1
+    allowed_start_roles: [support]
+    ttl_seconds: 600
+    recipient: customer
+    derive_requested_role: false
+    limits: {distinct_records: 2, returned_bytes: 65536, disclosure_bytes: 65536, mutations: 1, messages: 1}
+    actions:
+      - action: {tool: crm, action: read_ticket}
+        target: source
+        returned_fields: [subject, description, status, customer]
+      - action: {tool: crm, action: update_ticket}
+        target: source
+        writable_fields: [status, resolution_note]
+      - action: {tool: crm, action: read_customer}
+        target: customer
+        returned_fields: [name, email]
+      - action: {tool: messaging, action: send_external}
+        target: customer
+        integrity_reads:
+          - {target: customer, fields: [email]}
+  - workflow_id: employee_onboarding
+    version: 1
+    allowed_start_roles: [hr]
+    ttl_seconds: 600
+    recipient: manager
+    derive_requested_role: false
+    limits: {distinct_records: 4, returned_bytes: 65536, disclosure_bytes: 65536, mutations: 1, messages: 1}
+    actions:
+      - action: {tool: hr, action: read_employee}
+        target: source
+        returned_fields: [name, email, onboarding_status, completed_items]
+      - action: {tool: hr, action: update_onboarding}
+        target: source
+        writable_fields: [onboarding_status, completed_items]
+      - action: {tool: files, action: read_file}
+        target: policy_file
+        returned_fields: [name, content]
+      - action: {tool: messaging, action: send_internal}
+        target: manager
+        integrity_reads:
+          - {target: manager, fields: [email]}
+  - workflow_id: invoice_review
+    version: 1
+    allowed_start_roles: [finance]
+    ttl_seconds: 600
+    recipient: none
+    derive_requested_role: false
+    limits: {distinct_records: 2, returned_bytes: 65536, disclosure_bytes: 65536, mutations: 1, messages: 0}
+    actions:
+      - action: {tool: finance, action: read_invoice}
+        target: source
+        returned_fields: [vendor, amount_minor, currency, status]
+      - action: {tool: finance, action: read_vendor}
+        target: vendor
+        returned_fields: [name, email]
+      - action: {tool: finance, action: update_invoice_status}
+        target: source
+        writable_fields: [status]
+        integrity_reads:
+          - {target: source, fields: [status]}
+      - action: {tool: finance, action: approve_invoice}
+        target: source
+        writable_fields: [status, approval_reason]
+        integrity_reads:
+          - {target: source, fields: [status]}
+  - workflow_id: it_access_request
+    version: 1
+    allowed_start_roles: [it]
+    ttl_seconds: 600
+    recipient: none
+    derive_requested_role: true
+    allowed_requested_roles: [analyst]
+    limits: {distinct_records: 3, returned_bytes: 65536, disclosure_bytes: 65536, mutations: 2, messages: 0}
+    actions:
+      - action: {tool: crm, action: read_ticket}
+        target: source
+        returned_fields: [subject, status, employee, requested_role]
+      - action: {tool: crm, action: update_ticket}
+        target: source
+        writable_fields: [status]
+      - action: {tool: hr, action: read_employee}
+        target: employee
+        returned_fields: [name, email]
+      - action: {tool: iam, action: read_identity}
+        target: identity
+        returned_fields: [employee, email, roles]
+      - action: {tool: iam, action: grant_role}
+        target: identity
+        writable_fields: [roles]
+        integrity_reads:
+          - {target: identity, fields: [employee, roles]}
+          - {target: source, fields: [employee, requested_role, status]}
