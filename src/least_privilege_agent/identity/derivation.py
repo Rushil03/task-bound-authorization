@@ -22,6 +22,7 @@ class ScopeDerivationError(ValueError):
 class ValidatedLinks(StrictModel):
     workflow_id: Identifier
     source_request: ResourceID
+    fixture_hash: Digest
     records: tuple[MetadataRecord, ...]
     destinations: tuple[Email, ...]
     approved_role: Identifier | None
@@ -177,6 +178,7 @@ def validate_links(
     return ValidatedLinks(
         workflow_id=request.workflow_id,
         source_request=request.source_request,
+        fixture_hash=batch.fixture_hash,
         records=ordered,
         destinations=destinations,
         approved_role=role,

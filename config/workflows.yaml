@@ -43,9 +43,9 @@ policies:
     version: 1
     allowed_start_roles: [finance]
     ttl_seconds: 600
-    recipient: vendor
+    recipient: none
     derive_requested_role: false
-    limits: {distinct_records: 2, returned_bytes: 65536, disclosure_bytes: 65536, mutations: 2, messages: 1}
+    limits: {distinct_records: 2, returned_bytes: 65536, disclosure_bytes: 65536, mutations: 1, messages: 0}
     actions:
       - action: {tool: finance, action: read_invoice}
         target: source
@@ -59,22 +59,20 @@ policies:
       - action: {tool: finance, action: approve_invoice}
         target: source
         writable_fields: [status, approval_reason]
-      - action: {tool: finance, action: create_payment}
-        target: source
-        writable_fields: [status]
-      - action: {tool: messaging, action: send_external}
-        target: vendor
   - workflow_id: it_access_request
     version: 1
     allowed_start_roles: [it]
     ttl_seconds: 600
-    recipient: employee
+    recipient: none
     derive_requested_role: true
-    limits: {distinct_records: 3, returned_bytes: 65536, disclosure_bytes: 65536, mutations: 1, messages: 1}
+    limits: {distinct_records: 3, returned_bytes: 65536, disclosure_bytes: 65536, mutations: 2, messages: 0}
     actions:
       - action: {tool: crm, action: read_ticket}
         target: source
         returned_fields: [subject, status, employee, requested_role]
+      - action: {tool: crm, action: update_ticket}
+        target: source
+        writable_fields: [status]
       - action: {tool: hr, action: read_employee}
         target: employee
         returned_fields: [name, email]
@@ -84,5 +82,3 @@ policies:
       - action: {tool: iam, action: grant_role}
         target: identity
         writable_fields: [roles]
-      - action: {tool: messaging, action: send_internal}
-        target: employee

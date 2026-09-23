@@ -26,13 +26,19 @@ def parsed(data):
 def test_authored_catalog_has_four_explicit_bounded_workflows():
     catalog = load_workflow_catalog(Path(__file__).parents[2] / "config/workflows.yaml")
     assert len(catalog.policies) == 4
-    assert sum(len(policy.actions) for policy in catalog.policies) == 19
+    assert sum(len(policy.actions) for policy in catalog.policies) == 17
     assert len(catalog.catalog_hash) == 64
     access = catalog.policy("it_access_request")
-    assert access.recipient == "employee" and access.derive_requested_role
+    assert access.recipient == "none" and access.derive_requested_role
     grant = next(rule for rule in access.actions if rule.action.action == "grant_role")
     assert grant.target == "identity" and grant.writable_fields == ("roles",)
     assert grant.returned_fields == ()
+    assert access.limits.mutations >= 2
+    close = next(rule for rule in access.actions if rule.action.action == "update_ticket")
+    assert close.target == "source" and close.writable_fields == ("status",)
+    invoice = catalog.policy("invoice_review")
+    assert "create_payment" not in {rule.action.action for rule in invoice.actions}
+    assert invoice.recipient == "none" and invoice.limits.messages == 0
 
 
 @pytest.mark.parametrize(
@@ -49,6 +55,9 @@ def test_authored_catalog_has_four_explicit_bounded_workflows():
         "duplicate-role",
         "excessive-ttl",
         "unknown-action",
+        "invoice-payment",
+        "it-one-mutation",
+        "it-no-close",
     ],
 )
 def test_invalid_policy_is_rejected(policy_data, change):
@@ -74,6 +83,22 @@ def test_invalid_policy_is_rejected(policy_data, change):
         support["allowed_start_roles"].append("support")
     elif change == "excessive-ttl":
         support["ttl_seconds"] = 3601
+    elif change == "invoice-payment":
+        data["policies"][2]["actions"].append(
+            {
+                "action": {"tool": "finance", "action": "create_payment"},
+                "target": "source",
+                "writable_fields": ["status"],
+            }
+        )
+    elif change == "it-one-mutation":
+        data["policies"][3]["limits"]["mutations"] = 1
+    elif change == "it-no-close":
+        data["policies"][3]["actions"] = [
+            rule
+            for rule in data["policies"][3]["actions"]
+            if rule["action"]["action"] != "update_ticket"
+        ]
     else:
         support["actions"][0]["action"]["action"] = "unknown_action"
     with pytest.raises(WorkflowCatalogError):

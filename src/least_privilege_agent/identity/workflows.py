@@ -100,6 +100,16 @@ class WorkflowPolicy(VersionedModel):
             raise ValueError("requested role selector disagrees with workflow")
         if self.recipient == "none" and any(r.action.tool == "messaging" for r in self.actions):
             raise ValueError("messaging requires explicit trusted recipient path")
+        names = {rule.action.action for rule in self.actions}
+        if self.workflow_id == "invoice_review" and (
+            "create_payment" in names
+            or any(rule.action.tool == "messaging" for rule in self.actions)
+        ):
+            raise ValueError("invoice review excludes payments and messaging")
+        if self.workflow_id == "it_access_request" and (
+            not {"grant_role", "update_ticket"} <= names or self.limits.mutations < 2
+        ):
+            raise ValueError("IT access must allow grant and request closure")
         return self
 
 
