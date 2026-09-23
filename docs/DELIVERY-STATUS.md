@@ -247,3 +247,7 @@ PR #5 implements the trusted task-creation section at source `7b587fdeabf12f6505
 | Container image / user | `sha256:d9825c170e6a4611cad369b003922d801686b6cbedb8bf8b5088601280523c99`; `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. A CREATED task and controller response do not issue agent authority.
+
+- Section transition (2026-09-23): PR #5 merged expected head `0b79836fa2bf61a2a0bfb39bad8c293c9cab38c3` at `63512771c9c562dc7abee7b98bc73347e7bbb54a`. Started `work/p03-lifecycle` from merged main. P03-02 task creation/provenance is DONE; full P03 remains IN_PROGRESS.
+
+- P03-03 lifecycle transition checkpoint (2026-09-23): typed mutable run/task lifecycle records and a pure transition rule now enforce CREATED -> ACTIVE -> COMPLETED or terminal REVOKED/EXPIRED, trusted-time expiry, terminal non-reactivation, and revision/epoch advancement. Five focused tests pass. This is not yet durable or wired to authenticated controller commands, run stop, task creation, or P04 admission; P03-03 remains IN_PROGRESS.
