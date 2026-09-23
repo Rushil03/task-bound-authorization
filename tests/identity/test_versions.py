@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from test_compile import compile_example
 
 from least_privilege_agent.contracts.metadata import MetadataRequest, MetadataResponse
+from least_privilege_agent.contracts.protocol import OperationIntent
 from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
 from least_privilege_agent.identity.versions import ScopeChanged, current_scope, refresh_scope
 from least_privilege_agent.identity.workflows import load_workflow_catalog
@@ -148,3 +149,97 @@ def test_refresh_uses_authenticated_p02_metadata_route(compiled_setup):
     assert selections == [tuple(r.resource for r in compiled.provenance.metadata.records)]
     assert result.run_id == compiled.task.run_id
     assert result.task_id == compiled.task.task_id
+
+
+def test_committed_access_workflow_writes_use_fresh_versions(compiled_setup):
+    db, _, _ = compiled_setup
+    compiled = compile_example(compiled_setup, "it_access_request", "ticket:access-002")
+    task = compiled.task
+
+    def fetch(selection):
+        return db.metadata("run-1", selection)
+
+    engine = Engine(db, cursor_key=b"test-only-key-32-bytes-long-000000", clock=lambda: 100)
+    original = refresh_scope(compiled, fetch)
+
+    for index, (name, parameters) in enumerate(
+        (
+            ("grant_role", {"role": "analyst", "request": "ticket:access-002"}),
+            ("update_ticket", {"status": "closed"}),
+        )
+    ):
+        binding = next(
+            item for item in compiled.provenance.action_bindings if item.action.action == name
+        )
+        selections = {
+            binding.resource: {
+                "resource": binding.resource,
+                "read_fields": list(binding.returned_fields),
+                "write_fields": list(binding.writable_fields),
+            }
+        }
+        for read in binding.integrity_reads:
+            selection = selections.setdefault(
+                read.resource,
+                {"resource": read.resource, "read_fields": [], "write_fields": []},
+            )
+            selection["read_fields"] = sorted(set(selection["read_fields"]) | set(read.fields))
+        versions = {item.resource: item.version for item in refresh_scope(compiled, fetch).versions}
+        intent = parse_wire(
+            OperationIntent,
+            canonical_bytes(
+                {
+                    "proposal": {
+                        "operation_id": f"op-{index}",
+                        "idempotency_key": f"op-{index}",
+                        "created_at": 100,
+                        "action": {
+                            "tool": binding.action.tool,
+                            "action": name,
+                            "resource": binding.resource,
+                            "parameters": parameters,
+                        },
+                        "authority": {
+                            "run_id": "run-1",
+                            "user_id": task.user_id,
+                            "agent_id": task.agent_id,
+                            "task_id": task.task_id,
+                            "workflow_id": task.workflow_id,
+                            "policy_hash": task.policy_hash,
+                            "configuration": task.configuration,
+                            "principal_epoch": 0,
+                            "task_epoch": 0,
+                        },
+                        "preconditions": [
+                            {"resource": resource, "version": versions[resource]}
+                            for resource in selections
+                        ],
+                        "constraints": {
+                            "resources": list(selections.values()),
+                            "destinations": [],
+                            "role": parameters.get("role"),
+                            "max_result_bytes": 4096,
+                        },
+                    },
+                    "decision_id": "test-decision",
+                    "approval_id": None,
+                    "admitted_at": 100,
+                    "operation_timeout": 20,
+                    "task_expires_at": task.expires_at,
+                    "execution_deadline": 120,
+                    "reservation": {
+                        "records": list(selections),
+                        "returned_bytes": 4096,
+                        "mutations": 1,
+                        "messages": 0,
+                    },
+                }
+            ),
+        )
+        receipt = engine.execute(intent)
+        assert receipt.reason == "executed"
+        assert refresh_scope(compiled, fetch).scope_fingerprint == original.scope_fingerprint
+
+    current = {item.resource: item.version for item in refresh_scope(compiled, fetch).versions}
+    assert current["identity:002"] == 2
+    assert current["ticket:access-002"] == 2

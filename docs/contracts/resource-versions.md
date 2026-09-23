@@ -24,7 +24,8 @@ proposal versions under its gateway synchronization contract before committing
 an ALLOW intent. A P03 version refresh by itself does not grant an action.
 
 Verification uses the real P02 SQLite state and authenticated `/v1/metadata`
-route. A status write advancing the resource version keeps the frozen scope;
+route. A P02 committed role grant followed by an access-ticket close uses freshly
+resolved versions for each test-only operation envelope. A status write advancing the resource version keeps the frozen scope;
 owner, classification, recipient and relationship changes fail closed. The
 P03-VERSIONS gate remains pending until synchronized admission integration and
-an allowed workflow write followed by a fresh proposal are exercised.
+an admitted workflow write followed by a fresh gateway proposal are exercised.
