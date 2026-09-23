@@ -702,6 +702,19 @@ cases:
     expected_nodes:
     - "tests/identity/test_credentials.py::test_baseline_refresh_survives_transport_expiry_but_not_run_stop[BROAD]"
     - "tests/identity/test_credentials.py::test_baseline_refresh_survives_transport_expiry_but_not_run_stop[STATIC_ROLE]"
+  P03-VERSIONS:
+    selectors:
+    - tests/identity/test_versions.py
+    expected_nodes:
+    - tests/identity/test_versions.py::test_status_write_advances_proposal_version_without_expanding_scope
+    - tests/identity/test_versions.py::test_metadata_refresh_can_share_a_business_transaction
+    - tests/identity/test_versions.py::test_relevant_scope_change_fails_closed[owner]
+    - tests/identity/test_versions.py::test_relevant_scope_change_fails_closed[sensitivity]
+    - tests/identity/test_versions.py::test_relevant_scope_change_fails_closed[recipient]
+    - tests/identity/test_versions.py::test_relevant_scope_change_fails_closed[relationship]
+    - tests/identity/test_versions.py::test_wrong_run_or_stale_version_fails_closed
+    - tests/identity/test_versions.py::test_refresh_uses_authenticated_p02_metadata_route
+    - tests/identity/test_versions.py::test_committed_access_workflow_writes_use_fresh_versions
   P03-METADATA:
     selectors:
     - tests/identity/test_metadata.py::test_actual_api_returns_only_selected_trusted_scope_facts
