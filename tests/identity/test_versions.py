@@ -57,6 +57,32 @@ def test_status_write_advances_proposal_version_without_expanding_scope(compiled
     assert after.versions[1:] == before.versions[1:]
 
 
+def test_metadata_refresh_can_share_a_business_transaction(compiled_setup):
+    db, _, _ = compiled_setup
+    compiled = compile_example(compiled_setup, "support_resolution", "ticket:support-001")
+    selection = MetadataRequest(
+        resources=tuple(record.resource for record in compiled.provenance.metadata.records)
+    )
+    before = db.metadata("run-1", selection)
+
+    class Rollback(Exception):
+        pass
+
+    with pytest.raises(Rollback), db.transaction() as connection:
+        connection.execute(
+            "UPDATE crm SET value=? WHERE run_id=? AND resource=? AND field='status'",
+            (json.dumps("resolved"), "run-1", "ticket:support-001"),
+        )
+        connection.execute(
+            "UPDATE resources SET version=version+1 WHERE run_id=? AND resource=?",
+            ("run-1", "ticket:support-001"),
+        )
+        refreshed = current_scope(compiled, db.metadata_in(connection, "run-1", selection))
+        assert refreshed.versions[0].version == before.records[0].version + 1
+        raise Rollback
+    assert db.metadata("run-1", selection) == before
+
+
 @pytest.mark.parametrize("change", ["owner", "sensitivity", "recipient", "relationship"])
 def test_relevant_scope_change_fails_closed(compiled_setup, change):
     db, _, _ = compiled_setup

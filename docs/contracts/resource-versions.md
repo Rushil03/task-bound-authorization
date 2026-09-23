@@ -16,16 +16,19 @@ run or fixture, version rollback below the task-creation snapshot, and changes
 to the authority-bearing facts above. A caller must not substitute agent or
 prompt-supplied metadata for the trusted response.
 
-P02 serves a selected metadata response from one SQLite transaction. The P03
-comparison is currently a component check; it cannot atomically coordinate
-that P02 transaction with the separate control-store transaction. P04 admission
-must revalidate the current task lifecycle, principal, policy, scope and
-proposal versions under its gateway synchronization contract before committing
-an ALLOW intent. A P03 version refresh by itself does not grant an action.
+P02 serves a selected metadata response from one SQLite transaction. Its
+`metadata_in` helper also reads within a caller-held business-state
+transaction; a rollback test proves it sees that transaction's uncommitted
+version and leaves no change after rollback. The P03 comparison is currently
+a component check; it does not yet coordinate that P02 transaction with the
+separate control-store transaction. P04 admission must establish a consistent
+lock order and revalidate current task lifecycle, principal, policy, scope and
+proposal versions before committing an ALLOW intent. A P03 version refresh by
+itself does not grant an action.
 
 Verification uses the real P02 SQLite state and authenticated `/v1/metadata`
 route. A P02 committed role grant followed by an access-ticket close uses freshly
 resolved versions for each test-only operation envelope. A status write advancing the resource version keeps the frozen scope;
 owner, classification, recipient and relationship changes fail closed. The
-P03-VERSIONS gate remains pending until synchronized admission integration and
+P03-VERSIONS gate remains pending until cross-store synchronized admission and
 an admitted workflow write followed by a fresh gateway proposal are exercised.
