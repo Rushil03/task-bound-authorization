@@ -291,3 +291,28 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - P03-04 verification wiring (2026-09-23): the exact `P03-TOKEN-MATRIX` (20 cases) and `P03-BASELINE-LIFETIME` (2 cases) collections now form the `credentials` stage after lifecycle and run in CI. A baseline task is explicitly completed in the lifetime test while its baseline transport credential remains valid, then transport expiry and run stop independently end validity. The immutable task deadline and a signed pre-task issuance time also have negative checks. Combined suite: 547 passed; lint/format pass. Clean source gates and CI evidence remain to be captured after commit.
 
 - Credential wiring correction (2026-09-23): review of issuer construction found a controller could be wired to a different control store than its token issuer even when principal catalogs matched. Initialization now requires the exact same gateway-owned store object; a negative test brings `P03-TOKEN-MATRIX` to 21 cases. The prior clean gates on `e226d0a` are superseded by this behavioral change.
+
+## P03-04 credential checkpoint acceptance
+
+PR #7 implements distinct task and baseline credentials and authenticated controller issuance at source `d1ec39b7001bfd853c66fe35daf7def14b3ef2b6`. Independent review exercised the issuer/controller store-binding correction and found no remaining concrete P03-04 blocker. The lead verified clean gates, CI, the retained archive, and every recorded checksum. This accepts credential transport only; P03-05 versions and P04 synchronized action admission remain IN_PROGRESS.
+
+| Evidence | Verified result / location |
+| --- | --- |
+| Combined local suite | 548 passed; lint/format pass; one upstream Starlette warning |
+| Clean local gates | P01/full 159, P02/full 221, P03/principals 49, P03/metadata 15, P03/task-provenance 72, P03/lifecycle 9, P03/credentials 23; no mandatory skips |
+| Local P01 | `artifacts/verification/d1ec39b7001bfd853c66fe35daf7def14b3ef2b6/P01/20260923T160251-1f9f5d21/gate.json`; SHA-256 `6dc6965f754ab93779158fa966770327324031aedde41037f765b586c6a246d0` |
+| Local P02 | `artifacts/verification/d1ec39b7001bfd853c66fe35daf7def14b3ef2b6/P02/20260923T160256-96db9170/gate.json`; SHA-256 `cc7120bc5d2dbd635e277fc4330a42df64a57fd51130699147d3a6599f27c303` |
+| Local P03/principals | `artifacts/verification/d1ec39b7001bfd853c66fe35daf7def14b3ef2b6/P03/20260923T160300-63c46dce/gate.json`; SHA-256 `18f63f0ed53fdaa1e3d6f4d8ffda130a470c803343c7c9a3dc2e9d98a1c30a58` |
+| Local P03/metadata | `artifacts/verification/d1ec39b7001bfd853c66fe35daf7def14b3ef2b6/P03/20260923T160301-274be9b0/gate.json`; SHA-256 `56fd89dd7f28afc4a060abefc23b4ef13ab117601c7e5d03fdebedd563ba8a92` |
+| Local P03/task-provenance | `artifacts/verification/d1ec39b7001bfd853c66fe35daf7def14b3ef2b6/P03/20260923T160301-02daa191/gate.json`; SHA-256 `ca2776e7a7e3c20e536b5614a44f87e98a334dbba2095dfa6a094d1d803670ad` |
+| Local P03/lifecycle | `artifacts/verification/d1ec39b7001bfd853c66fe35daf7def14b3ef2b6/P03/20260923T160303-e5082413/gate.json`; SHA-256 `2a63250613155d0f7024dfe46bb9dd22690b94d6f524281aa185bfdf2ca79ae7` |
+| Local P03/credentials | `artifacts/verification/d1ec39b7001bfd853c66fe35daf7def14b3ef2b6/P03/20260923T160303-212d948b/gate.json`; SHA-256 `1e03e496970fe19b7d4d0268483a93e73a88d05bdf11c821bbd579241ba700bf` |
+| Behavioral closure | `132a3e5fdccf3740af4960626bebf88c9dca981883c5d6e06971d7123b477721` |
+| CI | Run 35885949665: seven gates, Compose syntax, pinned image build and 516 container tests PASS |
+| CI test merge | `235a28ee4dc84860e9b86e27979555c4b59dfb0a`; same behavioral closure as local implementation |
+| CI gate hashes | P01 `ddfd9d0ef889b5a15c6f8e394db6109846c097423b14c592136282e1ec3a89a9`; P02 `d797390a904b0d74bc4e45d3cc650f33aef3b9194c3a0fbe52648804c707338d`; P03/principals `a8f177b8c442238a550793c79f5c0ea9ec8d38e121c71bed00e15bbb237d3ca1`; P03/metadata `6f295c225a26c55c2bdb11b628c4c7ec4397c4122f8edc7261112225b39f46cb`; P03/task-provenance `c7d69e338e37d2e07d36a4321d7174e6062b22764786433f6b88f525c30e5f47`; P03/lifecycle `c535cfc1d379cee2eb550d7ec3f92e49bd7f9adce8868b5103439da7bfc99965`; P03/credentials `30c5601b413d21dbb3f891cd392e50804636204bb17eaa8c657c5a729c21c4f7` |
+| Retained archive | Artifact 10763080191; local `artifacts/ci/p03-credentials-evidence-d1ec39b.zip`; SHA-256 `d8093d35cd6f2d4d4988a514bc609481853683744415a48198bb7648257a7723` |
+| Artifact verification | Download hash matches GitHub; all 50 gate-recorded artifact checksums verified; expires 2026-12-22 |
+| Container image / user | `sha256:84c1310c18b31861a32d96ac8aa6b602de277e25467bd7967b3fb83eff362d32`; `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Credentials do not themselves authorize a business action.
