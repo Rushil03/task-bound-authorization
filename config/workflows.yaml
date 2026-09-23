@@ -20,6 +20,8 @@ policies:
         returned_fields: [name, email]
       - action: {tool: messaging, action: send_external}
         target: customer
+        integrity_reads:
+          - {target: customer, fields: [email]}
   - workflow_id: employee_onboarding
     version: 1
     allowed_start_roles: [hr]
@@ -39,6 +41,8 @@ policies:
         returned_fields: [name, content]
       - action: {tool: messaging, action: send_internal}
         target: manager
+        integrity_reads:
+          - {target: manager, fields: [email]}
   - workflow_id: invoice_review
     version: 1
     allowed_start_roles: [finance]
@@ -56,9 +60,13 @@ policies:
       - action: {tool: finance, action: update_invoice_status}
         target: source
         writable_fields: [status]
+        integrity_reads:
+          - {target: source, fields: [status]}
       - action: {tool: finance, action: approve_invoice}
         target: source
         writable_fields: [status, approval_reason]
+        integrity_reads:
+          - {target: source, fields: [status]}
   - workflow_id: it_access_request
     version: 1
     allowed_start_roles: [it]
@@ -82,3 +90,6 @@ policies:
       - action: {tool: iam, action: grant_role}
         target: identity
         writable_fields: [roles]
+        integrity_reads:
+          - {target: identity, fields: [employee, roles]}
+          - {target: source, fields: [employee, requested_role, status]}

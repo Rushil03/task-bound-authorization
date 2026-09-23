@@ -61,6 +61,7 @@ class ScopedResource(StrictModel):
     relationship_version: PositiveCount
     returned_fields: tuple[FieldName, ...]
     writable_fields: tuple[FieldName, ...]
+    integrity_read_fields: tuple[FieldName, ...] = ()
 
 
 class TaskLimits(StrictModel):

@@ -20,6 +20,7 @@ class ScopeDerivationError(ValueError):
 
 
 class ValidatedLinks(StrictModel):
+    run_id: Identifier
     workflow_id: Identifier
     source_request: ResourceID
     fixture_hash: Digest
@@ -155,6 +156,7 @@ def validate_links(
     ordered = tuple(batch.records)
     fingerprint = digest(
         {
+            "run_id": batch.run_id,
             "workflow_id": request.workflow_id,
             "source_request": request.source_request,
             "fixture_hash": batch.fixture_hash,
@@ -176,6 +178,7 @@ def validate_links(
         }
     )
     return ValidatedLinks(
+        run_id=batch.run_id,
         workflow_id=request.workflow_id,
         source_request=request.source_request,
         fixture_hash=batch.fixture_hash,

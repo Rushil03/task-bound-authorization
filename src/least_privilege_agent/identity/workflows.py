@@ -43,6 +43,23 @@ PATH_KINDS = {
     "invoice_review": {"source": "invoice", "vendor": "vendor"},
     "it_access_request": {"source": "ticket", "employee": "employee", "identity": "identity"},
 }
+RECIPIENT_PATH = {
+    "support_resolution": "customer",
+    "employee_onboarding": "manager",
+    "invoice_review": "none",
+    "it_access_request": "none",
+}
+
+
+class IntegrityRead(VersionedModel):
+    target: ScopePath
+    fields: Annotated[tuple[FieldName, ...], Field(min_length=1, max_length=16)]
+
+    @model_validator(mode="after")
+    def unique_fields(self):
+        if len(set(self.fields)) != len(self.fields):
+            raise ValueError("duplicate integrity-read field")
+        return self
 
 
 class ActionScope(VersionedModel):
@@ -50,6 +67,7 @@ class ActionScope(VersionedModel):
     target: ScopePath
     returned_fields: Annotated[tuple[FieldName, ...], Field(max_length=32)] = ()
     writable_fields: Annotated[tuple[FieldName, ...], Field(max_length=32)] = ()
+    integrity_reads: Annotated[tuple[IntegrityRead, ...], Field(max_length=4)] = ()
 
     @model_validator(mode="after")
     def unique_fields(self):
@@ -57,6 +75,8 @@ class ActionScope(VersionedModel):
             raise ValueError("duplicate returned field")
         if len(set(self.writable_fields)) != len(self.writable_fields):
             raise ValueError("duplicate writable field")
+        if len({grant.target for grant in self.integrity_reads}) != len(self.integrity_reads):
+            raise ValueError("duplicate integrity-read target")
         return self
 
 
@@ -86,6 +106,26 @@ class WorkflowPolicy(VersionedModel):
             fields = set(DATA_MODELS[kind].model_fields) - {"kind"}
             if not set(rule.returned_fields + rule.writable_fields) <= fields:
                 raise ValueError("action fields are not in the target record schema")
+            for grant in rule.integrity_reads:
+                grant_kind = paths.get(grant.target)
+                if grant_kind is None or not set(grant.fields) <= set(
+                    DATA_MODELS[grant_kind].model_fields
+                ) - {"kind"}:
+                    raise ValueError("integrity read targets unknown path or field")
+            expected_reads = {
+                "send_external": {rule.target: ("email",)},
+                "send_internal": {rule.target: ("email",)},
+                "update_invoice_status": {"source": ("status",)},
+                "approve_invoice": {"source": ("status",)},
+                "grant_role": {
+                    "identity": ("employee", "roles"),
+                    "source": ("employee", "requested_role", "status"),
+                },
+            }.get(rule.action.action, {})
+            if {
+                grant.target: tuple(grant.fields) for grant in rule.integrity_reads
+            } != expected_reads:
+                raise ValueError("action integrity reads must match tool implementation")
             if rule.action.action.startswith(("read_", "search_", "list_")):
                 if not rule.returned_fields or rule.writable_fields:
                     raise ValueError("read action requires only explicit returned fields")
@@ -94,8 +134,8 @@ class WorkflowPolicy(VersionedModel):
                     raise ValueError("message action cannot widen record fields")
             elif not rule.writable_fields or rule.returned_fields:
                 raise ValueError("write action requires only explicit writable fields")
-        if self.recipient != "none" and self.recipient not in paths:
-            raise ValueError("recipient path is absent from workflow")
+        if self.recipient != RECIPIENT_PATH[self.workflow_id]:
+            raise ValueError("recipient path disagrees with workflow")
         if self.derive_requested_role != (self.workflow_id == "it_access_request"):
             raise ValueError("requested role selector disagrees with workflow")
         if self.recipient == "none" and any(r.action.tool == "messaging" for r in self.actions):
