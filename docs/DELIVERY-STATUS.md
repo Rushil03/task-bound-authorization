@@ -147,10 +147,10 @@ P03 began from merged P02 on `work/p03-identity-tasks`. The P03-01 catalog is a 
 | Item | State | Next work |
 | --- | --- | --- |
 | P03-01 | DONE | PR #3 merged at b4f08327820e28af2da6b1b6597dc1f2c8fcb84b; 49 cases and 397 container tests pass |
-| P03-02 | IN_PROGRESS | Explicit manager/policy/identity associations and gateway-authenticated metadata route implemented; durable task creation/provenance next |
-| P03-03 | NOT_STARTED | Durable lifecycle, revisions, epochs and idempotent control updates |
-| P03-04 | NOT_STARTED | Distinct task/baseline tokens, registry checks and runtime secret issuance |
-| P03-05 | NOT_STARTED | Trusted clock, current resource versions, relationship-change invalidation and actual-service integration |
+| P03-02 | DONE | PR #5 merged at 63512771c9c562dc7abee7b98bc73347e7bbb54a |
+| P03-03 | DONE | PR #6 merged at 66b66f7e89da17631620fd4fd7a9901eeaf17fd2 |
+| P03-04 | DONE | PR #7 merged at 366217b0f08058703859ee79f4147a73dbc08b9c |
+| P03-05 | IN_PROGRESS | Fresh metadata versions and scope-change denial implemented; synchronized admission integration pending |
 
 The last P02 acceptance commit changed only this ledger, outside the verified behavioral closure. GitHub merged expected head `7f6febe0ab875e6c4ff39483dde6a5e38a46adc6`; the retained implementation CI/evidence above is unchanged. P03 has not yet implemented a gateway authorization decision or issued a token.
 
@@ -316,3 +316,7 @@ PR #7 implements distinct task and baseline credentials and authenticated contro
 | Container image / user | `sha256:84c1310c18b31861a32d96ac8aa6b602de277e25467bd7967b3fb83eff362d32`; `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Credentials do not themselves authorize a business action.
+
+- Section transition (2026-09-23): PR #7 merged expected head `5f65344751d10b2da62be965deb5264976b8beff` at `366217b0f08058703859ee79f4147a73dbc08b9c`. Started `work/p03-versions` from merged main. P03-04 is DONE; P03-05 and full P03 remain IN_PROGRESS.
+
+- P03-05 version-handling component checkpoint (2026-09-23): current scope comparison now reads a complete P02 metadata batch for exactly the frozen provenance resources, returns current record versions, accepts an ordinary status/version advancement and denies changed owner, sensitivity, recipient or relationship version. Seven focused cases pass, including an authenticated actual `/v1/metadata` route read and wrong-run/stale-version denials. This component is not synchronized with control-store action admission and has not yet exercised an allowed workflow write followed by a new proposal. The P03-VERSIONS gate remains unimplemented.
