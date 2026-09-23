@@ -7,7 +7,7 @@ from typing import Literal
 from uuid import uuid4
 
 import jwt
-from pydantic import Field
+from pydantic import Field, TypeAdapter
 
 from least_privilege_agent.contracts.base import Count, Digest, Epoch, Identifier, StrictModel
 from least_privilege_agent.contracts.serialization import canonical_bytes, decode_json, parse_wire
@@ -65,6 +65,7 @@ class AgentKey:
     secret: bytes = field(repr=False)
 
     def __post_init__(self):
+        TypeAdapter(Identifier).validate_python(self.key_id, strict=True)
         if not isinstance(self.secret, bytes) or len(self.secret) < 32:
             raise ValueError("agent signing key needs at least 32 bytes")
 

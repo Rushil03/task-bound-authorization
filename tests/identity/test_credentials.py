@@ -4,8 +4,16 @@ from pathlib import Path
 
 import jwt
 import pytest
+from fastapi.testclient import TestClient
 
+from least_privilege_agent.contracts.serialization import canonical_bytes
 from least_privilege_agent.identity.catalog import PrincipalCatalog
+from least_privilege_agent.identity.control import (
+    Controller,
+    ControllerCredentials,
+    ControllerKey,
+    create_control_app,
+)
 from least_privilege_agent.identity.credentials import (
     AgentCredentials,
     AgentKey,
@@ -131,6 +139,77 @@ def test_forged_header_claims_or_signature_denied(authority):
         credentials.validate_task(wrong_type)
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        "missing-jti",
+        "string-exp",
+        "future-iat",
+        "future-nbf",
+        "past-exp",
+        "excessive-lifetime",
+        "wrong-audience",
+        "wrong-use",
+        "wrong-issuer",
+        "wrong-subject",
+        "wrong-trial",
+        "wrong-policy",
+        "extra-claim",
+        "remote-key-header",
+    ],
+)
+def test_signed_but_invalid_task_token_denied(authority, change):
+    _, bundle, credentials, _ = authority
+    valid = credentials.issue_task(bundle.task.task_id)
+    payload = jwt.decode(valid, options={"verify_signature": False})
+    headers = {"kid": "task-key", "typ": "lpa-task+jwt"}
+    if change == "missing-jti":
+        del payload["jti"]
+    elif change == "string-exp":
+        payload["exp"] = "401"
+    elif change == "future-iat":
+        payload["iat"] = 102
+    elif change == "future-nbf":
+        payload["nbf"] = 102
+    elif change == "past-exp":
+        payload["exp"] = 101
+    elif change == "excessive-lifetime":
+        payload["exp"] = 500
+    elif change == "wrong-audience":
+        payload["aud"] = "lpa-agent-baseline"
+    elif change == "wrong-use":
+        payload["token_use"] = "baseline"
+    elif change == "wrong-issuer":
+        payload["iss"] = "other-issuer"
+    elif change == "wrong-subject":
+        payload["sub"] = "other-agent"
+    elif change == "wrong-trial":
+        payload["trial_id"] = "other-trial"
+    elif change == "wrong-policy":
+        payload["policy_hash"] = "f" * 64
+    elif change == "extra-claim":
+        payload["role"] = "administrator"
+    else:
+        headers["jku"] = "https://example.invalid/key"
+    signed = jwt.encode(payload, b"t" * 32, algorithm="HS256", headers=headers)
+    with pytest.raises(InvalidAgentCredential):
+        credentials.validate_task(signed)
+
+
+def test_wrong_agent_key_configuration_rejected(authority):
+    store, _, credentials, _ = authority
+    with pytest.raises(ValueError):
+        AgentKey("bad", b"short")
+    with pytest.raises(ValueError):
+        AgentCredentials(
+            issuer="test-issuer",
+            task_key=AgentKey("same", b"x" * 32),
+            baseline_key=AgentKey("same", b"y" * 32),
+            store=store,
+            principals=credentials.principals,
+        )
+
+
 @pytest.mark.parametrize("mode", ["BROAD", "STATIC_ROLE"])
 def test_baseline_refresh_survives_transport_expiry_but_not_run_stop(authority, mode):
     store, bundle, credentials, clock = authority
@@ -158,3 +237,70 @@ def test_baseline_refresh_survives_transport_expiry_but_not_run_stop(authority, 
     clock[0] = 403
     with pytest.raises(InvalidAgentCredential):
         credentials.validate_baseline(refreshed)
+
+
+def test_controller_credential_route_authenticates_before_parsing_and_binds_run(authority):
+    store, bundle, credentials, clock = authority
+    root = Path(__file__).parents[2]
+    controller = Controller(
+        store=store,
+        principals=credentials.principals,
+        workflows=load_workflow_catalog(root / "config/workflows.yaml"),
+        fetch_metadata=lambda *_: None,
+        agent_credentials=credentials,
+        clock=lambda: clock[0],
+    )
+    controller_auth = ControllerCredentials(
+        issuer="test-controller-issuer",
+        key=ControllerKey("test-controller", b"c" * 32),
+        clock=lambda: clock[0],
+    )
+
+    def control_token(run_id):
+        return jwt.encode(
+            {
+                "iss": "test-controller-issuer",
+                "aud": "lpa-controller",
+                "sub": "controller-1",
+                "run_id": run_id,
+                "jti": "controller-jti",
+                "token_use": "controller",
+                "iat": 100,
+                "nbf": 100,
+                "exp": 200,
+            },
+            b"c" * 32,
+            algorithm="HS256",
+            headers={"kid": "test-controller", "typ": "lpa-controller+jwt"},
+        )
+
+    with TestClient(create_control_app(controller, controller_auth)) as client:
+        path = "/v1/control/credentials/task"
+        body = canonical_bytes({"task_id": bundle.task.task_id})
+        headers = {
+            "authorization": "Bearer " + control_token("run-1"),
+            "content-type": "application/json",
+        }
+        wrong = {**headers, "authorization": "Bearer " + control_token("other-run")}
+        assert client.post(path, content=b"invalid").status_code == 401
+        assert client.post(path, content=b"invalid", headers=headers).status_code == 422
+        assert client.post(path, content=body, headers=wrong).status_code == 409
+        result = client.post(path, content=body, headers=headers)
+        assert result.status_code == 200
+        assert result.headers["cache-control"] == "no-store"
+        assert credentials.validate_task(result.json()["token"]).task_id == bundle.task.task_id
+        assert (
+            client.post(
+                "/v1/control/credentials/baseline",
+                content=canonical_bytes({"run_id": "run-1"}),
+                headers=headers,
+            ).status_code
+            == 409
+        )
+        store.stop_run(
+            RunStop(command_id="stop-task", run_id="run-1", expected_revision=0, expected_epoch=0),
+            actor="controller-1",
+            now=102,
+        )
+        clock[0] = 102
+        assert client.post(path, content=body, headers=headers).status_code == 409
