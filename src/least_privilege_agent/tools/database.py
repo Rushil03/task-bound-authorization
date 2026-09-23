@@ -7,14 +7,30 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
-from least_privilege_agent.contracts.base import Identifier
-from least_privilege_agent.contracts.serialization import canonical_bytes, digest
+from least_privilege_agent.contracts.base import MAX_WIRE_BYTES, Identifier
+from least_privilege_agent.contracts.metadata import (
+    MetadataRecord,
+    MetadataRequest,
+    MetadataResponse,
+    ScopeFacts,
+)
+from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 
 from .models import DOMAIN, Fixture
 
 SCHEMA_VERSION = 2
 TABLES = ("crm", "hr", "finance", "iam", "files")
 COLLECTIONS = ("tickets", "customers", "employees", "files")
+SCOPE_FIELDS = {
+    "ticket": ("customer", "employee", "requested_role", "status"),
+    "customer": ("email",),
+    "employee": ("email", "onboarding_status"),
+    "payroll": ("employee",),
+    "vendor": ("email",),
+    "invoice": ("vendor", "status"),
+    "identity": ("employee", "email"),
+    "file": (),
+}
 ID_ADAPTER = TypeAdapter(Identifier)
 
 
@@ -265,3 +281,71 @@ class Database:
                     (run_id,),
                 )
             }
+
+    def metadata(self, run_id: str, request: MetadataRequest) -> MetadataResponse:
+        """Expose only selected scope facts to the authenticated gateway controller."""
+        ID_ADAPTER.validate_python(run_id)
+        request = parse_wire(MetadataRequest, canonical_bytes(request))
+        records = []
+        with self.transaction() as connection:
+            run = self.require_run(connection, run_id)
+            if run["status"] != "ACTIVE":
+                raise StateConflict("run is not active")
+            for resource in request.resources:
+                row = connection.execute(
+                    "SELECT kind,version,metadata,deleted FROM resources "
+                    "WHERE run_id=? AND resource=?",
+                    (run_id, resource),
+                ).fetchone()
+                if row is None or row["deleted"] or row["kind"] not in SCOPE_FIELDS:
+                    raise StateConflict("scope resource is unavailable")
+                kind = row["kind"]
+                allowed = SCOPE_FIELDS[kind]
+                values = {}
+                if allowed:
+                    placeholders = ",".join("?" for _ in allowed)
+                    values = {
+                        item["field"]: json.loads(item["value"])
+                        for item in connection.execute(
+                            f"SELECT field,value FROM {DOMAIN[kind]} "
+                            f"WHERE run_id=? AND resource=? AND field IN ({placeholders})",
+                            (run_id, resource, *allowed),
+                        )
+                    }
+                    if set(values) != set(allowed):
+                        raise StateConflict("incomplete trusted scope facts")
+                metadata = json.loads(row["metadata"])
+                facts = {
+                    name: values[name]
+                    for name in ("customer", "employee", "vendor", "requested_role")
+                    if name in values
+                }
+                if "email" in values:
+                    facts["contact_email"] = values["email"]
+                if "status" in values:
+                    facts["status"] = values["status"]
+                if "onboarding_status" in values:
+                    facts["status"] = values["onboarding_status"]
+                facts["manager"] = metadata.get("manager")
+                facts["policy_file"] = metadata.get("policy_file")
+                facts["identity"] = metadata.get("identity")
+                records.append(
+                    MetadataRecord(
+                        resource=resource,
+                        kind=kind,
+                        version=row["version"],
+                        relationship_version=metadata["relationship_version"],
+                        owner=metadata["owner"],
+                        department=metadata["department"],
+                        sensitivity=metadata["sensitivity"],
+                        field_sensitivity=metadata["field_sensitivity"],
+                        relationships=tuple(metadata["relationships"]),
+                        facts=ScopeFacts(**facts),
+                    )
+                )
+            response = MetadataResponse(
+                run_id=run_id, fixture_hash=run["fixture_hash"], records=tuple(records)
+            )
+            if len(canonical_bytes(response)) > MAX_WIRE_BYTES:
+                raise StateConflict("metadata response exceeds wire limit")
+            return response
