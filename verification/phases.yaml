@@ -771,7 +771,7 @@ phases:
         - src/least_privilege_agent/tools/service.py
         - tests/identity/test_metadata.py
       required_artifacts: []
-    task_provenance:
+    task-provenance:
       implemented: true
       requires:
       - P03:metadata
