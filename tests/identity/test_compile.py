@@ -1,16 +1,18 @@
 """Frozen task scope and provenance come only from trusted run, policy and metadata."""
 
+import sqlite3
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
 from least_privilege_agent.contracts.protocol import OperationIntent, RunRecord, TrustedTaskInput
-from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
+from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 from least_privilege_agent.identity.catalog import PrincipalCatalog
 from least_privilege_agent.identity.compile import CompiledTask, TaskCompilationDenied, compile_task
 from least_privilege_agent.identity.derivation import resolve_links
 from least_privilege_agent.identity.initiation import ScheduledTask
+from least_privilege_agent.identity.store import ControlConflict, ControlStore
 from least_privilege_agent.identity.workflows import load_workflow_catalog
 from least_privilege_agent.tools.database import Database
 from least_privilege_agent.tools.engine import Engine
@@ -209,6 +211,30 @@ def test_reloaded_compiled_task_rejects_retargeted_binding_or_fingerprint(setup)
         parse_wire(CompiledTask, canonical_bytes(raw))
 
 
+@pytest.mark.parametrize(
+    "record,field,value",
+    [
+        ("task", "configuration", "BROAD"),
+        ("task", "run_id", "other-run"),
+        ("task", "policy_hash", "f" * 64),
+        ("assignment", "active", False),
+        ("assignment", "source_request", "employee:002"),
+        ("assignment", "trial_attempt_id", "other-attempt"),
+    ],
+)
+def test_reloaded_bundle_rejects_identity_contradictions_even_with_task_redigest(
+    setup, record, field, value
+):
+    raw = compile_example(setup, "employee_onboarding", "employee:001").model_dump(mode="json")
+    if record == "task":
+        raw["task"][field] = value
+        raw["provenance"]["task_digest"] = digest(raw["task"])
+    else:
+        raw["provenance"][record][field] = value
+    with pytest.raises(ValidationError):
+        parse_wire(CompiledTask, canonical_bytes(raw))
+
+
 def test_metadata_from_another_run_cannot_be_relabelled(setup):
     db, fixture, _ = setup
     db.seed("run-2", fixture)
@@ -308,3 +334,53 @@ def test_manager_integrity_email_executes_message_without_manager_read_grant(set
     assert any(effect.kind == "READ" and effect.fields == ("email",) for effect in sent.effects)
     denied = engine.execute(intent("read-1", ("hr", "read_employee"), {}))
     assert denied.reason == "field_not_selected" and denied.result is None
+
+
+def test_control_store_round_trip_retry_and_immutable_assignment(setup, tmp_path):
+    bundle = compile_example(setup, "support_resolution", "ticket:support-001")
+    path = tmp_path / "control.sqlite"
+    store = ControlStore(path)
+    store.initialize()
+    store.register(bundle.provenance.run, bundle.provenance.assignment)
+    assert store.create("command-1", bundle) == bundle
+    assert ControlStore(path).load(bundle.task.task_id) == bundle
+
+    repeated = compile_example(
+        setup,
+        "support_resolution",
+        "ticket:support-001",
+        changes={"task_id": "task-new", "created_at": 101},
+    )
+    assert store.create("command-1", repeated) == bundle
+    with pytest.raises(ControlConflict):
+        store.create("command-2", repeated)
+    changed_creator = compile_example(
+        setup,
+        "support_resolution",
+        "ticket:support-001",
+        changes={"task_id": "task-new", "authenticated_creator": "other-controller"},
+    )
+    with pytest.raises(ControlConflict):
+        store.create("command-1", changed_creator)
+    with store.connect() as connection:
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute("UPDATE tasks SET command_id='forged' WHERE task_id='task-1'")
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute("DELETE FROM assignments WHERE assignment_id='assignment-1'")
+    assert store.load(bundle.task.task_id) == bundle
+
+
+def test_store_rejects_unregistered_and_rolls_back_conflicting_registration(setup, tmp_path):
+    bundle = compile_example(setup, "support_resolution", "ticket:support-001")
+    store = ControlStore(tmp_path / "control.sqlite")
+    store.initialize()
+    with pytest.raises(ControlConflict):
+        store.create("command-1", bundle)
+    store.register(bundle.provenance.run, bundle.provenance.assignment)
+    other_run = bundle.provenance.run.model_copy(update={"run_id": "run-2"})
+    other_assignment = bundle.provenance.assignment.model_copy(update={"run_id": "run-2"})
+    with pytest.raises(ControlConflict):
+        store.register(other_run, other_assignment)
+    with store.connect() as connection:
+        assert connection.execute("SELECT COUNT(*) FROM runs").fetchone()[0] == 1
+        assert connection.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 0

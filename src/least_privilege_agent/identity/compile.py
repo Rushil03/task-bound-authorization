@@ -72,9 +72,22 @@ class TaskProvenance(StrictModel):
     def same_identity(self):
         if (
             self.request.run_id != self.run.run_id
+            or self.request.user_id != self.run.user_id
+            or self.request.agent_id != self.run.agent_id
             or self.assignment.run_id != self.run.run_id
+            or self.assignment.trial_attempt_id != self.run.trial_attempt_id
+            or self.assignment.user_id != self.run.user_id
+            or self.assignment.agent_id != self.run.agent_id
+            or self.assignment.workflow_id != self.request.workflow_id
+            or self.assignment.source_request != self.request.source_request
             or self.user.user_id != self.run.user_id
             or self.agent.agent_id != self.run.agent_id
+            or self.agent.owner_user_id != self.user.user_id
+            or self.user.role not in self.workflow_policy.allowed_start_roles
+            or not self.run.active
+            or not self.assignment.active
+            or not self.user.active
+            or not self.agent.active
             or self.metadata.run_id != self.run.run_id
             or self.metadata.fixture_hash != self.run.fixture_hash
             or self.workflow_policy.workflow_id != self.request.workflow_id
@@ -155,6 +168,15 @@ class CompiledTask(StrictModel):
         )
         if (
             self.task.resources != expected_resources
+            or self.task.run_id != provenance.run.run_id
+            or self.task.trial_attempt_id != provenance.run.trial_attempt_id
+            or self.task.user_id != provenance.run.user_id
+            or self.task.agent_id != provenance.run.agent_id
+            or self.task.workflow_id != provenance.request.workflow_id
+            or self.task.policy_hash != provenance.run.policy_hash
+            or self.task.configuration != provenance.run.configuration
+            or self.task.source_request != provenance.request.source_request
+            or self.task.fixture_hash != provenance.run.fixture_hash
             or self.task.allowed_actions != tuple(rule.action for rule in policy.actions)
             or self.task.destinations
             != (validated.destinations if policy.recipient != "none" else ())
@@ -163,6 +185,8 @@ class CompiledTask(StrictModel):
             or self.task.limits != policy.limits
             or self.task.workflow_version != policy.version
             or self.task.expires_at != self.task.created_at + policy.ttl_seconds
+            or self.task.status != "CREATED"
+            or self.task.revocation_epoch != 0
         ):
             raise ValueError("compiled task exceeds frozen policy or metadata")
         return self
