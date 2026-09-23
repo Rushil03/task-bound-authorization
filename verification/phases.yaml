@@ -572,6 +572,29 @@ cases:
     - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[tag]
     - tests/identity/test_catalog.py::test_yaml_duplicate_alias_tag_type_depth_and_size_fail_closed[utf8]
     - tests/identity/test_catalog.py::test_yaml_json_and_set_order_share_canonical_identity
+  P03-METADATA:
+    selectors:
+    - tests/identity/test_metadata.py::test_actual_api_returns_only_selected_trusted_scope_facts
+    - tests/identity/test_metadata.py::test_fixture_refuses_ambiguous_manager_or_policy_relationship
+    - tests/identity/test_metadata.py::test_metadata_requires_current_gateway_credential_and_run
+    - tests/identity/test_metadata.py::test_selection_rejects_collection_unknown_and_duplicates_without_extra_reads
+    - tests/identity/test_metadata.py::test_stopped_run_cannot_supply_new_task_facts
+    expected_nodes:
+    - tests/identity/test_metadata.py::test_actual_api_returns_only_selected_trusted_scope_facts
+    - tests/identity/test_metadata.py::test_fixture_refuses_ambiguous_manager_or_policy_relationship[dangling]
+    - tests/identity/test_metadata.py::test_fixture_refuses_ambiguous_manager_or_policy_relationship[missing-edge]
+    - tests/identity/test_metadata.py::test_fixture_refuses_ambiguous_manager_or_policy_relationship[self]
+    - tests/identity/test_metadata.py::test_fixture_refuses_ambiguous_manager_or_policy_relationship[wrong-identity]
+    - tests/identity/test_metadata.py::test_fixture_refuses_ambiguous_manager_or_policy_relationship[wrong-kind]
+    - tests/identity/test_metadata.py::test_fixture_refuses_ambiguous_manager_or_policy_relationship[wrong-policy]
+    - tests/identity/test_metadata.py::test_metadata_requires_current_gateway_credential_and_run[None-401]
+    - tests/identity/test_metadata.py::test_metadata_requires_current_gateway_credential_and_run[eyJhbGciOiJIUzI1NiIsImtpZCI6InRlc3QtYWRtaW4iLCJ0eXAiOiJscGEtc2VydmljZStqd3QifQ.eyJpc3MiOiJ0ZXN0LWlzc3VlciIsImF1ZCI6ImxwYS1maXh0dXJlLWFkbWluIiwic3ViIjoidGVzdC1jb250cm9sbGVyIiwicnVuX2lkIjoidGVzdC1ydW4iLCJqdGkiOiJ0ZXN0LXRva2VuIiwidG9rZW5fdXNlIjoic2VydmljZSIsImlhdCI6OTksIm5iZiI6OTksImV4cCI6MjAwfQ.LyVFttIcs_JvRsbgEoh32AeDG0KnzFD1solBrgiQfww-401]
+    - tests/identity/test_metadata.py::test_metadata_requires_current_gateway_credential_and_run[eyJhbGciOiJIUzI1NiIsImtpZCI6InRlc3QtZ2F0ZXdheSIsInR5cCI6ImxwYS1zZXJ2aWNlK2p3dCJ9.eyJpc3MiOiJ0ZXN0LWlzc3VlciIsImF1ZCI6ImxwYS10b29sIiwic3ViIjoidGVzdC1jb250cm9sbGVyIiwicnVuX2lkIjoib3RoZXItcnVuIiwianRpIjoidGVzdC10b2tlbiIsInRva2VuX3VzZSI6InNlcnZpY2UiLCJpYXQiOjk5LCJuYmYiOjk5LCJleHAiOjIwMH0.CZuRLC8GdMlq6BfycqZ-1lmsymx4bSx1tbIVMa_h-to-404]
+    - tests/identity/test_metadata.py::test_metadata_requires_current_gateway_credential_and_run[eyJhbGciOiJIUzI1NiIsImtpZCI6InRlc3QtZ2F0ZXdheSIsInR5cCI6ImxwYS1zZXJ2aWNlK2p3dCJ9.eyJpc3MiOiJ0ZXN0LWlzc3VlciIsImF1ZCI6ImxwYS10b29sIiwic3ViIjoidGVzdC1jb250cm9sbGVyIiwicnVuX2lkIjoidGVzdC1ydW4iLCJqdGkiOiJ0ZXN0LXRva2VuIiwidG9rZW5fdXNlIjoic2VydmljZSIsImlhdCI6OTksIm5iZiI6OTksImV4cCI6MTAwfQ.2PnOClk4Z1j_0Klwi4x_yKC1qHP_cvYerA1zKhZMCKA-401]
+    - tests/identity/test_metadata.py::test_selection_rejects_collection_unknown_and_duplicates_without_extra_reads[selection0]
+    - tests/identity/test_metadata.py::test_selection_rejects_collection_unknown_and_duplicates_without_extra_reads[selection1]
+    - tests/identity/test_metadata.py::test_selection_rejects_collection_unknown_and_duplicates_without_extra_reads[selection2]
+    - tests/identity/test_metadata.py::test_stopped_run_cannot_supply_new_task_facts
 phases:
   P01:
     full:
@@ -633,6 +656,7 @@ phases:
       cases:
       - P03-BASELINE-LIFETIME
       - P03-LIFECYCLE
+      - P03-METADATA
       - P03-PRINCIPALS
       - P03-TASK-PROVENANCE
       - P03-TOKEN-MATRIX
@@ -652,6 +676,24 @@ phases:
         - check
         - src/least_privilege_agent/identity
         - tests/identity
+      required_artifacts: []
+    metadata:
+      implemented: true
+      requires:
+      - P02:full
+      - P03:principals
+      cases:
+      - P03-METADATA
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/contracts/metadata.py
+        - src/least_privilege_agent/tools/database.py
+        - src/least_privilege_agent/tools/models.py
+        - src/least_privilege_agent/tools/service.py
+        - tests/identity/test_metadata.py
       required_artifacts: []
   P04:
     full:

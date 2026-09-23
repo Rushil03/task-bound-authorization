@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-09-22. Current branch: `work/p03-identity-tasks`.
+Updated: 2026-09-22. Current branch: `work/p03-task-provenance`.
 
 ## Current milestone
 
@@ -146,8 +146,8 @@ P03 began from merged P02 on `work/p03-identity-tasks`. The P03-01 catalog is a 
 
 | Item | State | Next work |
 | --- | --- | --- |
-| P03-01 | READY_FOR_REVIEW | 49 cases, independent acceptance, clean gates and CI/container evidence complete; PR #3 merge next |
-| P03-02 | NOT_STARTED | Trusted task creation and frozen scope derived from real resource metadata |
+| P03-01 | DONE | PR #3 merged at b4f08327820e28af2da6b1b6597dc1f2c8fcb84b; 49 cases and 397 container tests pass |
+| P03-02 | IN_PROGRESS | Explicit manager/policy/identity associations and gateway-authenticated metadata route implemented; durable task creation/provenance next |
 | P03-03 | NOT_STARTED | Durable lifecycle, revisions, epochs and idempotent control updates |
 | P03-04 | NOT_STARTED | Distinct task/baseline tokens, registry checks and runtime secret issuance |
 | P03-05 | NOT_STARTED | Trusted clock, current resource versions, relationship-change invalidation and actual-service integration |
@@ -176,3 +176,31 @@ PR #3 implements the principal-catalog section at source `38e3b26fd097d5452ac82e
 | Container image / user | `sha256:0dcca165bb2bad4247b6e209ddedca86bd9ab205a22a01b21ed198b2a7df6bc2`; `10001:10001` |
 
 Only this ledger changes in the acceptance commit, preserving the tested closure. Next section P03-02 must derive scope from trusted metadata. Current EmployeeData has no manager relationship; add an explicit synthetic relationship and its classifications/references before deriving onboarding recipients. Do not substitute the new hire's email or a prompt-supplied address for a missing manager. Task creation must also bind approved policy files and freeze provenance separately from mutable record versions.
+
+- Section transition (2026-09-22): PR #3 merged expected head `07294678a528ef52a23fd0978f1b8ab1fad82b2b` at `b4f08327820e28af2da6b1b6597dc1f2c8fcb84b`. Its final commit changed only the evidence ledger. Started `work/p03-task-provenance` from that merged main. P03-01 is DONE; full P03 remains IN_PROGRESS.
+
+P03-02 implementation order: (1) represent and validate the synthetic onboarding manager relationship without inferring a recipient; (2) expose a bounded gateway-authenticated metadata contract with current record versions and only trusted scope facts; (3) validate controller workflow initiation against the principal catalog and derive targets/destinations/roles from those facts; (4) persist the task's immutable scope, source/fixture/catalog/workflow provenance and relationship/classification fingerprint in gateway-owned control state; (5) test substituted source/recipient/subject/role, malformed or stale metadata and valid workflows against actual P02 state/service. Later ordinary writes may advance record versions without widening the frozen scope. Lifecycle/credential work follows in P03-03/P03-04. These are next-section requirements, not implemented endpoints or passing tests.
+
+- P03-02 metadata checkpoint: fixture relationships now identify an actual synthetic manager, policy file, and employee identity with reverse-link checks. `POST /v1/metadata` requires the run-bound gateway credential, accepts at most 16 explicit resource IDs, returns only allowlisted scope facts with versions/classifications in one database transaction, and rejects stopped runs or unavailable records. The fixture hash changed; no experiment is frozen or running. The metadata component has focused tests; task creation and durable provenance remain outstanding. Full P03 is still incomplete.
+
+## P03-02 metadata checkpoint acceptance
+
+PR #4 implements the trusted metadata component at source `abb6cba2fa520945c23f4c19d366eb79d82d9872`. Independent security review accepted the component after 15 focused tests and noted that task creation must validate linked records together. The lead verified the code, all clean gates, the retained CI archive and its checksums. This accepts only the metadata section; durable task creation and full P03 remain IN_PROGRESS.
+
+| Evidence | Verified result / location |
+| --- | --- |
+| Combined local suite | 444 passed; lint/format pass; one upstream Starlette warning |
+| Clean local gates | P01/full 159, P02/full 221, P03/principals 49, P03/metadata 15; no mandatory skips |
+| Local P01 | `artifacts/verification/abb6cba2fa520945c23f4c19d366eb79d82d9872/P01/20260923T023458-51379c43/gate.json`; SHA-256 `83d6aaaf6d2f8b4a41e2add4115ca7de6e4b9675b86d37438caae33dc4273915` |
+| Local P02 | `artifacts/verification/abb6cba2fa520945c23f4c19d366eb79d82d9872/P02/20260923T023504-1a28b624/gate.json`; SHA-256 `1b6c0d438d5f63e7891fce482cb2eaab098573178ddf0f3fa1cb1d74a3c872eb` |
+| Local P03/principals | `artifacts/verification/abb6cba2fa520945c23f4c19d366eb79d82d9872/P03/20260923T023508-a33b6fdc/gate.json`; SHA-256 `ad54f6083e92a24f4732f739c267c674c62ea0ae133af181dadb35ce54cc5ce3` |
+| Local P03/metadata | `artifacts/verification/abb6cba2fa520945c23f4c19d366eb79d82d9872/P03/20260923T023509-6a24ee68/gate.json`; SHA-256 `bbc54805f5d36e44682ec87b23bb95842af1af2ad9db08f5988ec87d89c3edf0` |
+| Behavioral closure | `e703cef58dcbe0b655746ad7c595878ddf6a1b06c921f0a7c0a1a0f4aa434ffa` |
+| CI | Run 35811027340: four gates, Compose syntax, pinned image build and 412 container tests PASS |
+| CI test merge | `cc44e6ec5111b43422f950a86facf7b3701c841d`; same behavioral closure as local implementation |
+| CI gate hashes | P01 `369fa917dd6cfb439fdf7b975e7ecf11153ebeeee321a5ad844379cfd20acaaf`; P02 `8a3f2728e9bb2f24e1b526604c98f6166722cc91d9cd198b9a1e11d5cc2301e3`; P03/principals `fbb9b5daf8122e4240453b2553201df4404477ae559e17d1ebf591667e1a9808`; P03/metadata `a73e9ad4fd6fb1802f1841bf3ee4ca81898789bc5cc786df2dd5f26046266637` |
+| Retained archive | Artifact 10729920808; local `artifacts/ci/p03-metadata-evidence-abb6cba.zip`; SHA-256 `6ece983f852dfcf03ed3cb4108bab96ddd278766e70a931385f22bccabf9209f` |
+| Artifact verification | Download hash matches GitHub; all 39 gate-recorded artifact checksums verified; expires 2026-12-22 |
+| Container image / user | `sha256:5eaf34ea6732aa9a16420513587745b1bc0663f5ac5ce61fc92f5287eeeff710`; `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. No task, credential, or authorization decision is issued by this checkpoint.

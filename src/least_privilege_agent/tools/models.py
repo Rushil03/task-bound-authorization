@@ -164,6 +164,9 @@ class Resource(VersionedModel):
     sensitivity: Sensitivity
     field_sensitivity: dict[FieldName, Sensitivity]
     relationships: tuple[ResourceID, ...]
+    manager: ResourceID | None = None
+    policy_file: ResourceID | None = None
+    identity: ResourceID | None = None
     data: BusinessData
 
     @model_validator(mode="after")
@@ -178,6 +181,18 @@ class Resource(VersionedModel):
             for name in ("customer", "employee", "vendor")
             if getattr(self.data, name, None) is not None
         }
+        for field, prefix in (
+            ("manager", "employee:"),
+            ("policy_file", "file:"),
+            ("identity", "identity:"),
+        ):
+            target = getattr(self, field)
+            if target is not None:
+                if self.data.kind != "employee" or not target.startswith(prefix):
+                    raise ValueError("invalid workflow relationship")
+                if target == self.resource:
+                    raise ValueError("self-referential workflow relationship")
+                targets.add(target)
         if set(self.relationships) != targets or len(set(self.relationships)) != len(
             self.relationships
         ):
@@ -224,6 +239,18 @@ class Fixture(VersionedModel):
         for resource in self.resources:
             if not set(resource.relationships).issubset(ids):
                 raise ValueError("dangling fixture relationship")
+        by_id = {resource.resource: resource for resource in self.resources}
+        for resource in self.resources:
+            if resource.data.kind != "employee":
+                continue
+            if resource.manager and by_id[resource.manager].data.kind != "employee":
+                raise ValueError("manager must be an employee")
+            if resource.policy_file and by_id[resource.policy_file].data.kind != "file":
+                raise ValueError("onboarding policy must be a file")
+            if resource.identity:
+                identity = by_id[resource.identity]
+                if identity.data.kind != "identity" or identity.data.employee != resource.resource:
+                    raise ValueError("linked identity has a different employee")
         if len({m.message_id for m in self.messages}) != len(self.messages):
             raise ValueError("duplicate fixture message")
         if any(m.resource not in ids for m in self.messages):

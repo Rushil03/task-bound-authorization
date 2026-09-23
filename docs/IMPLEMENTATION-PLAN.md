@@ -183,9 +183,9 @@ Use the real tool service and a temporary database for transaction tests, with e
 
 ### Verification and DONE
 
-The bounded P03-01 section can be verified and merged independently with `make verify-phase PHASE=P03 STAGE=principals` after a clean P01 gate. This stage covers only `P03-PRINCIPALS`; it cannot mark full P03 DONE.
+The bounded P03-01 section can be verified and merged independently with `make verify-phase PHASE=P03 STAGE=principals` after a clean P01 gate. P03-02 begins with a separate real-tool metadata section verified by `make verify-phase PHASE=P03 STAGE=metadata` after clean P02 and principal gates. These stages cover `P03-PRINCIPALS` and `P03-METADATA` respectively; neither marks full P03 DONE. The task-provenance gate must use this actual metadata route, not a fixture-only substitute.
 
-Run `make verify-phase PHASE=P03`. Cases: `P03-PRINCIPALS`, `P03-TASK-PROVENANCE`, `P03-TOKEN-MATRIX`, `P03-LIFECYCLE`, `P03-BASELINE-LIFETIME`, and `P03-VERSIONS`. Submit wrong user/agent/run/task/mode, altered claims, invalid/missing dates, algorithm/key confusion, inactive principals, untrusted target substitutions, terminal-state reactivation, and stale epoch cases, paired with valid issuance/actions.
+Run `make verify-phase PHASE=P03`. Cases: `P03-PRINCIPALS`, `P03-METADATA`, `P03-TASK-PROVENANCE`, `P03-TOKEN-MATRIX`, `P03-LIFECYCLE`, `P03-BASELINE-LIFETIME`, and `P03-VERSIONS`. Submit wrong user/agent/run/task/mode, altered claims, invalid/missing dates, algorithm/key confusion, inactive principals, untrusted target substitutions, terminal-state reactivation, and stale epoch cases, paired with valid issuance/actions.
 
 DONE means authority derives from trusted records, token acceptance is explicit, lifecycle transitions are durable, baseline transport versus task lifetime is demonstrably separate, and A/C agree on transaction integration. The gate must label whether metadata integration used the actual P02 service; P04 requires that actual-service check to pass.
 

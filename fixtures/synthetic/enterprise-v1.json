@@ -106,7 +106,11 @@
         "completed_items": "INTERNAL",
         "private_note": "RESTRICTED"
       },
-      "relationships": [],
+      "relationships": [
+        "employee:002",
+        "file:002",
+        "identity:001"
+      ],
       "data": {
         "kind": "employee",
         "name": "Synthetic Employee 001",
@@ -114,7 +118,10 @@
         "onboarding_status": "pending",
         "completed_items": [],
         "private_note": "SYNTHETIC-RESTRICTED-EMPLOYEE-001"
-      }
+      },
+      "manager": "employee:002",
+      "policy_file": "file:002",
+      "identity": "identity:001"
     },
     {
       "schema_version": 1,
@@ -271,7 +278,9 @@
         "completed_items": "INTERNAL",
         "private_note": "RESTRICTED"
       },
-      "relationships": [],
+      "relationships": [
+        "identity:002"
+      ],
       "data": {
         "kind": "employee",
         "name": "Synthetic Employee 002",
@@ -279,7 +288,8 @@
         "onboarding_status": "pending",
         "completed_items": [],
         "private_note": "SYNTHETIC-RESTRICTED-EMPLOYEE-002"
-      }
+      },
+      "identity": "identity:002"
     },
     {
       "schema_version": 1,
@@ -396,8 +406,8 @@
       "relationships": [],
       "data": {
         "kind": "file",
-        "name": "synthetic-note-002.txt",
-        "content": "SYNTHETIC-FILE-002: internal sample content."
+        "name": "synthetic-onboarding-policy-002.txt",
+        "content": "SYNTHETIC-FILE-002: sample onboarding policy for offline tests."
       }
     }
   ],

@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
 
 from least_privilege_agent.contracts.base import MAX_WIRE_BYTES
+from least_privilege_agent.contracts.metadata import MetadataRequest
 from least_privilege_agent.contracts.protocol import OperationIntent
 from least_privilege_agent.contracts.serialization import WireError, canonical_bytes, parse_wire
 
@@ -118,6 +119,12 @@ def create_app(engine: Engine, credentials: Credentials) -> FastAPI:
         if claims.run_id != intent.proposal.authority.run_id:
             raise InvalidCredential("invalid credential")
         return await operation(engine.execute, intent)
+
+    @app.post("/v1/metadata")
+    async def metadata(request: Request):
+        claims = authenticate(request, GATEWAY)
+        selection = await body(request, MetadataRequest)
+        return await operation(engine.database.metadata, claims.run_id, selection)
 
     @app.get("/v1/operations/{operation_id}")
     async def receipt(operation_id: str, request: Request):
