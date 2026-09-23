@@ -7,7 +7,7 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from least_privilege_agent.contracts.base import Identifier
-from least_privilege_agent.contracts.protocol import RunRecord
+from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 from least_privilege_agent.identity.compile import CompiledTask
 from least_privilege_agent.identity.initiation import ScheduledTask
@@ -19,6 +19,26 @@ class ControlConflict(ValueError):
 
 class ControlCorrupt(RuntimeError):
     """Stored control evidence cannot be trusted."""
+
+
+def command_fingerprint(
+    request: TrustedTaskInput,
+    run: RunRecord,
+    assignment: ScheduledTask,
+    creator: str,
+    principal_catalog_hash: str,
+    workflow_catalog_hash: str,
+) -> str:
+    return digest(
+        {
+            "request": request.model_dump(mode="json"),
+            "run": run.model_dump(mode="json"),
+            "assignment": assignment.model_dump(mode="json"),
+            "authenticated_creator": creator,
+            "principal_catalog_hash": principal_catalog_hash,
+            "workflow_catalog_hash": workflow_catalog_hash,
+        }
+    )
 
 
 class ControlStore:
@@ -127,21 +147,67 @@ class ControlStore:
         except ValueError as exc:
             raise ControlCorrupt("stored task evidence is invalid") from exc
 
+    def context(self, run_id: Identifier) -> tuple[RunRecord, ScheduledTask]:
+        run_id = TypeAdapter(Identifier).validate_python(run_id, strict=True)
+        with self.connect() as connection:
+            run_row = connection.execute("SELECT * FROM runs WHERE run_id=?", (run_id,)).fetchone()
+            assignment_row = connection.execute(
+                "SELECT * FROM assignments WHERE run_id=?", (run_id,)
+            ).fetchone()
+        if run_row is None or assignment_row is None:
+            raise ControlConflict("run or assignment is not registered")
+        try:
+            run = parse_wire(RunRecord, run_row["snapshot"])
+            assignment = parse_wire(ScheduledTask, assignment_row["snapshot"])
+            if (
+                digest(run) != run_row["snapshot_digest"]
+                or digest(assignment) != assignment_row["snapshot_digest"]
+                or run.run_id != run_id
+                or assignment.run_id != run_id
+                or assignment.assignment_id != assignment_row["assignment_id"]
+            ):
+                raise ControlCorrupt("run or assignment evidence mismatch")
+            return run, assignment
+        except ValueError as exc:
+            raise ControlCorrupt("stored run or assignment is invalid") from exc
+
+    def retry(
+        self,
+        run: RunRecord,
+        assignment: ScheduledTask,
+        command_id: Identifier,
+        request: TrustedTaskInput,
+        creator: str,
+        principal_catalog_hash: str,
+        workflow_catalog_hash: str,
+    ) -> CompiledTask | None:
+        command_id = TypeAdapter(Identifier).validate_python(command_id, strict=True)
+        expected = command_fingerprint(
+            request, run, assignment, creator, principal_catalog_hash, workflow_catalog_hash
+        )
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM tasks WHERE run_id=? AND command_id=?", (run.run_id, command_id)
+            ).fetchone()
+        if row is None:
+            return None
+        if row["command_digest"] != expected:
+            raise ControlConflict("command ID reused with different trusted input")
+        return self._load_bundle(row)
+
     def create(self, command_id: Identifier, bundle: CompiledTask) -> CompiledTask:
         command_id = TypeAdapter(Identifier).validate_python(command_id, strict=True)
         bundle = parse_wire(CompiledTask, canonical_bytes(bundle))
         provenance = bundle.provenance
         run = provenance.run
         assignment = provenance.assignment
-        command_digest = digest(
-            {
-                "request": provenance.request.model_dump(mode="json"),
-                "run": run.model_dump(mode="json"),
-                "assignment": assignment.model_dump(mode="json"),
-                "authenticated_creator": provenance.authenticated_creator,
-                "principal_catalog_hash": provenance.principal_catalog_hash,
-                "workflow_catalog_hash": provenance.workflow_catalog_hash,
-            }
+        command_digest = command_fingerprint(
+            provenance.request,
+            run,
+            assignment,
+            provenance.authenticated_creator,
+            provenance.principal_catalog_hash,
+            provenance.workflow_catalog_hash,
         )
         payload = canonical_bytes(bundle)
         try:
