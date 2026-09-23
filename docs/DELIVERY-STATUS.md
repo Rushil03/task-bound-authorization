@@ -204,3 +204,5 @@ PR #4 implements the trusted metadata component at source `abb6cba2fa520945c23f4
 | Container image / user | `sha256:5eaf34ea6732aa9a16420513587745b1bc0663f5ac5ce61fc92f5287eeeff710`; `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. No task, credential, or authorization decision is issued by this checkpoint.
+
+- Section transition (2026-09-22): PR #4 merged expected head `7d9307c32e4de0e071535e1835de19b965fc4a0d` at `c5c51c4e33e78c9b6dc6cde23bf5385397a62ba9`. Started `work/p03-task-creation` from merged main. Next checkpoint is a versioned workflow scope policy and task derivation over authenticated metadata; no P03-02 task-creation gate is yet marked complete.
