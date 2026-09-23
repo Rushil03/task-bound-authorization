@@ -2,17 +2,24 @@
 
 from pathlib import Path
 
+import jwt
 import pytest
+from fastapi.testclient import TestClient
 
 from least_privilege_agent.contracts.metadata import MetadataRequest, MetadataResponse
 from least_privilege_agent.contracts.protocol import TrustedTaskInput
+from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
 from least_privilege_agent.identity.derivation import (
     ScopeDerivationError,
     required_links,
+    resolve_links,
     validate_links,
 )
+from least_privilege_agent.tools.auth import Credentials, ServiceKey
 from least_privilege_agent.tools.database import Database
+from least_privilege_agent.tools.engine import Engine
 from least_privilege_agent.tools.models import load_fixture
+from least_privilege_agent.tools.service import create_app
 
 
 @pytest.fixture
@@ -137,3 +144,55 @@ def test_missing_identity_or_bad_backlink_denied(db):
     )
     with pytest.raises(ScopeDerivationError):
         validate_links(task_input, discovery, changed)
+
+
+@pytest.mark.parametrize(
+    "workflow,source",
+    [
+        ("support_resolution", "ticket:support-001"),
+        ("employee_onboarding", "employee:001"),
+        ("invoice_review", "invoice:001"),
+        ("it_access_request", "ticket:access-002"),
+    ],
+)
+def test_resolver_uses_authenticated_actual_metadata_route(db, workflow, source):
+    credentials = Credentials(
+        issuer="test-issuer",
+        gateway=ServiceKey("test-gateway", b"g" * 32),
+        admin=ServiceKey("test-admin", b"a" * 32),
+        clock=lambda: 100,
+    )
+    token = jwt.encode(
+        {
+            "iss": "test-issuer",
+            "aud": "lpa-tool",
+            "sub": "test-controller",
+            "run_id": "test-run",
+            "jti": "test-token",
+            "token_use": "service",
+            "iat": 99,
+            "nbf": 99,
+            "exp": 200,
+        },
+        b"g" * 32,
+        algorithm="HS256",
+        headers={"kid": "test-gateway", "typ": "lpa-service+jwt"},
+    )
+    engine = Engine(db, cursor_key=b"c" * 32, clock=lambda: 100)
+    selections = []
+    with TestClient(create_app(engine, credentials)) as client:
+
+        def fetch(selection):
+            selections.append(selection.resources)
+            result = client.post(
+                "/v1/metadata",
+                content=canonical_bytes(selection),
+                headers={"authorization": "Bearer " + token, "content-type": "application/json"},
+            )
+            assert result.status_code == 200, result.text
+            return parse_wire(MetadataResponse, result.content)
+
+        resolved = resolve_links(request(workflow, source), fetch)
+    assert resolved.records[0].resource == source
+    assert len(selections) == (3 if workflow == "it_access_request" else 2)
+    assert selections[-1] == tuple(r.resource for r in resolved.records)

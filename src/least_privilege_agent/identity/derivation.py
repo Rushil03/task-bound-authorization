@@ -1,10 +1,16 @@
 """Validate complete, same-snapshot business links before building task scope."""
 
+from collections.abc import Callable
+
 from pydantic import model_validator
 
 from least_privilege_agent.contracts.actions import Email
 from least_privilege_agent.contracts.base import Digest, Identifier, ResourceID, StrictModel
-from least_privilege_agent.contracts.metadata import MetadataRecord, MetadataResponse
+from least_privilege_agent.contracts.metadata import (
+    MetadataRecord,
+    MetadataRequest,
+    MetadataResponse,
+)
 from least_privilege_agent.contracts.protocol import TrustedTaskInput
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 
@@ -176,3 +182,41 @@ def validate_links(
         approved_role=role,
         scope_fingerprint=fingerprint,
     )
+
+
+def resolve_links(
+    request: TrustedTaskInput,
+    fetch: Callable[[MetadataRequest], MetadataResponse],
+) -> ValidatedLinks:
+    """Fetch discovery and one complete final batch through a trusted metadata client."""
+    request = parse_wire(TrustedTaskInput, canonical_bytes(request))
+    discovery = parse_wire(
+        MetadataResponse,
+        canonical_bytes(fetch(MetadataRequest(resources=(request.source_request,)))),
+    )
+    first = required_links(request, discovery)
+    if request.workflow_id == "it_access_request":
+        intermediate = parse_wire(
+            MetadataResponse,
+            canonical_bytes(fetch(MetadataRequest(resources=first))),
+        )
+        if (
+            intermediate.run_id != request.run_id
+            or intermediate.fixture_hash != discovery.fixture_hash
+            or tuple(r.resource for r in intermediate.records) != first
+            or intermediate.records[0] != discovery.records[0]
+        ):
+            raise ScopeDerivationError("access link discovery changed")
+        employee = intermediate.records[1]
+        if employee.kind != "employee" or not employee.facts.identity:
+            raise ScopeDerivationError("access employee identity is unavailable")
+        selected = (*first, employee.facts.identity)
+    else:
+        selected = first
+    final = parse_wire(
+        MetadataResponse,
+        canonical_bytes(fetch(MetadataRequest(resources=selected))),
+    )
+    if tuple(r.resource for r in final.records) != selected:
+        raise ScopeDerivationError("final metadata selection changed")
+    return validate_links(request, discovery, final)
