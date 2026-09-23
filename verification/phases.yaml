@@ -673,6 +673,7 @@ cases:
     - tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied
     - tests/identity/test_credentials.py::test_wrong_agent_key_configuration_rejected
     - tests/identity/test_credentials.py::test_controller_credential_route_authenticates_before_parsing_and_binds_run
+    - tests/identity/test_credentials.py::test_controller_rejects_issuer_using_another_control_store
     expected_nodes:
     - "tests/identity/test_credentials.py::test_task_token_is_capped_to_task_and_rejected_after_completion"
     - "tests/identity/test_credentials.py::test_task_token_expires_at_immutable_task_deadline"
@@ -694,6 +695,7 @@ cases:
     - "tests/identity/test_credentials.py::test_signed_but_invalid_task_token_denied[remote-key-header]"
     - "tests/identity/test_credentials.py::test_wrong_agent_key_configuration_rejected"
     - "tests/identity/test_credentials.py::test_controller_credential_route_authenticates_before_parsing_and_binds_run"
+    - "tests/identity/test_credentials.py::test_controller_rejects_issuer_using_another_control_store"
   P03-BASELINE-LIFETIME:
     selectors:
     - tests/identity/test_credentials.py::test_baseline_refresh_survives_transport_expiry_but_not_run_stop

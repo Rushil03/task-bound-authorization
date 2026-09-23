@@ -193,11 +193,11 @@ class Controller:
         self.principals = parse_wire(PrincipalCatalog, canonical_bytes(principals))
         self.workflows = parse_wire(WorkflowCatalog, canonical_bytes(workflows))
         self.fetch_metadata = fetch_metadata
-        if (
-            agent_credentials is not None
-            and agent_credentials.principals.catalog_hash != self.principals.catalog_hash
+        if agent_credentials is not None and (
+            agent_credentials.principals.catalog_hash != self.principals.catalog_hash
+            or agent_credentials.store is not self.store
         ):
-            raise ValueError("controller and agent issuer use different principal catalogs")
+            raise ValueError("controller and agent issuer must share control state and principals")
         self.agent_credentials = agent_credentials
         self.clock = clock or (lambda: int(time.time()))
         self.task_id_factory = task_id_factory or (lambda: "task-" + uuid4().hex)

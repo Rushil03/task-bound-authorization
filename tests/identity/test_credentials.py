@@ -371,3 +371,18 @@ def test_controller_credential_route_authenticates_before_parsing_and_binds_run(
         )
         clock[0] = 102
         assert client.post(path, content=body, headers=headers).status_code == 409
+
+
+@pytest.mark.gate_case("P03-TOKEN-MATRIX")
+def test_controller_rejects_issuer_using_another_control_store(authority, tmp_path):
+    _, _, credentials, _ = authority
+    other_store = ControlStore(tmp_path / "other-control.sqlite")
+    other_store.initialize()
+    with pytest.raises(ValueError, match="share control state"):
+        Controller(
+            store=other_store,
+            principals=credentials.principals,
+            workflows=load_workflow_catalog(Path(__file__).parents[2] / "config/workflows.yaml"),
+            fetch_metadata=lambda *_: None,
+            agent_credentials=credentials,
+        )
