@@ -257,3 +257,27 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - P03-03 lifecycle integration checkpoint (2026-09-23): controller-authenticated transition and run-stop routes now bind path, body and credential run; parsing remains bounded and follows authentication. A synchronized current-state read persists expiry at the immutable deadline. The exact nine-case `P03-LIFECYCLE` gate and CI stage are wired after task provenance, with the contract in `docs/contracts/lifecycle.md`. Clean source gates, CI evidence and independent acceptance remain to be captured after commit. This does not issue agent credentials or implement P04 admission.
 
 - Lifecycle review correction (2026-09-23): independent review identified that retrying an earlier activation after run stop could return an obsolete `ACTIVE` result. The controller now returns refreshed current task state after transition, and terminal-state reads tolerate a later stop timestamp so the refresh does not turn an already committed command into a false conflict. Regression checks cover retry-after-stop and a terminal read with an earlier sampled clock. The previous clean gates on `ddfb3a0` are superseded by this behavioral change.
+
+## P03-03 lifecycle checkpoint acceptance
+
+PR #6 implements durable lifecycle/run-stop state and authenticated control at source `bc2a295536d9a4f3fc3c366acd0914cc2d60d865`. Independent review checked synchronization, stale revision/epoch denial, route binding, and the retry/stop race correction and found no remaining concrete merge blocker. The lead verified clean gates and the retained CI archive. This accepts P03-03 only; credentials, action admission, and full P03 remain IN_PROGRESS.
+
+| Evidence | Verified result / location |
+| --- | --- |
+| Combined local suite | 525 passed; lint/format pass; one upstream Starlette warning |
+| Clean local gates | P01/full 159, P02/full 221, P03/principals 49, P03/metadata 15, P03/task-provenance 72, P03/lifecycle 9; no mandatory skips |
+| Local P01 | `artifacts/verification/bc2a295536d9a4f3fc3c366acd0914cc2d60d865/P01/20260923T154842-f088e0ad/gate.json`; SHA-256 `9aa0c390795280dd67f0bef3e1633bf847bf9f6c04751fef3f7be2a40527fdd0` |
+| Local P02 | `artifacts/verification/bc2a295536d9a4f3fc3c366acd0914cc2d60d865/P02/20260923T154848-89a1c301/gate.json`; SHA-256 `bbf6596cdd3453c407174b0ea75609b5e1d8f8c4fd176ec02f946f177d36b37f` |
+| Local P03/principals | `artifacts/verification/bc2a295536d9a4f3fc3c366acd0914cc2d60d865/P03/20260923T154852-c5c5387c/gate.json`; SHA-256 `fa7b3270b5be1906a5e69f57b0d562b667a1742a5a728cca85ee72d9b5e58770` |
+| Local P03/metadata | `artifacts/verification/bc2a295536d9a4f3fc3c366acd0914cc2d60d865/P03/20260923T154853-3b455b60/gate.json`; SHA-256 `3342095766e9c93ec68fb4dd163d0165d34ae772a3a40f0c13737098fe60cbdc` |
+| Local P03/task-provenance | `artifacts/verification/bc2a295536d9a4f3fc3c366acd0914cc2d60d865/P03/20260923T154853-dbd5e340/gate.json`; SHA-256 `a66873f1ce855fec0259e2693759f494d29d4685b904ba219f84925e51199923` |
+| Local P03/lifecycle | `artifacts/verification/bc2a295536d9a4f3fc3c366acd0914cc2d60d865/P03/20260923T154854-579842c8/gate.json`; SHA-256 `8669bffea65299debc175cdf975ac86fee28d76d91a983109332e8aae6401b58` |
+| Behavioral closure | `e2e59d264ccca8b1041893f0cda27a1061545481ca299efdff5281b4673eebc4` |
+| CI | Run 35884293973: six gates, Compose syntax, pinned image build and 493 container tests PASS |
+| CI test merge | `5d7e733a33c4b646ab463f2e5067bec2bc37cf6e`; same behavioral closure as local implementation |
+| CI gate hashes | P01 `234b4467343cb4f3112538b8ebb5a019a84d0fe2fff0c92615c7ef794ec7a532`; P02 `ed3602a39ddfebcccdd164e9805fd5bb4812a569296c399ba3ab21a87bab0c3c`; P03/principals `61a6bccfa39c3232ee2a696f1c853f4759e0894dfbbbf9e4e47d238cbcdb311a`; P03/metadata `2068b0d7d6c2d8b71b4c2a287ae68a7b41fb7918540b6ceb113ea8a22888bfb7`; P03/task-provenance `805172d277917c2811525a5054c9af66508849f12a7ac5cf0e90c4fa5600814d`; P03/lifecycle `cb2aa6f3ca82c9ecef3a2c2f14d1560cdf8485685e4b4874e96d4152e943f4ef` |
+| Retained archive | Artifact 10761457980; local `artifacts/ci/p03-lifecycle-evidence-bc2a295.zip`; SHA-256 `dfa1abc3b92655fd9fe27d30adedacdec3079e56be57d60409882739409afd2c` |
+| Artifact verification | Download hash matches GitHub; all 45 gate-recorded artifact checksums verified; expires 2026-12-22 |
+| Container image / user | `sha256:f1014200bd335b141f30cf74415fec9d376303c56b323fde95877de3f6ccaf81`; `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04 admission must share the control write transaction; lifecycle reads alone do not grant authority.
