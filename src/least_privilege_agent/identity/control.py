@@ -31,6 +31,7 @@ from least_privilege_agent.contracts.serialization import (
 )
 from least_privilege_agent.identity.catalog import PrincipalCatalog
 from least_privilege_agent.identity.compile import TaskCompilationDenied, compile_task
+from least_privilege_agent.identity.credentials import AgentCredentials, InvalidAgentCredential
 from least_privilege_agent.identity.derivation import ScopeDerivationError, resolve_links
 from least_privilege_agent.identity.initiation import (
     InitiationDenied,
@@ -164,6 +165,18 @@ class TaskCreateResult(VersionedModel):
     expires_at: Epoch
 
 
+class TaskCredentialRequest(VersionedModel):
+    task_id: Identifier
+
+
+class BaselineCredentialRequest(VersionedModel):
+    run_id: Identifier
+
+
+class AgentCredentialResult(VersionedModel):
+    token: str = Field(min_length=1, max_length=MAX_CONTROLLER_TOKEN_BYTES, repr=False)
+
+
 class Controller:
     def __init__(
         self,
@@ -172,6 +185,7 @@ class Controller:
         principals: PrincipalCatalog,
         workflows: WorkflowCatalog,
         fetch_metadata: Callable[[str, MetadataRequest], MetadataResponse],
+        agent_credentials: AgentCredentials | None = None,
         clock=None,
         task_id_factory=None,
     ):
@@ -179,6 +193,12 @@ class Controller:
         self.principals = parse_wire(PrincipalCatalog, canonical_bytes(principals))
         self.workflows = parse_wire(WorkflowCatalog, canonical_bytes(workflows))
         self.fetch_metadata = fetch_metadata
+        if agent_credentials is not None and (
+            agent_credentials.principals.catalog_hash != self.principals.catalog_hash
+            or agent_credentials.store is not self.store
+        ):
+            raise ValueError("controller and agent issuer must share control state and principals")
+        self.agent_credentials = agent_credentials
         self.clock = clock or (lambda: int(time.time()))
         self.task_id_factory = task_id_factory or (lambda: "task-" + uuid4().hex)
 
@@ -252,6 +272,29 @@ class Controller:
         if command.run_id != claims.run_id:
             raise ControlConflict("run is outside credential scope")
         return self.store.stop_run(command, actor=claims.sub, now=self.clock())
+
+    def issue_task_credential(
+        self, claims: ControllerClaims, command: TaskCredentialRequest
+    ) -> AgentCredentialResult:
+        claims = parse_wire(ControllerClaims, canonical_bytes(claims))
+        command = parse_wire(TaskCredentialRequest, canonical_bytes(command))
+        if self.agent_credentials is None:
+            raise ControlCorrupt("agent credential issuer is not configured")
+        run, _ = self.store.lifecycle(command.task_id)
+        if run.run_id != claims.run_id:
+            raise ControlConflict("task is outside credential run")
+        return AgentCredentialResult(token=self.agent_credentials.issue_task(command.task_id))
+
+    def issue_baseline_credential(
+        self, claims: ControllerClaims, command: BaselineCredentialRequest
+    ) -> AgentCredentialResult:
+        claims = parse_wire(ControllerClaims, canonical_bytes(claims))
+        command = parse_wire(BaselineCredentialRequest, canonical_bytes(command))
+        if self.agent_credentials is None:
+            raise ControlCorrupt("agent credential issuer is not configured")
+        if command.run_id != claims.run_id:
+            raise ControlConflict("run is outside credential scope")
+        return AgentCredentialResult(token=self.agent_credentials.issue_baseline(command.run_id))
 
 
 def create_control_app(controller: Controller, credentials: ControllerCredentials) -> FastAPI:
@@ -364,6 +407,46 @@ def create_control_app(controller: Controller, credentials: ControllerCredential
         except ValidationError, WireError:
             return response({"status": "invalid_request"}, 422)
         except ControlConflict, LifecycleDenied:
+            return response({"status": "conflict"}, 409)
+        except ControlCorrupt:
+            return response({"status": "control_unavailable"}, 503)
+        except Exception:
+            return response({"status": "outcome_unknown", "do_not_retry_as_new_command": True}, 503)
+
+    @app.post("/v1/control/credentials/task")
+    async def issue_task_credential(request: Request):
+        try:
+            claims = authenticate(request)
+            command = await parse_command(request, TaskCredentialRequest)
+            result = await run_in_threadpool(controller.issue_task_credential, claims, command)
+            return response(result)
+        except InvalidControllerCredential:
+            return response({"status": "invalid_credential"}, 401)
+        except ControlRequestError as exc:
+            return response({"status": exc.status}, exc.code)
+        except ValidationError, WireError:
+            return response({"status": "invalid_request"}, 422)
+        except ControlConflict, InvalidAgentCredential:
+            return response({"status": "conflict"}, 409)
+        except ControlCorrupt:
+            return response({"status": "control_unavailable"}, 503)
+        except Exception:
+            return response({"status": "outcome_unknown", "do_not_retry_as_new_command": True}, 503)
+
+    @app.post("/v1/control/credentials/baseline")
+    async def issue_baseline_credential(request: Request):
+        try:
+            claims = authenticate(request)
+            command = await parse_command(request, BaselineCredentialRequest)
+            result = await run_in_threadpool(controller.issue_baseline_credential, claims, command)
+            return response(result)
+        except InvalidControllerCredential:
+            return response({"status": "invalid_credential"}, 401)
+        except ControlRequestError as exc:
+            return response({"status": exc.status}, exc.code)
+        except ValidationError, WireError:
+            return response({"status": "invalid_request"}, 422)
+        except ControlConflict, InvalidAgentCredential:
             return response({"status": "conflict"}, 409)
         except ControlCorrupt:
             return response({"status": "control_unavailable"}, 503)
