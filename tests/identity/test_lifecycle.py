@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from least_privilege_agent.contracts.serialization import canonical_bytes
 from least_privilege_agent.identity.lifecycle import (
     LifecycleDenied,
     RunStop,
@@ -16,6 +17,10 @@ from least_privilege_agent.identity.workflows import load_workflow_catalog
 from least_privilege_agent.tools.database import Database
 from least_privilege_agent.tools.models import load_fixture
 from tests.identity.test_compile import compile_example
+from tests.identity.test_control import controller_token
+
+pytestmark = pytest.mark.gate_case("P03-LIFECYCLE")
+pytest_plugins = ["tests.identity.test_control"]
 
 
 def initial():
@@ -153,3 +158,89 @@ def test_run_stop_atomically_revokes_task_and_prevents_creation(stored):
         )
     with pytest.raises(ControlConflict):
         store.create("create-2", bundle)
+
+
+def test_current_state_persists_expiry_and_blocks_reactivation(stored):
+    store, bundle = stored
+    _, early = store.lifecycle_at(bundle.task.task_id, now=699)
+    assert early.status == "CREATED"
+    _, expired = store.lifecycle_at(bundle.task.task_id, now=700)
+    assert expired.status == "EXPIRED" and expired.revocation_epoch == 1
+    assert ControlStore(store.path).lifecycle(bundle.task.task_id)[1] == expired
+    with pytest.raises(LifecycleDenied):
+        store.transition(
+            TaskTransition(
+                command_id="late-activate",
+                task_id=bundle.task.task_id,
+                target="ACTIVE",
+                expected_revision=1,
+                expected_epoch=1,
+            ),
+            actor="controller-1",
+            now=701,
+        )
+
+
+def test_authenticated_lifecycle_routes_bind_task_and_run(system):
+    client, store, _ = system
+    token = controller_token()
+    headers = {"authorization": "Bearer " + token, "content-type": "application/json"}
+    created = client.post(
+        "/v1/control/tasks",
+        content=canonical_bytes(
+            {
+                "schema_version": 1,
+                "command_id": "create-lifecycle",
+                "workflow_id": "support_resolution",
+                "source_request": "ticket:support-001",
+            }
+        ),
+        headers=headers,
+    )
+    assert created.status_code == 201
+    task_id = created.json()["task_id"]
+    activate = {
+        "command_id": "activate-api",
+        "task_id": task_id,
+        "target": "ACTIVE",
+        "expected_revision": 0,
+        "expected_epoch": 0,
+    }
+    path = f"/v1/control/tasks/{task_id}/transition"
+    assert client.post(path, content=canonical_bytes(activate)).status_code == 401
+    assert client.post(path, content=b"invalid", headers=headers).status_code == 422
+    other = {**headers, "authorization": "Bearer " + controller_token("run-invoice_review")}
+    assert client.post(path, content=canonical_bytes(activate), headers=other).status_code == 409
+    assert (
+        client.post(
+            "/v1/control/tasks/other/transition", content=canonical_bytes(activate), headers=headers
+        ).status_code
+        == 409
+    )
+    active = client.post(path, content=canonical_bytes(activate), headers=headers)
+    assert active.status_code == 200 and active.json()["status"] == "ACTIVE"
+    assert (
+        client.post(path, content=canonical_bytes(activate), headers=headers).json()
+        == active.json()
+    )
+    stop = {
+        "command_id": "stop-api",
+        "run_id": "run-support_resolution",
+        "expected_revision": 0,
+        "expected_epoch": 0,
+    }
+    stop_path = "/v1/control/runs/run-support_resolution/stop"
+    assert client.post(stop_path, content=canonical_bytes(stop), headers=other).status_code == 409
+    result = client.post(stop_path, content=canonical_bytes(stop), headers=headers)
+    assert result.status_code == 200 and result.json()["active"] is False
+    assert store.lifecycle(task_id)[1].status == "REVOKED"
+    assert (
+        client.post(stop_path, content=canonical_bytes(stop), headers=headers).json()
+        == result.json()
+    )
+    assert (
+        client.post(
+            "/v1/control/tasks", content=created.request.content, headers=headers
+        ).status_code
+        == 409
+    )

@@ -37,6 +37,13 @@ from least_privilege_agent.identity.initiation import (
     WorkflowStartRule,
     authorize_initiation,
 )
+from least_privilege_agent.identity.lifecycle import (
+    LifecycleDenied,
+    RunLifecycle,
+    RunStop,
+    TaskLifecycle,
+    TaskTransition,
+)
 from least_privilege_agent.identity.store import ControlConflict, ControlCorrupt, ControlStore
 from least_privilege_agent.identity.workflows import WorkflowCatalog, WorkflowCatalogError
 
@@ -46,6 +53,13 @@ MAX_CONTROLLER_LIFETIME = 300
 
 class InvalidControllerCredential(ValueError):
     pass
+
+
+class ControlRequestError(ValueError):
+    def __init__(self, status: str, code: int):
+        super().__init__(status)
+        self.status = status
+        self.code = code
 
 
 class ControllerClaims(StrictModel):
@@ -222,6 +236,21 @@ class Controller:
             expires_at=prior.task.expires_at,
         )
 
+    def transition(self, claims: ControllerClaims, command: TaskTransition) -> TaskLifecycle:
+        claims = parse_wire(ControllerClaims, canonical_bytes(claims))
+        command = parse_wire(TaskTransition, canonical_bytes(command))
+        run, state = self.store.lifecycle(command.task_id)
+        if run.run_id != claims.run_id or state.run_id != claims.run_id:
+            raise ControlConflict("task is outside credential run")
+        return self.store.transition(command, actor=claims.sub, now=self.clock())
+
+    def stop_run(self, claims: ControllerClaims, command: RunStop) -> RunLifecycle:
+        claims = parse_wire(ControllerClaims, canonical_bytes(claims))
+        command = parse_wire(RunStop, canonical_bytes(command))
+        if command.run_id != claims.run_id:
+            raise ControlConflict("run is outside credential scope")
+        return self.store.stop_run(command, actor=claims.sub, now=self.clock())
+
 
 def create_control_app(controller: Controller, credentials: ControllerCredentials) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -234,43 +263,51 @@ def create_control_app(controller: Controller, credentials: ControllerCredential
             headers={"Cache-Control": "no-store"},
         )
 
+    def authenticate(request: Request) -> ControllerClaims:
+        values = request.headers.getlist("authorization")
+        if len(values) != 1:
+            raise InvalidControllerCredential("invalid controller credential")
+        parts = values[0].split(" ")
+        if len(parts) != 2 or parts[0].lower() != "bearer":
+            raise InvalidControllerCredential("invalid controller credential")
+        return credentials.authenticate(parts[1])
+
+    async def parse_command(request: Request, model):
+        if request.headers.getlist("content-type") != ["application/json"]:
+            raise ControlRequestError("unsupported_media_type", 415)
+        if request.headers.getlist("content-encoding"):
+            raise ControlRequestError("unsupported_content_encoding", 415)
+        lengths = request.headers.getlist("content-length")
+        if len(lengths) > 1 or (
+            lengths
+            and (
+                not lengths[0].isascii()
+                or not lengths[0].isdigit()
+                or len(lengths[0]) > 5
+                or int(lengths[0]) > MAX_WIRE_BYTES
+            )
+        ):
+            raise ControlRequestError("invalid_length", 400)
+        raw = bytearray()
+        async for chunk in request.stream():
+            if len(raw) + len(chunk) > MAX_WIRE_BYTES:
+                raise ControlRequestError("request_too_large", 413)
+            raw.extend(chunk)
+        if lengths and int(lengths[0]) != len(raw):
+            raise ControlRequestError("invalid_length", 400)
+        return parse_wire(model, bytes(raw))
+
     @app.post("/v1/control/tasks")
     async def create_task(request: Request):
         try:
-            values = request.headers.getlist("authorization")
-            if len(values) != 1:
-                raise InvalidControllerCredential("invalid controller credential")
-            parts = values[0].split(" ")
-            if len(parts) != 2 or parts[0].lower() != "bearer":
-                raise InvalidControllerCredential("invalid controller credential")
-            claims = credentials.authenticate(parts[1])
-            if request.headers.getlist("content-type") != ["application/json"]:
-                return response({"status": "unsupported_media_type"}, 415)
-            if request.headers.getlist("content-encoding"):
-                return response({"status": "unsupported_content_encoding"}, 415)
-            lengths = request.headers.getlist("content-length")
-            if len(lengths) > 1 or (
-                lengths
-                and (
-                    not lengths[0].isascii()
-                    or not lengths[0].isdigit()
-                    or len(lengths[0]) > 5
-                    or int(lengths[0]) > MAX_WIRE_BYTES
-                )
-            ):
-                return response({"status": "invalid_length"}, 400)
-            raw = bytearray()
-            async for chunk in request.stream():
-                if len(raw) + len(chunk) > MAX_WIRE_BYTES:
-                    return response({"status": "request_too_large"}, 413)
-                raw.extend(chunk)
-            if lengths and int(lengths[0]) != len(raw):
-                return response({"status": "invalid_length"}, 400)
-            command = parse_wire(TaskCreateCommand, bytes(raw))
+            claims = authenticate(request)
+            command = await parse_command(request, TaskCreateCommand)
             result = await run_in_threadpool(controller.create, claims, command)
             return response(result, 201)
         except InvalidControllerCredential:
             return response({"status": "invalid_credential"}, 401)
+        except ControlRequestError as exc:
+            return response({"status": exc.status}, exc.code)
         except ValidationError, WireError:
             return response({"status": "invalid_request"}, 422)
         except (
@@ -279,7 +316,52 @@ def create_control_app(controller: Controller, credentials: ControllerCredential
             TaskCompilationDenied,
             ScopeDerivationError,
             WorkflowCatalogError,
+            LifecycleDenied,
         ):
+            return response({"status": "conflict"}, 409)
+        except ControlCorrupt:
+            return response({"status": "control_unavailable"}, 503)
+        except Exception:
+            return response({"status": "outcome_unknown", "do_not_retry_as_new_command": True}, 503)
+
+    @app.post("/v1/control/tasks/{task_id}/transition")
+    async def transition_task(request: Request, task_id: str):
+        try:
+            claims = authenticate(request)
+            command = await parse_command(request, TaskTransition)
+            if command.task_id != task_id:
+                raise ControlConflict("path and command task disagree")
+            result = await run_in_threadpool(controller.transition, claims, command)
+            return response(result)
+        except InvalidControllerCredential:
+            return response({"status": "invalid_credential"}, 401)
+        except ControlRequestError as exc:
+            return response({"status": exc.status}, exc.code)
+        except ValidationError, WireError:
+            return response({"status": "invalid_request"}, 422)
+        except ControlConflict, LifecycleDenied:
+            return response({"status": "conflict"}, 409)
+        except ControlCorrupt:
+            return response({"status": "control_unavailable"}, 503)
+        except Exception:
+            return response({"status": "outcome_unknown", "do_not_retry_as_new_command": True}, 503)
+
+    @app.post("/v1/control/runs/{run_id}/stop")
+    async def stop_run(request: Request, run_id: str):
+        try:
+            claims = authenticate(request)
+            command = await parse_command(request, RunStop)
+            if command.run_id != run_id:
+                raise ControlConflict("path and command run disagree")
+            result = await run_in_threadpool(controller.stop_run, claims, command)
+            return response(result)
+        except InvalidControllerCredential:
+            return response({"status": "invalid_credential"}, 401)
+        except ControlRequestError as exc:
+            return response({"status": exc.status}, exc.code)
+        except ValidationError, WireError:
+            return response({"status": "invalid_request"}, 422)
+        except ControlConflict, LifecycleDenied:
             return response({"status": "conflict"}, 409)
         except ControlCorrupt:
             return response({"status": "control_unavailable"}, 503)

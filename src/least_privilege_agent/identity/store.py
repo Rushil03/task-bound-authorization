@@ -12,6 +12,7 @@ from least_privilege_agent.contracts.serialization import canonical_bytes, diges
 from least_privilege_agent.identity.compile import CompiledTask
 from least_privilege_agent.identity.initiation import ScheduledTask
 from least_privilege_agent.identity.lifecycle import (
+    LifecycleDenied,
     RunLifecycle,
     RunStop,
     TaskLifecycle,
@@ -241,6 +242,48 @@ class ControlStore:
                 "SELECT * FROM run_states WHERE run_id=?", (task_row["run_id"],)
             ).fetchone()
         return self._state(run_row, RunLifecycle), self._state(task_row, TaskLifecycle)
+
+    def lifecycle_at(
+        self, task_id: Identifier, *, now: Epoch
+    ) -> tuple[RunLifecycle, TaskLifecycle]:
+        """Persist expiry under the control write lock before reporting current state.
+
+        A later action admission must perform this check inside its own shared
+        control transaction; this read method alone does not reserve authority.
+        """
+        task_id = TypeAdapter(Identifier).validate_python(task_id, strict=True)
+        now = TypeAdapter(Epoch).validate_python(now, strict=True)
+        with self.transaction() as connection:
+            task_row = connection.execute(
+                "SELECT * FROM tasks WHERE task_id=?", (task_id,)
+            ).fetchone()
+            if task_row is None:
+                raise ControlConflict("unknown task")
+            bundle = self._load_bundle(task_row)
+            state_row = connection.execute(
+                "SELECT * FROM task_states WHERE task_id=?", (task_id,)
+            ).fetchone()
+            run_row = connection.execute(
+                "SELECT * FROM run_states WHERE run_id=?", (bundle.task.run_id,)
+            ).fetchone()
+            state = self._state(state_row, TaskLifecycle)
+            run = self._state(run_row, RunLifecycle)
+            if now < state.updated_at or now < bundle.task.created_at:
+                raise LifecycleDenied("trusted clock moved before task state")
+            if state.status in ("CREATED", "ACTIVE") and now >= bundle.task.expires_at:
+                state = transition_task(
+                    state,
+                    "EXPIRED",
+                    now=now,
+                    created_at=bundle.task.created_at,
+                    expires_at=bundle.task.expires_at,
+                    run_active=run.active,
+                )
+                connection.execute(
+                    "UPDATE task_states SET payload=?,payload_digest=? WHERE task_id=?",
+                    (canonical_bytes(state), digest(state), task_id),
+                )
+        return run, state
 
     def transition(
         self, command: TaskTransition, *, actor: Identifier, now: Epoch
