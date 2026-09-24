@@ -554,3 +554,19 @@ PR #18 persists digest-linked operation transitions and an unresolved-run barrie
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/recovery-state is a component gate; full P04 remains unimplemented.
 
 - P04 authenticated tool-dispatch component (2026-09-24, IN REVIEW): the gateway now issues run-bound, short-lived service credentials from a gateway-only signing key and sends the admitted immutable intent to the P02 service after committing IN_FLIGHT. HTTP requests have an explicit finite timeout, bounded receipt parsing and disabled redirects. A matching terminal receipt settles the original operation. A missing or ambiguous response retains UNKNOWN and its admission barrier; reconciliation uses authenticated receipt lookup and the tool service's atomic seal for never-attempted IDs. Restart scanning reconciles durable IN_FLIGHT/UNKNOWN states without re-execution. The focused gate exercises real authenticated P02 routes, lost replies after commit, truthful seal, wrong binding, restart, rejected credentials and an unresolved durable tool attempt. This component does not authorize protected result release, configure production transport topology or secrets, or finish P04.
+
+## P04 authenticated tool-dispatch component checkpoint acceptance
+
+PR #19 adds authenticated same-operation dispatch and recovery at behavioral source `e3f7ec03d75645431336aafbb83a6c2b3e7c19b6`. The checked workflow uses PR test-merge source `a4e11a5d0b6bf49298b3a7308c4c633165935cf5`. Seven focused cases cover committed write with lost response, atomic no-attempt seal, wrong receipt binding, restart recovery without resubmission, rejected service credentials, and unresolved durable attempts. This accepts only the tool-dispatch component; release authorization, production transport wiring and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 741 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full, and all prior P04 component gates through recovery-state passed before P04/tool-dispatch; no mandatory skips |
+| Local P04/tool-dispatch | `artifacts/verification/e3f7ec03d75645431336aafbb83a6c2b3e7c19b6/P04/20260924T152922-791062ec/gate.json`; SHA-256 `96a7bcdc682f31b937015f5e9b550568551eba695e5bbb90d3a3739525a88afa` |
+| CI run | Phase verification #82: SUCCESS; twenty gate records, topology declaration, container build/test |
+| CI P04/tool-dispatch gate | 7 passed, 0 failed/skipped |
+| Retained archive | Artifact 10816133735; local `artifacts/ci/p04-tool-dispatch-evidence-e3f7ec0.zip`; SHA-256 `4b3ca2c7f71f89f6a2e2428b52028076de9187a56a50f3dda5ffa1870bdc6af3`; all 101 gate-recorded checksums verified |
+| Container test | 709 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/tool-dispatch is a component gate; full P04 remains unimplemented.
