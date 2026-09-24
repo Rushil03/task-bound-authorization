@@ -528,6 +528,15 @@ cases:
     - tests/identity/test_projection.py::test_each_authored_action_has_a_current_projection[employee_onboarding-employee:001-requests1]
     - tests/identity/test_projection.py::test_each_authored_action_has_a_current_projection[invoice_review-invoice:001-requests2]
     - tests/identity/test_projection.py::test_each_authored_action_has_a_current_projection[it_access_request-ticket:access-002-requests3]
+  P04-STATE-LOCKS:
+    selectors:
+    - tests/identity/test_admission_state.py
+    expected_nodes:
+    - tests/identity/test_admission_state.py::test_locked_snapshot_selects_current_task_and_business_versions
+    - tests/identity/test_admission_state.py::test_control_and_business_writers_wait_for_locked_snapshot
+    - tests/identity/test_admission_state.py::test_expiry_is_sampled_after_waiting_for_business_lock
+    - tests/identity/test_admission_state.py::test_expiry_during_locked_work_rolls_back
+    - tests/identity/test_admission_state.py::test_control_commit_precedes_business_lock_release
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1053,6 +1062,7 @@ phases:
       - P04-REAL-METADATA
       - P04-RELEASE
       - P04-RISK
+      - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
     risk-catalog:
@@ -1084,6 +1094,21 @@ phases:
         - check
         - src/least_privilege_agent/policy
         - tests/identity/test_projection.py
+      required_artifacts: []
+    state-locks:
+      implemented: true
+      requires:
+      - P04:projection
+      cases:
+      - P04-STATE-LOCKS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/identity/store.py
+        - src/least_privilege_agent/policy
+        - tests/identity/test_admission_state.py
       required_artifacts: []
   P05:
     full:

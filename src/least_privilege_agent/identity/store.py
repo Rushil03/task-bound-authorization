@@ -259,41 +259,48 @@ class ControlStore:
         A later action admission must perform this check inside its own shared
         control transaction; this read method alone does not reserve authority.
         """
+        with self.transaction() as connection:
+            _, run, state = self.current_task_in(connection, task_id, now=now)
+        return run, state
+
+    def current_task_in(
+        self, connection: sqlite3.Connection, task_id: Identifier, *, now: Epoch
+    ) -> tuple[CompiledTask, RunLifecycle, TaskLifecycle]:
+        """Read a verified task and current state inside a caller-held transaction."""
+        if not connection.in_transaction:
+            raise ValueError("current task requires a control transaction")
         task_id = TypeAdapter(Identifier).validate_python(task_id, strict=True)
         now = TypeAdapter(Epoch).validate_python(now, strict=True)
-        with self.transaction() as connection:
-            task_row = connection.execute(
-                "SELECT * FROM tasks WHERE task_id=?", (task_id,)
-            ).fetchone()
-            if task_row is None:
-                raise ControlConflict("unknown task")
-            bundle = self._load_bundle(task_row)
-            state_row = connection.execute(
-                "SELECT * FROM task_states WHERE task_id=?", (task_id,)
-            ).fetchone()
-            run_row = connection.execute(
-                "SELECT * FROM run_states WHERE run_id=?", (bundle.task.run_id,)
-            ).fetchone()
-            state = self._state(state_row, TaskLifecycle)
-            run = self._state(run_row, RunLifecycle)
-            if state.status in ("CREATED", "ACTIVE") and (
-                now < state.updated_at or now < bundle.task.created_at
-            ):
-                raise LifecycleDenied("trusted clock moved before task state")
-            if state.status in ("CREATED", "ACTIVE") and now >= bundle.task.expires_at:
-                state = transition_task(
-                    state,
-                    "EXPIRED",
-                    now=now,
-                    created_at=bundle.task.created_at,
-                    expires_at=bundle.task.expires_at,
-                    run_active=run.active,
-                )
-                connection.execute(
-                    "UPDATE task_states SET payload=?,payload_digest=? WHERE task_id=?",
-                    (canonical_bytes(state), digest(state), task_id),
-                )
-        return run, state
+        task_row = connection.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone()
+        if task_row is None:
+            raise ControlConflict("unknown task")
+        bundle = self._load_bundle(task_row)
+        state_row = connection.execute(
+            "SELECT * FROM task_states WHERE task_id=?", (task_id,)
+        ).fetchone()
+        run_row = connection.execute(
+            "SELECT * FROM run_states WHERE run_id=?", (bundle.task.run_id,)
+        ).fetchone()
+        state = self._state(state_row, TaskLifecycle)
+        run = self._state(run_row, RunLifecycle)
+        if state.status in ("CREATED", "ACTIVE") and (
+            now < state.updated_at or now < bundle.task.created_at
+        ):
+            raise LifecycleDenied("trusted clock moved before task state")
+        if state.status in ("CREATED", "ACTIVE") and now >= bundle.task.expires_at:
+            state = transition_task(
+                state,
+                "EXPIRED",
+                now=now,
+                created_at=bundle.task.created_at,
+                expires_at=bundle.task.expires_at,
+                run_active=run.active,
+            )
+            connection.execute(
+                "UPDATE task_states SET payload=?,payload_digest=? WHERE task_id=?",
+                (canonical_bytes(state), digest(state), task_id),
+            )
+        return bundle, run, state
 
     def transition(
         self, command: TaskTransition, *, actor: Identifier, now: Epoch
