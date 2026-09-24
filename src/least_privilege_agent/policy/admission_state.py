@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from least_privilege_agent.contracts.base import Epoch, Identifier
 from least_privilege_agent.contracts.metadata import MetadataRequest, MetadataResponse
 from least_privilege_agent.identity.compile import CompiledTask
+from least_privilege_agent.identity.credentials import AgentCredentials, TaskClaims
 from least_privilege_agent.identity.lifecycle import RunLifecycle, TaskLifecycle
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.identity.versions import CurrentScope, current_scope
@@ -29,6 +30,7 @@ class LockedTaskAction:
     metadata: MetadataResponse
     scope: CurrentScope
     projection: ActionProjection
+    claims: TaskClaims | None
 
 
 @contextmanager
@@ -38,7 +40,9 @@ def locked_task_action(
     task_id: Identifier,
     action,
     *,
-    clock: Callable[[], Epoch],
+    clock: Callable[[], Epoch] | None = None,
+    credentials: AgentCredentials | None = None,
+    token: str | None = None,
 ) -> Iterator[LockedTaskAction]:
     """Hold control then business write locks while checking current action scope.
 
@@ -48,6 +52,14 @@ def locked_task_action(
     """
     if control.path.resolve() == business.path.resolve():
         raise ValueError("control and business stores must be separate files")
+    if (credentials is None) != (token is None):
+        raise ValueError("credential and token must be supplied together")
+    if credentials is not None:
+        if clock is not None or credentials.store.path.resolve() != control.path.resolve():
+            raise ValueError("credential authority must use the locked control store and clock")
+        clock = credentials.clock
+    if clock is None:
+        raise ValueError("trusted clock is required")
     with (
         closing(control.connect()) as control_connection,
         business.connect() as business_connection,
@@ -72,6 +84,11 @@ def locked_task_action(
             metadata = business.metadata_in(business_connection, bundle.task.run_id, request)
             scope = current_scope(bundle, metadata)
             projection = project_task_action(bundle, metadata, action)
+            claims = (
+                credentials.validate_task_in(token, control_connection, bundle.task.task_id)
+                if credentials is not None
+                else None
+            )
             yield LockedTaskAction(
                 control_connection=control_connection,
                 bundle=bundle,
@@ -81,9 +98,13 @@ def locked_task_action(
                 metadata=metadata,
                 scope=scope,
                 projection=projection,
+                claims=claims,
             )
-            if not now <= clock() < bundle.task.expires_at:
+            final_now = clock()
+            if not now <= final_now < bundle.task.expires_at:
                 raise TaskUnavailable("task authority ended while holding the locks")
+            if credentials is not None:
+                credentials.validate_task_in(token, control_connection, bundle.task.task_id)
             # A later decision write in the control store must be durable
             # before another business writer can advance these versions.
             control_connection.execute("COMMIT")
