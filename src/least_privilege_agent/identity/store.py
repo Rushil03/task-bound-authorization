@@ -146,6 +146,20 @@ class ControlStore:
                     intent_payload BLOB NOT NULL,
                     intent_digest TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS operation_states (
+                    operation_id TEXT PRIMARY KEY REFERENCES admissions(operation_id),
+                    run_id TEXT NOT NULL REFERENCES runs(run_id),
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS operation_state_events (
+                    operation_id TEXT NOT NULL REFERENCES admissions(operation_id),
+                    revision INTEGER NOT NULL,
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL,
+                    previous_digest TEXT,
+                    PRIMARY KEY(operation_id, revision)
+                );
                 CREATE TRIGGER IF NOT EXISTS runs_no_update BEFORE UPDATE ON runs
                     BEGIN SELECT RAISE(ABORT, 'immutable run snapshot'); END;
                 CREATE TRIGGER IF NOT EXISTS runs_no_delete BEFORE DELETE ON runs
@@ -178,6 +192,12 @@ class ControlStore:
                     BEGIN SELECT RAISE(ABORT, 'immutable admission'); END;
                 CREATE TRIGGER IF NOT EXISTS admissions_no_delete BEFORE DELETE ON admissions
                     BEGIN SELECT RAISE(ABORT, 'immutable admission'); END;
+                CREATE TRIGGER IF NOT EXISTS operation_state_events_no_update
+                    BEFORE UPDATE ON operation_state_events
+                    BEGIN SELECT RAISE(ABORT, 'immutable operation event'); END;
+                CREATE TRIGGER IF NOT EXISTS operation_state_events_no_delete
+                    BEFORE DELETE ON operation_state_events
+                    BEGIN SELECT RAISE(ABORT, 'immutable operation event'); END;
                 """
             )
 

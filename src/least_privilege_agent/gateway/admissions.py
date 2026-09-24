@@ -9,6 +9,7 @@ from least_privilege_agent.contracts.base import Identifier
 from least_privilege_agent.contracts.protocol import Decision, OperationIntent, Reservation
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 from least_privilege_agent.gateway.proposals import lookup_in
+from least_privilege_agent.gateway.recovery_state import initialize_pending_in
 
 
 class AdmissionConflict(ValueError):
@@ -128,4 +129,5 @@ def record_admission_in(
         )
     except sqlite3.IntegrityError as error:
         raise AdmissionConflict("operation, decision or attempt already recorded") from error
+    initialize_pending_in(connection, intent)
     return lookup_admission_in(connection, proposal.operation_id)

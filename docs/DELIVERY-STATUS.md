@@ -532,3 +532,7 @@ PR #17 atomically persists a budget reservation, LOW/MEDIUM ALLOW decision and i
 | Container test / image | 694 passed; `sha256:927c03e27c2baf94c57be30d5d9adccf45b7ac2300ca3ba327b5dcc52b9d7367`; user `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/low-medium-admission is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #17 merged expected head `fe1dae4c57ae459d82eb425c4268430649999649` at `15255610549c226ffbbde3c0bd9edb5f6328f146`. Started `work/p04-recovery-state` from merged main. LOW/MEDIUM durable admission is DONE as a bounded component; dispatch and full P04 remain IN_PROGRESS.
+
+- P04 recovery-state checkpoint (2026-09-24): each admitted intent now creates PENDING state and an append-only first event in the admission transaction. IN_FLIGHT must be recorded before dispatch; uncertain outcomes remain UNKNOWN and block new admissions for the run. A matching terminal receipt clears the barrier. A state/event digest chain is verified on read; missing or tampered state fails closed. Seven focused cases include a real synthetic P02 tool receipt. Full-suite review found and fixed a recovery-test fixture collision before acceptance. The component does not yet send authenticated tool HTTP requests, seal never-attempted operations, reconcile on restart, or authorize result release.
