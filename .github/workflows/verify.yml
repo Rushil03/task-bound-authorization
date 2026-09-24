@@ -59,6 +59,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=proposal-ledger
       - name: Verify P04 authenticated proposal construction
         run: make verify-phase PHASE=P04 STAGE=proposal-construction
+      - name: Verify P04 cumulative budget reservations
+        run: make verify-phase PHASE=P04 STAGE=budget-reservations
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

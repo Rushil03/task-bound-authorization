@@ -1,0 +1,7 @@
+# Cumulative task budget reservations
+
+`reserve_task_budget_in` is an internal P04 transaction component. It requires a caller-held control write transaction and a recorded, digest-verified task proposal. The future admission path must also hold the business-state lock, repeat final authority/version/risk checks, and persist a decision and execution intent in the **same** control commit. A reservation by itself is neither an ALLOW decision nor a tool-dispatch grant.
+
+For a new operation the component checks the current task/run lifecycle and epochs, derives the reservation from the immutable proposal, and counts all prior immutable reservations for that task. It enforces cumulative distinct selected records, maximum returned bytes, mutations, and messages against the compiled task limits. A replay of the same operation returns its original reservation without charging again, including after task completion; this is only a recovery handle. New keys after completion fail. A failed or rolled-back transaction adds no reservation.
+
+The control database makes reservation rows immutable and links them to unique proposal operation IDs. Reads verify row digests and proposal associations. Conservatively held reservations are not released on an uncertain outcome. Disclosure bytes at response release are a separate budget, still unimplemented. Baseline modes and full P04 admission remain unimplemented.

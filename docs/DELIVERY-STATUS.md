@@ -472,3 +472,7 @@ PR #14 binds a new immutable proposal to an authenticated task and locked curren
 | Container test / image | 563 passed; `sha256:0fae57f2cfab8a08812788231c8c3b000c31a63d9d823ae2d4cedbe8be81c54b`; user `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/proposal-construction is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #14 merged expected head `19cefdb815200a8def1eee833ed1638cb01712bc` at `cc8043b9f1280f68584b995dad48745c6328c051`. Started `work/p04-budget-reservations` from merged main. Proposal construction is DONE as a bounded component; final P04 admission remains IN_PROGRESS.
+
+- P04 budget-reservations checkpoint (2026-09-24): the control database now stores immutable per-operation reservations linked to proposals. Inside a caller-held transaction, the component checks current task/run lifecycle and epochs, derives conservative record/output/mutation/message reservations, and enforces cumulative task limits across operations. Matching retries do not charge again; new keys after completion fail. This component does not independently validate current business versions or grant execution. The final admission path still must combine current scope, risk, budget reservation, decision, and intent in one synchronized commit.
