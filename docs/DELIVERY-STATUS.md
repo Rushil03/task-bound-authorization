@@ -343,3 +343,7 @@ PR #8 completes the P03 version-refresh component and full identity/task-registr
 | Container image / user | `sha256:22a75dc68e8f8c90d8337811bb13116a940735890a2f3e9193d8cda3d138df1c`; `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04's real admission and release gates are not satisfied by P03 token or metadata checks.
+
+- Section transition (2026-09-23): PR #8 merged expected head `b5601dbafaeb5722df47e49ab6e9d432007be368` at `2eb7d5c8a82756dae518bd16d46e2ca3f6a81cb8`. Started `work/p04-policy` from merged main. P03 identity/task registry is DONE within the verified boundary; P04 policy and gateway remain IN_PROGRESS.
+
+- P04-01 risk-policy design checkpoint (2026-09-23): decision record `0003-risk-policy.md` enumerates all 25 actions, four sensitivities, no double-counting for invoice approval/ordinary role grants/deletion, hard-denial precedence, and disabled bulk/near-budget modifiers for the authored workflows. This is a candidate requiring independent review, strict policy loading, an exhaustive truth table, and legitimate-workflow tests before the P04 risk gate can pass.
