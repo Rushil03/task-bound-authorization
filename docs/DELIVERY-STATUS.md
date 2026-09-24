@@ -456,3 +456,19 @@ PR #13 persists immutable, digest-checked per-principal idempotency proposals at
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/proposal-ledger is a component gate; full P04 remains unimplemented.
 
 - P04 proposal-construction checkpoint (2026-09-23): an authenticated task caller can create an immutable proposal from current locked task and business metadata. Matching retries return the original operation and preconditions before metadata refresh; changed action or output limit conflicts. New keys require current active task authority, matching projected fields and resource versions, and an output cap within the task limit. This constructs proposal evidence only: risk decisions, budgets, durable execution intent, approval, dispatch and release remain unimplemented. The exact `P04/proposal-construction` component gate and CI step track this boundary.
+
+## P04 proposal-construction component checkpoint acceptance
+
+PR #14 binds a new immutable proposal to an authenticated task and locked current metadata at behavioral source `0f320779545bdf1c714aaaadca81fdafcccf81c4`. Its seven focused cases cover current versions, retry stability, changed content, ended task authority, invalid credentials, wrong target and output cap. This accepts proposal construction only; durable decision/intent, budget reservation, approval, dispatch/recovery, release and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 704 passed; Ruff check and format passed |
+| Clean local gates | P01/full 159, P02/full 221, P03/full 177, P04/risk-catalog 113, P04/projection 12, P04/state-locks 5, P04/locked-credentials 5, P04/proposal-ledger 5, P04/proposal-construction 7; no mandatory skips |
+| Local P04/proposal-construction | `artifacts/verification/0f320779545bdf1c714aaaadca81fdafcccf81c4/P04/20260924T065604-f520dc52/gate.json`; SHA-256 `318ae1aec2f6010aa9b3560a9b3026dcbfcf84aa792785fce9a5b21638ddbe13` |
+| CI run | Phase verification #65: SUCCESS; fifteen gate stages, topology check, container build/test |
+| CI P04/proposal-construction gate | 7 passed, 0 failed/skipped; source was GitHub PR merge commit `7ae03bc24142cd24b5237cba96060693f3bc12b2` |
+| Retained archive | Artifact 10794157666; local `artifacts/ci/p04-proposal-construction-evidence-0f32077.zip`; SHA-256 `f1801474a011cadfbf7c473d2017814d1837993251e74abaa655b91fa642f653`; all 86 gate-recorded checksums verified |
+| Container test / image | 563 passed; `sha256:0fae57f2cfab8a08812788231c8c3b000c31a63d9d823ae2d4cedbe8be81c54b`; user `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/proposal-construction is a component gate; full P04 remains unimplemented.
