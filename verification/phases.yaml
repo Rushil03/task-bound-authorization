@@ -546,6 +546,15 @@ cases:
     - tests/identity/test_locked_credentials.py::test_completion_after_early_validation_cannot_enter_locked_context
     - tests/identity/test_locked_credentials.py::test_token_expiry_during_business_lock_wait_is_denied
     - tests/identity/test_locked_credentials.py::test_token_expiry_before_control_commit_rolls_back
+  P04-PROPOSAL-LEDGER:
+    selectors:
+    - tests/gateway/test_proposals.py
+    expected_nodes:
+    - tests/gateway/test_proposals.py::test_matching_retry_reuses_original_versions_and_operation_after_restart
+    - tests/gateway/test_proposals.py::test_changed_content_and_operation_collision_fail_without_replacement
+    - tests/gateway/test_proposals.py::test_record_requires_transaction_and_rolls_back_with_caller
+    - tests/gateway/test_proposals.py::test_immutable_row_and_tampered_digest_fail_closed
+    - tests/gateway/test_proposals.py::test_concurrent_same_key_has_one_immutable_winner
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1072,6 +1081,7 @@ phases:
       - P04-RELEASE
       - P04-RISK
       - P04-LOCKED-CREDENTIALS
+      - P04-PROPOSAL-LEDGER
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1134,6 +1144,21 @@ phases:
         - src/least_privilege_agent/identity/credentials.py
         - src/least_privilege_agent/policy/admission_state.py
         - tests/identity/test_locked_credentials.py
+      required_artifacts: []
+    proposal-ledger:
+      implemented: true
+      requires:
+      - P04:locked-credentials
+      cases:
+      - P04-PROPOSAL-LEDGER
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway
+        - src/least_privilege_agent/identity/store.py
+        - tests/gateway/test_proposals.py
       required_artifacts: []
   P05:
     full:

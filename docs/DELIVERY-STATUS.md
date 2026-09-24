@@ -434,3 +434,7 @@ PR #12 verifies task JWTs before protected metadata reads and revalidates them a
 | Container test / image | 551 passed; `sha256:c2bc759121c375544e558f37b40cf4d94710102278fa9072a055e954220cac49`; user `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/locked-credentials is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-23): PR #12 merged expected head `30f50d46526ae96a168cf4983b1a220d80efc613` at `37fa7fce122f5ba24fa58e54c2b269db66d88c15`. Started `work/p04-proposal-ledger` from merged main. Locked credential revalidation is DONE as a bounded component; durable admission remains IN_PROGRESS.
+
+- P04 proposal-ledger checkpoint (2026-09-23): the control database now stores immutable per-run/principal/key typed proposals with unique operation IDs, complete digest/association verification, and changed-content conflicts. A matching key returns its original version preconditions and operation ID even if a new candidate supplies newer versions. Five focused cases pass, including restart, rollback, concurrent conflict and storage tampering. The gateway still must bind creation to authenticated current authority and persist a budgeted decision/intent before dispatch; this component alone grants no action authority.
