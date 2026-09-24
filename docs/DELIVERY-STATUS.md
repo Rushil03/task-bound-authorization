@@ -414,3 +414,7 @@ PR #11 supplies a current task/action snapshot under ordered control and busines
 | Container test / image | 546 passed; `sha256:2d3423cc06cbeab7a7e981463c7123ab71e23875ebdba7c77afa792ff2210ae3`; user `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/state-locks is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-23): PR #11 merged expected head `8acb351aa583e37e6b7850da117a1284430798cf` at `76ffa7a40902c2477448117a827ad55594a4cd5b`. Started `work/p04-locked-credentials` from merged main. The bounded state-lock component is DONE; durable gateway admission remains IN_PROGRESS.
+
+- P04 locked-credential checkpoint (2026-09-23): task JWT signature, expiry, audience and claims are now revalidated against task/run lifecycle read inside the same control transaction that holds the business metadata lock. The credential context requires its signing registry and clock to match the locked control store and checks the token again before the control commit. Five focused cases pass for valid binding, bad signature/store, intervening completion, expiry while waiting for business state, and expiry during local work. This still records no decision or intent and is not full P04 admission.
