@@ -600,6 +600,18 @@ cases:
     - tests/gateway/test_admit.py::test_concurrent_same_operation_has_one_durable_admission
     - tests/gateway/test_admit.py::test_expiry_while_waiting_for_business_lock_leaves_no_admission
     - tests/gateway/test_admit.py::test_immutable_admission_and_corrupt_digest_fail_closed
+  P04-RECOVERY-STATE:
+    selectors:
+    - tests/gateway/test_recovery_state.py
+    expected_nodes:
+    - tests/gateway/test_recovery_state.py::test_admission_creates_pending_state_and_first_event_atomically
+    - tests/gateway/test_recovery_state.py::test_unknown_operation_blocks_new_admission_but_same_retry_is_stable
+    - tests/gateway/test_recovery_state.py::test_real_tool_receipt_settles_unknown_and_reopens_admission
+    - tests/gateway/test_recovery_state.py::test_wrong_receipt_does_not_clear_unknown_barrier
+    - tests/gateway/test_recovery_state.py::test_dispatch_after_first_deadline_is_rejected
+    - tests/gateway/test_recovery_state.py::test_second_pending_operation_waits_for_first_in_flight
+    - tests/gateway/test_recovery_state.py::test_tampered_event_fails_closed
+    - tests/gateway/test_recovery_state.py::test_missing_state_blocks_new_admissions
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1131,6 +1143,7 @@ phases:
       - P04-BUDGET-RESERVATIONS
       - P04-POLICY-SNAPSHOT
       - P04-LOW-MEDIUM-ADMISSION
+      - P04-RECOVERY-STATE
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1266,6 +1279,21 @@ phases:
         - src/least_privilege_agent/gateway
         - src/least_privilege_agent/identity/store.py
         - tests/gateway/test_admit.py
+      required_artifacts: []
+    recovery-state:
+      implemented: true
+      requires:
+      - P04:low-medium-admission
+      cases:
+      - P04-RECOVERY-STATE
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway
+        - src/least_privilege_agent/identity/store.py
+        - tests/gateway/test_recovery_state.py
       required_artifacts: []
   P05:
     full:

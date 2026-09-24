@@ -22,6 +22,7 @@ from least_privilege_agent.gateway.admissions import (
 )
 from least_privilege_agent.gateway.budgets import reserve_task_budget_in
 from least_privilege_agent.gateway.proposals import lookup_in
+from least_privilege_agent.gateway.recovery_state import lookup_state_in, run_has_unresolved_in
 from least_privilege_agent.identity.credentials import AgentCredentials, InvalidAgentCredential
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.identity.versions import current_scope
@@ -96,8 +97,11 @@ def admit_task_operation(
             if prior is not None:
                 if prior.intent.proposal != proposal:
                     raise AdmissionUnavailable("operation has different admission evidence")
+                lookup_state_in(control_connection, proposal.operation_id)
                 control_connection.execute("COMMIT")
                 return AdmittedOperation(record=prior, reused=True)
+            if run_has_unresolved_in(control_connection, authority.run_id):
+                raise AdmissionUnavailable("run has an unresolved dispatched operation")
             with business.connect() as business_connection:
                 business_connection.execute("BEGIN IMMEDIATE")
                 try:

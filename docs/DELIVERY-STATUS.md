@@ -532,3 +532,23 @@ PR #17 atomically persists a budget reservation, LOW/MEDIUM ALLOW decision and i
 | Container test / image | 694 passed; `sha256:927c03e27c2baf94c57be30d5d9adccf45b7ac2300ca3ba327b5dcc52b9d7367`; user `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/low-medium-admission is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #17 merged expected head `fe1dae4c57ae459d82eb425c4268430649999649` at `15255610549c226ffbbde3c0bd9edb5f6328f146`. Started `work/p04-recovery-state` from merged main. LOW/MEDIUM durable admission is DONE as a bounded component; dispatch and full P04 remain IN_PROGRESS.
+
+- P04 recovery-state checkpoint (2026-09-24): each admitted intent now creates PENDING state and an append-only first event in the admission transaction. IN_FLIGHT must be recorded before dispatch; only one operation per run may be IN_FLIGHT or UNKNOWN, and uncertain outcomes block new admissions. A matching terminal receipt clears the barrier. A state/event digest chain is verified on read; missing or tampered state fails closed. Eight focused cases include a real synthetic P02 tool receipt. Full-suite review found and fixed a recovery-test fixture collision and a second-dispatch concurrency gap before acceptance. The component does not yet send authenticated tool HTTP requests, seal never-attempted operations, reconcile on restart, or authorize result release.
+
+## P04 recovery-state component checkpoint acceptance
+
+PR #18 persists digest-linked operation transitions and an unresolved-run barrier at behavioral source `092bb0df6182d3b6e73b387e5a574a12fd7e0057`. Eight focused cases cover atomic PENDING creation, UNKNOWN and same-key retry behavior, a real synthetic P02 receipt, mismatched receipt, first deadline, single IN_FLIGHT operation, event tampering and missing state. Review fixed a full-suite fixture collision and second-dispatch gap. This accepts only recovery state. Authenticated tool transport, never-attempted sealing, restart reconciliation, release, baseline modes and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 734 passed; Ruff check and format passed |
+| Clean local gates | P01/full 159, P02/full 221, P03/full 177, P04/risk-catalog 113, P04/projection 12, P04/state-locks 5, P04/locked-credentials 5, P04/proposal-ledger 5, P04/proposal-construction 7, P04/budget-reservations 6, P04/policy-snapshot 5, P04/low-medium-admission 11, P04/recovery-state 8; no mandatory skips |
+| Local P04/recovery-state | `artifacts/verification/092bb0df6182d3b6e73b387e5a574a12fd7e0057/P04/20260924T074521-bf8c3af2/gate.json`; SHA-256 `2bba91abb02525fb49a9ac848f515ae25e40f17de9fffbccdff428e7da1111f8` |
+| CI run | Phase verification #79: SUCCESS; nineteen gate stages, topology check, container build/test |
+| CI P04/recovery-state gate | 8 passed, 0 failed/skipped; source was GitHub PR merge commit `358bfa14418320f1e6bc155b2bbec7b9b4dfe348` |
+| Retained archive | Artifact 10796442087; local `artifacts/ci/p04-recovery-state-evidence-092bb0d.zip`; SHA-256 `bcb594c263297d6e331086630175f2e2e498bb17b3951af3e64ed39075a3e2d4`; all 98 gate-recorded checksums verified |
+| Container test / image | 702 passed; `sha256:31630fb57cee438726d310edacf84d12418ca930edb03efdbc2c0c0469cf3941`; user `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/recovery-state is a component gate; full P04 remains unimplemented.
