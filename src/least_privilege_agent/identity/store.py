@@ -167,6 +167,14 @@ class ControlStore:
                     payload BLOB NOT NULL,
                     payload_digest TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS response_emissions (
+                    authorization_id TEXT PRIMARY KEY REFERENCES disclosure_events(disclosure_id),
+                    disclosure_id TEXT NOT NULL UNIQUE,
+                    operation_id TEXT NOT NULL REFERENCES admissions(operation_id),
+                    task_id TEXT NOT NULL REFERENCES tasks(task_id),
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL
+                );
                 CREATE TRIGGER IF NOT EXISTS runs_no_update BEFORE UPDATE ON runs
                     BEGIN SELECT RAISE(ABORT, 'immutable run snapshot'); END;
                 CREATE TRIGGER IF NOT EXISTS runs_no_delete BEFORE DELETE ON runs
@@ -211,6 +219,12 @@ class ControlStore:
                 CREATE TRIGGER IF NOT EXISTS disclosure_events_no_delete
                     BEFORE DELETE ON disclosure_events
                     BEGIN SELECT RAISE(ABORT, 'immutable disclosure event'); END;
+                CREATE TRIGGER IF NOT EXISTS response_emissions_no_update
+                    BEFORE UPDATE ON response_emissions
+                    BEGIN SELECT RAISE(ABORT, 'immutable response emission'); END;
+                CREATE TRIGGER IF NOT EXISTS response_emissions_no_delete
+                    BEFORE DELETE ON response_emissions
+                    BEGIN SELECT RAISE(ABORT, 'immutable response emission'); END;
                 """
             )
 

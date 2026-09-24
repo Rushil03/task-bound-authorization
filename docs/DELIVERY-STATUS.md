@@ -590,3 +590,7 @@ PR #20 adds current-authority TASK_BOUND result release and immutable disclosure
 | Container test | 714 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/task-release is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #20 merged expected head `e7c2ab65fcfcb4c0e66330627ee5a281c421c3f3` at `e40a6c092946bf08c5954e91669185aeca81afd5`. Started `work/p04-response-emission` from merged main. TASK_BOUND release accounting is DONE as a bounded component; response emission and full P04 remain IN_PROGRESS.
+
+- P04 response-emission component (2026-09-24, IN REVIEW): successful release authorization now returns an opaque, single-use grant with no protected result. A separate emission step verifies the charged authorization and terminal receipt, rechecks current signed task/principal/run and frozen policy under the control lock, and writes an immutable RESPONSE_EMITTED attempt before returning the protected response. A grant is consumed by either output or a withheld attempt; another attempt requires a fresh authorization and disclosure charge. Revocation or policy drift between authorization and emission yields RESULT_WITHHELD with no protected payload. Tampered emission evidence blocks later output. RESPONSE_EMITTED records an attempted gateway handoff, not proven network delivery or HARNESS_OBSERVED. No public gateway route or baseline-mode release is implemented yet.
