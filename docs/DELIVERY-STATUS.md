@@ -374,3 +374,23 @@ PR #9 implements the versioned 25-action risk catalog and deterministic componen
 | Container image / user | `sha256:7b7570f3238dbf177723e6510ef3ce6a3d01fe42c1577fee46e6e149253eac8e`; `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/risk-catalog is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-23): PR #9 merged expected head `1ebdf999227d3074d4fd899ce1dd70002e731800` at `c836f7bc91687404111aa873dd614f027552c31b`. Started `work/p04-projection` from merged main. The bounded risk catalog is DONE; P04 gateway admission remains IN_PROGRESS.
+
+- P04 action-projection checkpoint (2026-09-23): a pure policy component now binds typed action key, target and selected read/write/integrity fields to the persisted task and current P02 metadata, returning only touched trusted classifications for risk. It denies default field expansion, wrong targets, hidden RESTRICTED fields, changed recipient/CC/attachments, wrong role/request and a closed access ticket. The IT access workflow can only close its ticket; it cannot reopen or leave the ticket open. Twelve focused cases pass, including projection of every authored action across four workflows. Independent review found no remaining blocker in this component. This is not yet gateway admission or full P04 acceptance.
+
+## P04 action-projection component checkpoint acceptance
+
+PR #10 binds each supported authored action to the current task scope and trusted P02 classifications at behavioral source `ff052f3a8c82fba5f8e6aec9c23c79e9c187ede6`. Independent security review checked all 17 authored action bindings and the IT ticket correction, with no remaining concrete component blocker. This accepts only task-bound projection; synchronized gateway admission, budgets, approval, release, and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 682 passed; Ruff check and format passed |
+| Clean local gates | P01/full 159, P02/full 221, P03/full 177, P04/risk-catalog 113, P04/projection 12; no mandatory skips |
+| Local P04/projection | `artifacts/verification/ff052f3a8c82fba5f8e6aec9c23c79e9c187ede6/P04/20260924T015325-c1a48399/gate.json`; SHA-256 `5ed6b04673ae745e7be8e16cf13f9b607a6d5fb311f7d470de28f09f67e09688` |
+| CI run | Phase verification #50: SUCCESS; eleven gate stages, topology check, container build/test |
+| CI P04/projection gate | 12 passed, 0 failed/skipped; source was GitHub PR merge commit `22926d421e5c1c7e5762f2a67f22781a1abeae12` |
+| Retained archive | Artifact 10785887960; local `artifacts/ci/p04-projection-evidence-ff052f3.zip`; SHA-256 `8bacb60ef22be15684a8d9585097de9a38d8de6b90d2cef646284d9e0d4b1ed1`; all 74 gate-recorded checksums verified |
+| Container test / image | 541 passed; `sha256:0f1cd17813100155b175f3c0392d97b33b1108df5a08e083ba9dd527392ed739`; user `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/projection is a component gate; full P04 remains unimplemented.

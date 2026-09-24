@@ -512,6 +512,22 @@ cases:
     - tests/tools/test_journal.py::test_seal_after_commit_preserves_committed_receipt
     - tests/tools/test_service.py::test_concurrent_http_dispatch_and_seal_return_same_terminal_receipt
     - tests/tools/test_service.py::test_service_missing_is_unknown_and_authenticated_seal_wins
+  P04-HARD-SCOPE:
+    selectors:
+    - tests/identity/test_projection.py
+    expected_nodes:
+    - tests/identity/test_projection.py::test_exact_read_projection_and_risk_ignore_unselected_restricted_field
+    - tests/identity/test_projection.py::test_default_extra_field_wrong_target_or_restricted_field_denied[requested0]
+    - tests/identity/test_projection.py::test_default_extra_field_wrong_target_or_restricted_field_denied[requested1]
+    - tests/identity/test_projection.py::test_default_extra_field_wrong_target_or_restricted_field_denied[requested2]
+    - tests/identity/test_projection.py::test_default_extra_field_wrong_target_or_restricted_field_denied[requested3]
+    - tests/identity/test_projection.py::test_write_and_destination_are_bound
+    - tests/identity/test_projection.py::test_role_grant_requires_frozen_role_request_and_current_open_ticket
+    - tests/identity/test_projection.py::test_access_workflow_cannot_reopen_or_leave_ticket_open
+    - tests/identity/test_projection.py::test_each_authored_action_has_a_current_projection[support_resolution-ticket:support-001-requests0]
+    - tests/identity/test_projection.py::test_each_authored_action_has_a_current_projection[employee_onboarding-employee:001-requests1]
+    - tests/identity/test_projection.py::test_each_authored_action_has_a_current_projection[invoice_review-invoice:001-requests2]
+    - tests/identity/test_projection.py::test_each_authored_action_has_a_current_projection[it_access_request-ticket:access-002-requests3]
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1053,6 +1069,21 @@ phases:
         - src/least_privilege_agent/policy
         - tests/policy
         - tests/identity/test_risk_workflows.py
+      required_artifacts: []
+    projection:
+      implemented: true
+      requires:
+      - P03:full
+      - P04:risk-catalog
+      cases:
+      - P04-HARD-SCOPE
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/policy
+        - tests/identity/test_projection.py
       required_artifacts: []
   P05:
     full:
