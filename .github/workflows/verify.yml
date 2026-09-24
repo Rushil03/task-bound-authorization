@@ -69,6 +69,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=recovery-state
       - name: Verify P04 authenticated tool dispatch
         run: make verify-phase PHASE=P04 STAGE=tool-dispatch
+      - name: Verify P04 task result release authorization
+        run: make verify-phase PHASE=P04 STAGE=task-release
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

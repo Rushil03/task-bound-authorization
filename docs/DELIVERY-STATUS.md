@@ -570,3 +570,23 @@ PR #19 adds authenticated same-operation dispatch and recovery at behavioral sou
 | Container test | 709 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/tool-dispatch is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #19 merged expected head `909a4e3ff74c77c01511146bd4d9d9759a7442b0` at `3d32b83f21fe065eb310d5c461a034368434f7a3`. Started `work/p04-release-authorization` from merged main. Authenticated tool dispatch is DONE as a bounded component; result release and full P04 remain IN_PROGRESS.
+
+- P04 task release-authorization component (2026-09-24, IN REVIEW): every fresh or cached TASK_BOUND committed-result release rechecks the signed task credential, current task/principal/run state, and frozen policy snapshot under the control write lock. An immutable disclosure event records the result digest and actual authorized bytes; cached retransmission consumes disclosure budget again without a new business reservation. A still signed but revoked task or drifted policy receives only a result-withheld response, which does not claim the operation had no effect. Invalid credentials receive no operation detail. Prior disclosure rows are digest-checked and receipt-bound before accounting. This component does not implement baseline release modes, response-emission or harness-observation evidence, a public gateway route, or full P04.
+
+## P04 task release-authorization component checkpoint acceptance
+
+PR #20 adds current-authority TASK_BOUND result release and immutable disclosure accounting at behavioral head `3629ed8084da22b49ef00b826b76a94f0f3ea40e`. The checked workflow uses PR test-merge source `2f6bd23921a6abf448681180be803c0784c3995a`. Five focused cases cover fresh and cached release accounting, revocation after a committed effect, invalid credentials, tampered prior evidence, and policy drift after execution. This accepts only the task release component; baseline release modes, gateway response emission, harness observation and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 746 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through task-release passed; no mandatory skips |
+| Local P04/task-release | `artifacts/verification/3629ed8084da22b49ef00b826b76a94f0f3ea40e/P04/20260924T154408-dd543561/gate.json`; SHA-256 `737e055dcfc7470c869c276026141aea0c2b80ad67dc6cf420e6edd383b0ab04` |
+| CI run | Phase verification #86: SUCCESS; twenty-one gate records, topology declaration, container build/test |
+| CI P04/task-release gate | 5 passed, 0 failed/skipped |
+| Retained archive | Artifact 10817317063; local `artifacts/ci/p04-task-release-evidence-3629ed8.zip`; SHA-256 `fc7055f757103eb4ef7f822a4bc865a144ea7fda952c8f3107d01814e3b58cf4`; all 104 gate-recorded checksums verified |
+| Container test | 714 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/task-release is a component gate; full P04 remains unimplemented.

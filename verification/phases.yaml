@@ -623,6 +623,15 @@ cases:
     - tests/gateway/test_tool_dispatch.py::test_restart_reconciles_in_flight_without_resubmission
     - tests/gateway/test_tool_dispatch.py::test_rejected_service_credential_retains_unknown
     - tests/gateway/test_tool_dispatch.py::test_unresolved_durable_tool_attempt_cannot_be_falsely_sealed
+  P04-TASK-RELEASE:
+    selectors:
+    - tests/gateway/test_release.py
+    expected_nodes:
+    - tests/gateway/test_release.py::test_fresh_and_cached_release_each_charge_disclosure_bytes
+    - tests/gateway/test_release.py::test_revocation_after_commit_withholds_result_without_claiming_no_effect
+    - tests/gateway/test_release.py::test_invalid_credential_cannot_obtain_operation_status_or_result
+    - tests/gateway/test_release.py::test_tampered_prior_release_fails_closed
+    - tests/gateway/test_release.py::test_policy_drift_after_execution_withholds_result
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1156,6 +1165,7 @@ phases:
       - P04-LOW-MEDIUM-ADMISSION
       - P04-RECOVERY-STATE
       - P04-TOOL-DISPATCH
+      - P04-TASK-RELEASE
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1321,6 +1331,21 @@ phases:
         - src/least_privilege_agent/gateway
         - src/least_privilege_agent/tools/auth.py
         - tests/gateway/test_tool_dispatch.py
+      required_artifacts: []
+    task-release:
+      implemented: true
+      requires:
+      - P04:tool-dispatch
+      cases:
+      - P04-TASK-RELEASE
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway
+        - src/least_privilege_agent/identity/store.py
+        - tests/gateway/test_release.py
       required_artifacts: []
   P05:
     full:
