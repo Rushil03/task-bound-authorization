@@ -1,0 +1,63 @@
+"""Bind a run to the complete authored gateway policy snapshot."""
+
+from typing import Annotated
+
+from pydantic import Field
+
+from least_privilege_agent.contracts.base import Digest, VersionedModel
+from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
+from least_privilege_agent.identity.compile import CompiledTask
+from least_privilege_agent.identity.workflows import WorkflowCatalog
+from least_privilege_agent.policy.risk import RiskPolicy
+
+
+class PolicyDrift(ValueError):
+    """The current policy does not match the run's frozen policy identity."""
+
+
+class GatewayPolicySnapshot(VersionedModel):
+    workflow_catalog_hash: Digest
+    risk_policy_hash: Digest
+    operation_timeout_seconds: Annotated[int, Field(ge=1, le=300)]
+
+    @property
+    def policy_hash(self) -> Digest:
+        return digest(self)
+
+
+def snapshot_policy(
+    workflows: WorkflowCatalog, risk: RiskPolicy, *, operation_timeout_seconds: int
+) -> GatewayPolicySnapshot:
+    """Derive a stable run policy identity from validated authored inputs."""
+    workflows = parse_wire(WorkflowCatalog, canonical_bytes(workflows))
+    risk = parse_wire(RiskPolicy, canonical_bytes(risk))
+    return GatewayPolicySnapshot(
+        workflow_catalog_hash=workflows.catalog_hash,
+        risk_policy_hash=risk.policy_hash,
+        operation_timeout_seconds=operation_timeout_seconds,
+    )
+
+
+def verify_task_policy(
+    bundle: CompiledTask,
+    snapshot: GatewayPolicySnapshot,
+    workflows: WorkflowCatalog,
+    risk: RiskPolicy,
+) -> None:
+    """Require current files, frozen task policy, and run hash to agree."""
+    try:
+        bundle = parse_wire(CompiledTask, canonical_bytes(bundle))
+        snapshot = parse_wire(GatewayPolicySnapshot, canonical_bytes(snapshot))
+        current = snapshot_policy(
+            workflows, risk, operation_timeout_seconds=snapshot.operation_timeout_seconds
+        )
+        if (
+            current != snapshot
+            or bundle.task.policy_hash != snapshot.policy_hash
+            or bundle.provenance.run.policy_hash != snapshot.policy_hash
+            or bundle.provenance.workflow_catalog_hash != snapshot.workflow_catalog_hash
+            or bundle.provenance.workflow_policy != workflows.policy(bundle.task.workflow_id)
+        ):
+            raise PolicyDrift("task or current authored policy differs from run snapshot")
+    except ValueError as error:
+        raise PolicyDrift("task or current authored policy is invalid") from error

@@ -492,3 +492,7 @@ PR #15 persists proposal-linked, immutable cumulative task reservations at behav
 | Container test / image | 569 passed; `sha256:a6bb9d5bc59e12fe836fd74d5ed8d5478a8024220697151efbadc13699078008`; user `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/budget-reservations is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #15 merged expected head `670682680d6ac865ad691fc806edb20d60a85125` at `8a2f907ad755b373b17bd0d17ef4ab5a6a78c143`. Started `work/p04-policy-snapshot` from merged main. Budget reservations are DONE as a bounded component; final P04 admission remains IN_PROGRESS.
+
+- P04 policy-snapshot checkpoint (2026-09-24): a versioned gateway policy identity now binds the authored workflow catalog, risk catalog and bounded operation timeout. A compiled task is accepted for future admission only when its run hash, frozen workflow provenance and currently loaded authored policy agree. Five focused cases cover matching identity, canonical ordering, drift, placeholder hashes and timeout bounds. This is a prerequisite check only; it neither admits nor dispatches actions.

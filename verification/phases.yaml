@@ -576,6 +576,15 @@ cases:
     - tests/gateway/test_budgets.py::test_new_reservation_denied_after_completion_but_prior_handle_stays_immutable
     - tests/gateway/test_budgets.py::test_unrecorded_or_tampered_reservation_fails_closed
     - tests/gateway/test_budgets.py::test_concurrent_new_operations_cannot_exceed_byte_limit
+  P04-POLICY-SNAPSHOT:
+    selectors:
+    - tests/policy/test_binding.py
+    expected_nodes:
+    - tests/policy/test_binding.py::test_compiled_task_accepts_complete_matching_policy_snapshot
+    - tests/policy/test_binding.py::test_catalog_reordering_does_not_change_policy_identity
+    - tests/policy/test_binding.py::test_timeout_or_risk_change_requires_new_run_policy_identity
+    - tests/policy/test_binding.py::test_placeholder_run_hash_and_wrong_workflow_catalog_fail_closed
+    - tests/policy/test_binding.py::test_operation_timeout_is_bounded_at_snapshot_creation
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1105,6 +1114,7 @@ phases:
       - P04-PROPOSAL-LEDGER
       - P04-PROPOSAL-CONSTRUCTION
       - P04-BUDGET-RESERVATIONS
+      - P04-POLICY-SNAPSHOT
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1211,6 +1221,20 @@ phases:
         - src/least_privilege_agent/gateway
         - src/least_privilege_agent/identity/store.py
         - tests/gateway/test_budgets.py
+      required_artifacts: []
+    policy-snapshot:
+      implemented: true
+      requires:
+      - P04:budget-reservations
+      cases:
+      - P04-POLICY-SNAPSHOT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/policy
+        - tests/policy/test_binding.py
       required_artifacts: []
   P05:
     full:
