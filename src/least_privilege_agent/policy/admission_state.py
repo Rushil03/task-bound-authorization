@@ -2,7 +2,7 @@
 
 import sqlite3
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 
 from least_privilege_agent.contracts.base import Epoch, Identifier
@@ -22,7 +22,6 @@ class TaskUnavailable(ValueError):
 @dataclass(frozen=True)
 class LockedTaskAction:
     control_connection: sqlite3.Connection
-    business_connection: sqlite3.Connection
     bundle: CompiledTask
     run: RunLifecycle
     task: TaskLifecycle
@@ -49,8 +48,13 @@ def locked_task_action(
     """
     if control.path.resolve() == business.path.resolve():
         raise ValueError("control and business stores must be separate files")
-    with control.transaction() as control_connection:
-        with business.transaction() as business_connection:
+    with (
+        closing(control.connect()) as control_connection,
+        business.connect() as business_connection,
+    ):
+        control_connection.execute("BEGIN IMMEDIATE")
+        try:
+            business_connection.execute("BEGIN IMMEDIATE")
             now = clock()
             bundle, run, task = control.current_task_in(control_connection, task_id, now=now)
             if (
@@ -70,7 +74,6 @@ def locked_task_action(
             projection = project_task_action(bundle, metadata, action)
             yield LockedTaskAction(
                 control_connection=control_connection,
-                business_connection=business_connection,
                 bundle=bundle,
                 run=run,
                 task=task,
@@ -81,3 +84,13 @@ def locked_task_action(
             )
             if not now <= clock() < bundle.task.expires_at:
                 raise TaskUnavailable("task authority ended while holding the locks")
+            # A later decision write in the control store must be durable
+            # before another business writer can advance these versions.
+            control_connection.execute("COMMIT")
+        except BaseException:
+            if control_connection.in_transaction:
+                control_connection.execute("ROLLBACK")
+            raise
+        finally:
+            if business_connection.in_transaction:
+                business_connection.execute("ROLLBACK")

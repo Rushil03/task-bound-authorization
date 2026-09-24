@@ -536,6 +536,7 @@ cases:
     - tests/identity/test_admission_state.py::test_control_and_business_writers_wait_for_locked_snapshot
     - tests/identity/test_admission_state.py::test_expiry_is_sampled_after_waiting_for_business_lock
     - tests/identity/test_admission_state.py::test_expiry_during_locked_work_rolls_back
+    - tests/identity/test_admission_state.py::test_control_commit_precedes_business_lock_release
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py

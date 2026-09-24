@@ -1,6 +1,7 @@
 """Task and business facts must be checked under shared admission locks."""
 
 import json
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from threading import Event
@@ -72,7 +73,6 @@ def test_locked_snapshot_selects_current_task_and_business_versions(stored):
         control, business, bundle.task.task_id, read_ticket(), clock=lambda: 102
     ) as view:
         assert view.control_connection.in_transaction
-        assert view.business_connection.in_transaction
         assert view.task.status == "ACTIVE"
         assert view.scope.versions[0].resource == "ticket:support-001"
         assert view.projection.selections[0].read_fields == ("status", "subject")
@@ -173,3 +173,27 @@ def test_expiry_during_locked_work_rolls_back(stored):
             control, business, bundle.task.task_id, read_ticket(), clock=lambda: next(times)
         ) as view:
             assert view.observed_at == 102
+
+
+def test_control_commit_precedes_business_lock_release(stored):
+    control, business, bundle = stored
+    observed = []
+
+    def at_control_commit(statement):
+        if statement != "COMMIT":
+            return
+        with business.connect() as other:
+            other.execute("PRAGMA busy_timeout=0")
+            try:
+                other.execute("BEGIN IMMEDIATE")
+            except sqlite3.OperationalError as error:
+                observed.append("database is locked" in str(error))
+            else:
+                observed.append(False)
+                other.execute("ROLLBACK")
+
+    with locked_task_action(
+        control, business, bundle.task.task_id, read_ticket(), clock=lambda: 102
+    ) as view:
+        view.control_connection.set_trace_callback(at_control_commit)
+    assert observed == [True]

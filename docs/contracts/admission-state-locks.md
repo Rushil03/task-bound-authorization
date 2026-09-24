@@ -12,9 +12,12 @@ digest-verified compiled task, current run/task lifecycle, and a complete P02
 metadata batch from their respective transactions. It denies inactive,
 expired, stopped, or wrong-configuration tasks; verifies the frozen scope;
 and projects the proposed action. It samples the clock again before commit,
-rolling back if the task expires while the caller holds the locks. Concurrent
-lifecycle and business writers cannot pass these locks until the context
-exits. A subsequent call must fetch new state and versions.
+rolling back if the task expires while the caller holds the locks. The control
+transaction commits while the business write lock is still held; the
+read-only business transaction then rolls back to release that lock. A caller
+must not mutate business state inside this context. Concurrent lifecycle and
+business writers cannot pass these locks until the context exits. A subsequent
+call must fetch new state and versions.
 
 The returned connections are live only inside the context. This component
 does not parse or validate a bearer credential, compare an idempotency key,
