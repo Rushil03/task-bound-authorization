@@ -176,6 +176,8 @@ def start_dispatch_in(
     intent = _intent_in(connection, operation_id)
     if state.status != "PENDING" or not intent.admitted_at <= now < intent.execution_deadline:
         raise RecoveryConflict("operation is not dispatchable")
+    if run_has_unresolved_in(connection, state.run_id):
+        raise RecoveryConflict("another operation in this run is unresolved")
     return _advance_in(connection, state, "IN_FLIGHT", now=now)
 
 

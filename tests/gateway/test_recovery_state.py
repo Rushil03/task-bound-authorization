@@ -108,6 +108,20 @@ def test_dispatch_after_first_deadline_is_rejected(authority):
         )
 
 
+def test_second_pending_operation_waits_for_first_in_flight(authority):
+    control, _, credentials, bundle, *_ = authority
+    token = credentials.issue_task(bundle.task.task_id)
+    first = prepare(authority, token, "key-1")
+    second = prepare(authority, token, "key-2")
+    admit(authority, token, first)
+    admit(authority, token, second, decision="decision-2", attempt="attempt-2")
+    with control.transaction() as connection:
+        start_dispatch_in(connection, first.operation_id, now=102)
+        with pytest.raises(RecoveryConflict, match="another operation"):
+            start_dispatch_in(connection, second.operation_id, now=102)
+        assert lookup_state_in(connection, second.operation_id).status == "PENDING"
+
+
 def test_tampered_event_fails_closed(authority):
     control, _, credentials, bundle, *_ = authority
     token = credentials.issue_task(bundle.task.task_id)

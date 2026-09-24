@@ -609,6 +609,7 @@ cases:
     - tests/gateway/test_recovery_state.py::test_real_tool_receipt_settles_unknown_and_reopens_admission
     - tests/gateway/test_recovery_state.py::test_wrong_receipt_does_not_clear_unknown_barrier
     - tests/gateway/test_recovery_state.py::test_dispatch_after_first_deadline_is_rejected
+    - tests/gateway/test_recovery_state.py::test_second_pending_operation_waits_for_first_in_flight
     - tests/gateway/test_recovery_state.py::test_tampered_event_fails_closed
     - tests/gateway/test_recovery_state.py::test_missing_state_blocks_new_admissions
   P04-RISK:
