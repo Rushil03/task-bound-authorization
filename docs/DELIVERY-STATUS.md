@@ -454,3 +454,5 @@ PR #13 persists immutable, digest-checked per-principal idempotency proposals at
 | Container test / image | 556 passed; `sha256:f20c4e0b129de1c7a47b4f8f5378e2c0e2bbea2ec1c5f038203087f60ddec1e5`; user `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/proposal-ledger is a component gate; full P04 remains unimplemented.
+
+- P04 proposal-construction checkpoint (2026-09-23): an authenticated task caller can create an immutable proposal from current locked task and business metadata. Matching retries return the original operation and preconditions before metadata refresh; changed action or output limit conflicts. New keys require current active task authority, matching projected fields and resource versions, and an output cap within the task limit. This constructs proposal evidence only: risk decisions, budgets, durable execution intent, approval, dispatch and release remain unimplemented. The exact `P04/proposal-construction` component gate and CI step track this boundary.

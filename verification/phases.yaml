@@ -1160,6 +1160,20 @@ phases:
         - src/least_privilege_agent/identity/store.py
         - tests/gateway/test_proposals.py
       required_artifacts: []
+    proposal-construction:
+      implemented: true
+      requires:
+      - P04:proposal-ledger
+      cases:
+      - P04-PROPOSAL-CONSTRUCTION
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway
+        - tests/gateway/test_prepare.py
+      required_artifacts: []
   P05:
     full:
       implemented: false
