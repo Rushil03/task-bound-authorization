@@ -585,6 +585,21 @@ cases:
     - tests/policy/test_binding.py::test_timeout_or_risk_change_requires_new_run_policy_identity
     - tests/policy/test_binding.py::test_placeholder_run_hash_and_wrong_workflow_catalog_fail_closed
     - tests/policy/test_binding.py::test_operation_timeout_is_bounded_at_snapshot_creation
+  P04-LOW-MEDIUM-ADMISSION:
+    selectors:
+    - tests/gateway/test_admit.py
+    expected_nodes:
+    - tests/gateway/test_admit.py::test_low_admission_persists_decision_reservation_and_intent_before_effect
+    - tests/gateway/test_admit.py::test_medium_write_admission_still_has_no_business_effect
+    - tests/gateway/test_admit.py::test_stale_proposal_versions_fail_without_budget_or_admission
+    - tests/gateway/test_admit.py::test_high_risk_waits_for_approval_without_reservation
+    - tests/gateway/test_admit.py::test_policy_drift_and_invalid_token_fail_without_reservation
+    - tests/gateway/test_admit.py::test_cumulative_budget_failure_rolls_back_second_admission
+    - tests/gateway/test_admit.py::test_attempt_id_collision_rolls_back_new_reservation
+    - tests/gateway/test_admit.py::test_same_operation_retry_keeps_first_intent_after_task_completion
+    - tests/gateway/test_admit.py::test_concurrent_same_operation_has_one_durable_admission
+    - tests/gateway/test_admit.py::test_expiry_while_waiting_for_business_lock_leaves_no_admission
+    - tests/gateway/test_admit.py::test_immutable_admission_and_corrupt_digest_fail_closed
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1115,6 +1130,7 @@ phases:
       - P04-PROPOSAL-CONSTRUCTION
       - P04-BUDGET-RESERVATIONS
       - P04-POLICY-SNAPSHOT
+      - P04-LOW-MEDIUM-ADMISSION
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1235,6 +1251,21 @@ phases:
         - check
         - src/least_privilege_agent/policy
         - tests/policy/test_binding.py
+      required_artifacts: []
+    low-medium-admission:
+      implemented: true
+      requires:
+      - P04:policy-snapshot
+      cases:
+      - P04-LOW-MEDIUM-ADMISSION
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway
+        - src/least_privilege_agent/identity/store.py
+        - tests/gateway/test_admit.py
       required_artifacts: []
   P05:
     full:

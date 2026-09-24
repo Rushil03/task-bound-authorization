@@ -512,3 +512,7 @@ PR #16 binds the run/task policy hash to the authored workflow catalog, risk cat
 | Container test / image | 683 passed; `sha256:973ba12056bdec3b72089abf793861a5897342372d14f66e94ab7c5f4b2c44d4`; user `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/policy-snapshot is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #16 merged expected head `7e03d8a33463a326c3551a08c8e20d4d3a3f013b` at `8c86bba4fbe647ba3df7876bb09ba7841191e438`. Started `work/p04-low-medium-admission` from merged main. Complete run policy identity is DONE as a bounded component; full P04 remains IN_PROGRESS.
+
+- P04 LOW/MEDIUM admission checkpoint (2026-09-24): an already recorded proposal can now be rechecked with a signed task token under control/business write locks. The gateway verifies current task/run authority, complete policy identity, current P02 scope, frozen versions and fields, and deterministic risk. LOW/MEDIUM admissions persist an immutable ALLOW decision, cumulative budget reservation and execution intent atomically before any tool call. Matching retries retain the first deadline and budget; HIGH waits for the later approval path with no reservation. This component does not dispatch a tool, authorize result release, implement baseline modes, or complete P04.
