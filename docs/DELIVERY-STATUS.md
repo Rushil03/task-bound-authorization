@@ -492,3 +492,23 @@ PR #15 persists proposal-linked, immutable cumulative task reservations at behav
 | Container test / image | 569 passed; `sha256:a6bb9d5bc59e12fe836fd74d5ed8d5478a8024220697151efbadc13699078008`; user `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/budget-reservations is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #15 merged expected head `670682680d6ac865ad691fc806edb20d60a85125` at `8a2f907ad755b373b17bd0d17ef4ab5a6a78c143`. Started `work/p04-policy-snapshot` from merged main. Budget reservations are DONE as a bounded component; final P04 admission remains IN_PROGRESS.
+
+- P04 policy-snapshot checkpoint (2026-09-24): a versioned gateway policy identity now binds the authored workflow catalog, risk catalog and bounded operation timeout. A compiled task is accepted for future admission only when its run hash, frozen workflow provenance and currently loaded authored policy agree. Five focused cases cover matching identity, canonical ordering, drift, placeholder hashes and timeout bounds. This is a prerequisite check only; it neither admits nor dispatches actions.
+
+## P04 policy-snapshot component checkpoint acceptance
+
+PR #16 binds the run/task policy hash to the authored workflow catalog, risk catalog and operation timeout at behavioral source `b9879c6d378707509b4a5a6d5891e66df1632295`. Review of the first candidate found that the pinned container omitted `tests/policy`; the corrected container includes it and increased from 569 to 683 passing tests. This accepts policy identity only. Final synchronized risk decision, budgeted intent, approval, dispatch/recovery, release and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 715 passed; Ruff check and format passed |
+| Clean local gates | P01/full 159, P02/full 221, P03/full 177, P04/risk-catalog 113, P04/projection 12, P04/state-locks 5, P04/locked-credentials 5, P04/proposal-ledger 5, P04/proposal-construction 7, P04/budget-reservations 6, P04/policy-snapshot 5; no mandatory skips |
+| Local P04/policy-snapshot | `artifacts/verification/b9879c6d378707509b4a5a6d5891e66df1632295/P04/20260924T071923-02f51688/gate.json`; SHA-256 `e320542b606843e57eb934fc1a9a93f7cd49c76adb65ad2ea9663f1d2ad36e21` |
+| CI run | Phase verification #72: SUCCESS; seventeen gate stages, topology check, container build/test |
+| CI P04/policy-snapshot gate | 5 passed, 0 failed/skipped; source was GitHub PR merge commit `53a46469789980136ba5e0eb8a92039a16228c57` |
+| Retained archive | Artifact 10794449793; local `artifacts/ci/p04-policy-snapshot-evidence-b9879c6.zip`; SHA-256 `e94b07e74e853f300c1dcf24f777eb6a2220c91b09afa7ac5872f541cd65e890`; all 92 gate-recorded checksums verified |
+| Container test / image | 683 passed; `sha256:973ba12056bdec3b72089abf793861a5897342372d14f66e94ab7c5f4b2c44d4`; user `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/policy-snapshot is a component gate; full P04 remains unimplemented.
