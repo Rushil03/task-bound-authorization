@@ -516,3 +516,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-24): PR #16 merged expected head `7e03d8a33463a326c3551a08c8e20d4d3a3f013b` at `8c86bba4fbe647ba3df7876bb09ba7841191e438`. Started `work/p04-low-medium-admission` from merged main. Complete run policy identity is DONE as a bounded component; full P04 remains IN_PROGRESS.
 
 - P04 LOW/MEDIUM admission checkpoint (2026-09-24): an already recorded proposal can now be rechecked with a signed task token under control/business write locks. The gateway verifies current task/run authority, complete policy identity, current P02 scope, frozen versions and fields, and deterministic risk. LOW/MEDIUM admissions persist an immutable ALLOW decision, cumulative budget reservation and execution intent atomically before any tool call. Matching retries retain the first deadline and budget; HIGH waits for the later approval path with no reservation. This component does not dispatch a tool, authorize result release, implement baseline modes, or complete P04.
+
+## P04 LOW/MEDIUM admission component checkpoint acceptance
+
+PR #17 atomically persists a budget reservation, LOW/MEDIUM ALLOW decision and immutable execution intent at behavioral source `5ecfbe058c1d0fa65010827c1c43e09d37aedbd8`. Eleven focused cases cover current/stale versions, LOW/MEDIUM paths, HIGH no-effect, policy drift, invalid/expired credentials, budget and attempt-ID rollback, matching retries, concurrency, and immutable evidence tampering. The component performs no tool dispatch or result release. HIGH challenge handling, baseline modes, recovery, audit/deny responses and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 726 passed; Ruff check and format passed |
+| Clean local gates | P01/full 159, P02/full 221, P03/full 177, P04/risk-catalog 113, P04/projection 12, P04/state-locks 5, P04/locked-credentials 5, P04/proposal-ledger 5, P04/proposal-construction 7, P04/budget-reservations 6, P04/policy-snapshot 5, P04/low-medium-admission 11; no mandatory skips |
+| Local P04/low-medium-admission | `artifacts/verification/5ecfbe058c1d0fa65010827c1c43e09d37aedbd8/P04/20260924T073049-2fae6636/gate.json`; SHA-256 `7511d8f4f7aaece06a5b76d3ca94ee4a4e5e2d0d3a947702c2bb5e975fd1b11b` |
+| CI run | Phase verification #75: SUCCESS; eighteen gate stages, topology check, container build/test |
+| CI P04/low-medium-admission gate | 11 passed, 0 failed/skipped; source was GitHub PR merge commit `ffc68db7885a0d7d882183d2f2b23b81fc4ce49a` |
+| Retained archive | Artifact 10795472462; local `artifacts/ci/p04-low-medium-admission-evidence-5ecfbe0.zip`; SHA-256 `8c8b6b3955921c4d5e93faf0ac38a040adfcdc0dadf7007a1d07017590ff7c95`; all 95 gate-recorded checksums verified |
+| Container test / image | 694 passed; `sha256:927c03e27c2baf94c57be30d5d9adccf45b7ac2300ca3ba327b5dcc52b9d7367`; user `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/low-medium-admission is a component gate; full P04 remains unimplemented.
