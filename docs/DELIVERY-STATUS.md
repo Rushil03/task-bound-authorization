@@ -343,3 +343,34 @@ PR #8 completes the P03 version-refresh component and full identity/task-registr
 | Container image / user | `sha256:22a75dc68e8f8c90d8337811bb13116a940735890a2f3e9193d8cda3d138df1c`; `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04's real admission and release gates are not satisfied by P03 token or metadata checks.
+
+- Section transition (2026-09-23): PR #8 merged expected head `b5601dbafaeb5722df47e49ab6e9d432007be368` at `2eb7d5c8a82756dae518bd16d46e2ca3f6a81cb8`. Started `work/p04-policy` from merged main. P03 identity/task registry is DONE within the verified boundary; P04 policy and gateway remain IN_PROGRESS.
+
+- P04-01 risk-policy design checkpoint (2026-09-23): decision record `0003-risk-policy.md` enumerates all 25 actions, four sensitivities, no double-counting for invoice approval/ordinary role grants/deletion, hard-denial precedence, and disabled bulk/near-budget modifiers for the authored workflows. This is a candidate requiring independent review, strict policy loading, an exhaustive truth table, and legitimate-workflow tests before the P04 risk gate can pass.
+
+- P04-01 strict risk-catalog checkpoint (2026-09-23): `config/risk_policy.yaml` explicitly classifies all 25 registered actions. The typed loader rejects missing/duplicate/misclassified actions, unknown fields, YAML aliases/duplicate keys and unsupported enabled modifiers; it hashes a canonical action order. A component scorer uses only supplied trusted affected classifications and role class after hard gates. Independent review revised the candidate rows for role revocation, password reset, deletion, and RESTRICTED internal messaging; 109 focused truth-table/negative cases pass. Field projection, state/budget modifiers, workflow feasibility and gateway wiring remain outstanding. No P04 gate or admission decision is accepted yet.
+
+- P04-01 workflow feasibility checkpoint (2026-09-23): four additional cases compile the actual P03 synthetic workflow scopes from real P02 metadata, score only bound resource/field classifications and integrity reads, and verify the unchanged support, onboarding, invoice and IT action sequences remain at LOW/MEDIUM/HIGH rather than CRITICAL. Independent review found the corrected decision record and strict loader consistent with the handoff. The test calculates its own classification projection; the gateway has not implemented that projection or admitted an action yet.
+
+- P04 risk-catalog gate wiring (2026-09-23): the exact 113-case `P04-RISK` collection is a bounded `risk-catalog` stage after full P03 and now runs in CI. It is not the full P04 gate and does not establish gateway enforcement. Clean source gates and retained CI evidence are required before accepting this component PR.
+
+## P04 risk-catalog component checkpoint acceptance
+
+PR #9 implements the versioned 25-action risk catalog and deterministic component scorer at behavioral source `66cd66c8883e9da1b516ffb17d72fb7a05aa4984`. The candidate decision table was corrected after independent review; the scorer, strict loader, and real-fixture workflow feasibility have no known concrete blocker. This accepts only the bounded risk catalog. Gateway projection, hard gates, admission, budget tracking, approval and the full P04 phase remain IN_PROGRESS.
+
+| Evidence | Verified result / location |
+| --- | --- |
+| Combined local suite | 670 passed; lint/format pass; one upstream Starlette warning |
+| Clean local gates | P01/full 159, P02/full 221, P03/full 177, P04/risk-catalog 113; no mandatory skips |
+| Local P01 / P02 | `artifacts/verification/66cd66c8883e9da1b516ffb17d72fb7a05aa4984/P01/20260924T001031-55027da8/gate.json` SHA-256 `1b1434c1a538b5aea4473467058cbd44226e9c757248af0f140546c68c922248`; `artifacts/verification/66cd66c8883e9da1b516ffb17d72fb7a05aa4984/P02/20260924T001037-120d2fe8/gate.json` SHA-256 `c70e790246aa3492a8bfbede3453053be4b85924420786d2451d339bd1265869` |
+| Local P03/full | `artifacts/verification/66cd66c8883e9da1b516ffb17d72fb7a05aa4984/P03/20260924T001041-f5c294bd/gate.json`; SHA-256 `59ba66f15ed088013a427eb8882dcb7ff7bc56e52ebfae5da28ecdce34f21586` |
+| Local P04/risk-catalog | `artifacts/verification/66cd66c8883e9da1b516ffb17d72fb7a05aa4984/P04/20260924T001045-92b088da/gate.json`; SHA-256 `aaf315a09a344a3ca30c2d4f5a11f6e07d961577362e5aa9b8944679037f6c82` |
+| Behavioral closure | `6a1332cecb70b3b4431660412f65ffcebd570876aa9b6bb5c8056f134e2b9df2` across all local and CI gates |
+| CI | Run 35937192453: ten gates, Compose syntax, pinned image build and 529 container tests PASS |
+| CI test merge | `43640804632df36fd23de6fd2ac94cee456b717f`; same behavioral closure as local implementation |
+| CI P04/risk-catalog gate | SHA-256 `e64a5f859a1c78a61e178cf8298833d8c473c34bfc8109e2f0b455dc7026bcb8`; 113 cases PASS |
+| Retained archive | Artifact 10783935525; local `artifacts/ci/p04-risk-catalog-evidence-66cd66c.zip`; SHA-256 `c6685595c5285efe6bac0cafdd60b91b4ce73943c9811e00f3814afb21db2470` |
+| Artifact verification | Download hash matches GitHub; all 71 gate-recorded artifact checksums verified; expires 2026-12-23 |
+| Container image / user | `sha256:7b7570f3238dbf177723e6510ef3ce6a3d01fe42c1577fee46e6e149253eac8e`; `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/risk-catalog is a component gate; full P04 remains unimplemented.
