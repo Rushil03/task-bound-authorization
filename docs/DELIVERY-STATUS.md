@@ -414,3 +414,23 @@ PR #11 supplies a current task/action snapshot under ordered control and busines
 | Container test / image | 546 passed; `sha256:2d3423cc06cbeab7a7e981463c7123ab71e23875ebdba7c77afa792ff2210ae3`; user `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/state-locks is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-23): PR #11 merged expected head `8acb351aa583e37e6b7850da117a1284430798cf` at `76ffa7a40902c2477448117a827ad55594a4cd5b`. Started `work/p04-locked-credentials` from merged main. The bounded state-lock component is DONE; durable gateway admission remains IN_PROGRESS.
+
+- P04 locked-credential checkpoint (2026-09-23): task JWT signature, expiry and audience are checked before protected state access, then revalidated against task/run lifecycle read inside the same control transaction that holds the business metadata lock. The credential context requires its signing registry and clock to match the locked control store and checks the token again before the control commit. Five focused cases pass for valid binding, bad signature/store, intervening completion, expiry while waiting for business state, and expiry during local work. This still records no decision or intent and is not full P04 admission.
+
+## P04 locked-credential component checkpoint acceptance
+
+PR #12 verifies task JWTs before protected metadata reads and revalidates them against locked current registry state before the control commit at behavioral source `c14019e0608582b3b34b205f25212a412ed7611a`. Review of the first candidate identified a pre-auth metadata read; the corrected flow and focused negative test prove an invalid signature never reaches metadata. This accepts only credential binding inside the P04 lock boundary. Durable admission/intent, budgets, approvals, dispatch/recovery, release, baseline modes and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 692 passed; Ruff check and format passed |
+| Clean local gates | P01/full 159, P02/full 221, P03/full 177, P04/risk-catalog 113, P04/projection 12, P04/state-locks 5, P04/locked-credentials 5; no mandatory skips |
+| Local P04/locked-credentials | `artifacts/verification/c14019e0608582b3b34b205f25212a412ed7611a/P04/20260924T022254-4e59b685/gate.json`; SHA-256 `88892ffc82b607bce6443c5b854c521c5977c56e19784a9377456b8569f2d580` |
+| CI run | Phase verification #58: SUCCESS; thirteen gate stages, topology check, container build/test |
+| CI P04/locked-credentials gate | 5 passed, 0 failed/skipped; source was GitHub PR merge commit `8f515da528a2b62629a9a432089218f08044a02b` |
+| Retained archive | Artifact 10786943737; local `artifacts/ci/p04-locked-credentials-evidence-c14019e.zip`; SHA-256 `82b4240fe470b8ab1858c3faeb8c07703405e2d9b3a32aac996380446aca37ef`; all 80 gate-recorded checksums verified |
+| Container test / image | 551 passed; `sha256:c2bc759121c375544e558f37b40cf4d94710102278fa9072a055e954220cac49`; user `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/locked-credentials is a component gate; full P04 remains unimplemented.

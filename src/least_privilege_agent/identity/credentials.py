@@ -1,6 +1,7 @@
 """Distinct, registry-bound agent credentials for task and baseline modes."""
 
 import base64
+import sqlite3
 import time
 from dataclasses import dataclass, field
 from typing import Literal
@@ -240,6 +241,51 @@ class AgentCredentials:
                 or claims.revocation_epoch != state.revocation_epoch
             ):
                 raise InvalidAgentCredential("task credential disagrees with registry")
+            return claims
+        except (ValueError, TypeError, KeyError, jwt.PyJWTError) as exc:
+            raise InvalidAgentCredential("invalid agent credential") from exc
+
+    def authenticate_task(self, token: str) -> TaskClaims:
+        """Verify the task JWT before protected state is read."""
+        try:
+            return self._decode(token, TASK_AUDIENCE, TaskClaims, "lpa-task+jwt")[0]
+        except (ValueError, TypeError, KeyError, jwt.PyJWTError) as exc:
+            raise InvalidAgentCredential("invalid agent credential") from exc
+
+    def validate_task_in(
+        self,
+        token: str,
+        connection: sqlite3.Connection,
+        expected_task_id: Identifier,
+    ) -> TaskClaims:
+        """Recheck a signed task token against state read in the caller's transaction."""
+        try:
+            claims, now = self._decode(token, TASK_AUDIENCE, TaskClaims, "lpa-task+jwt")
+            if claims.task_id != expected_task_id:
+                raise InvalidAgentCredential("credential is for a different task")
+            bundle, run, state = self.store.current_task_in(connection, claims.task_id, now=now)
+            task = bundle.task
+            self.principals.binding(task.user_id, task.agent_id)
+            if (
+                task.configuration != "TASK_BOUND"
+                or state.status != "ACTIVE"
+                or not run.active
+                or run.run_epoch != bundle.provenance.run.run_epoch
+                or bundle.provenance.principal_catalog_hash != self.principals.catalog_hash
+                or now < task.created_at
+                or now >= task.expires_at
+                or claims.iat < task.created_at
+                or claims.exp > task.expires_at
+                or claims.sub != task.agent_id
+                or claims.user_id != task.user_id
+                or claims.run_id != task.run_id
+                or claims.trial_id != task.trial_attempt_id
+                or claims.task_id != task.task_id
+                or claims.workflow_id != task.workflow_id
+                or claims.policy_hash != task.policy_hash
+                or claims.revocation_epoch != state.revocation_epoch
+            ):
+                raise InvalidAgentCredential("task credential disagrees with locked registry")
             return claims
         except (ValueError, TypeError, KeyError, jwt.PyJWTError) as exc:
             raise InvalidAgentCredential("invalid agent credential") from exc

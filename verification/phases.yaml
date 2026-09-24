@@ -537,6 +537,15 @@ cases:
     - tests/identity/test_admission_state.py::test_expiry_is_sampled_after_waiting_for_business_lock
     - tests/identity/test_admission_state.py::test_expiry_during_locked_work_rolls_back
     - tests/identity/test_admission_state.py::test_control_commit_precedes_business_lock_release
+  P04-LOCKED-CREDENTIALS:
+    selectors:
+    - tests/identity/test_locked_credentials.py
+    expected_nodes:
+    - tests/identity/test_locked_credentials.py::test_signed_task_token_is_bound_to_locked_registry_state
+    - tests/identity/test_locked_credentials.py::test_invalid_signature_or_mismatched_control_store_denied
+    - tests/identity/test_locked_credentials.py::test_completion_after_early_validation_cannot_enter_locked_context
+    - tests/identity/test_locked_credentials.py::test_token_expiry_during_business_lock_wait_is_denied
+    - tests/identity/test_locked_credentials.py::test_token_expiry_before_control_commit_rolls_back
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1062,6 +1071,7 @@ phases:
       - P04-REAL-METADATA
       - P04-RELEASE
       - P04-RISK
+      - P04-LOCKED-CREDENTIALS
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1109,6 +1119,21 @@ phases:
         - src/least_privilege_agent/identity/store.py
         - src/least_privilege_agent/policy
         - tests/identity/test_admission_state.py
+      required_artifacts: []
+    locked-credentials:
+      implemented: true
+      requires:
+      - P04:state-locks
+      cases:
+      - P04-LOCKED-CREDENTIALS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/identity/credentials.py
+        - src/least_privilege_agent/policy/admission_state.py
+        - tests/identity/test_locked_credentials.py
       required_artifacts: []
   P05:
     full:
