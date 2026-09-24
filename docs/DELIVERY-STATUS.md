@@ -570,3 +570,7 @@ PR #19 adds authenticated same-operation dispatch and recovery at behavioral sou
 | Container test | 709 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/tool-dispatch is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #19 merged expected head `909a4e3ff74c77c01511146bd4d9d9759a7442b0` at `3d32b83f21fe065eb310d5c461a034368434f7a3`. Started `work/p04-release-authorization` from merged main. Authenticated tool dispatch is DONE as a bounded component; result release and full P04 remain IN_PROGRESS.
+
+- P04 task release-authorization component (2026-09-24, IN REVIEW): every fresh or cached TASK_BOUND committed-result release rechecks the signed task credential and current task/principal/run state under the control write lock. An immutable disclosure event records the result digest and actual authorized bytes; cached retransmission consumes disclosure budget again without a new business reservation. A still signed but revoked task receives only a result-withheld response, which does not claim the operation had no effect. Invalid credentials receive no operation detail. Prior disclosure rows are digest-checked and receipt-bound before accounting. This component does not implement baseline release modes, response-emission or harness-observation evidence, a public gateway route, or full P04.

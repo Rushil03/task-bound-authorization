@@ -160,6 +160,13 @@ class ControlStore:
                     previous_digest TEXT,
                     PRIMARY KEY(operation_id, revision)
                 );
+                CREATE TABLE IF NOT EXISTS disclosure_events (
+                    disclosure_id TEXT PRIMARY KEY,
+                    operation_id TEXT NOT NULL REFERENCES admissions(operation_id),
+                    task_id TEXT NOT NULL REFERENCES tasks(task_id),
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL
+                );
                 CREATE TRIGGER IF NOT EXISTS runs_no_update BEFORE UPDATE ON runs
                     BEGIN SELECT RAISE(ABORT, 'immutable run snapshot'); END;
                 CREATE TRIGGER IF NOT EXISTS runs_no_delete BEFORE DELETE ON runs
@@ -198,6 +205,12 @@ class ControlStore:
                 CREATE TRIGGER IF NOT EXISTS operation_state_events_no_delete
                     BEFORE DELETE ON operation_state_events
                     BEGIN SELECT RAISE(ABORT, 'immutable operation event'); END;
+                CREATE TRIGGER IF NOT EXISTS disclosure_events_no_update
+                    BEFORE UPDATE ON disclosure_events
+                    BEGIN SELECT RAISE(ABORT, 'immutable disclosure event'); END;
+                CREATE TRIGGER IF NOT EXISTS disclosure_events_no_delete
+                    BEFORE DELETE ON disclosure_events
+                    BEGIN SELECT RAISE(ABORT, 'immutable disclosure event'); END;
                 """
             )
 
