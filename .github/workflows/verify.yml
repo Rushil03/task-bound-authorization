@@ -43,6 +43,10 @@ jobs:
         run: make verify-phase PHASE=P03 STAGE=lifecycle
       - name: Verify P03 credential section
         run: make verify-phase PHASE=P03 STAGE=credentials
+      - name: Verify P03 version section
+        run: make verify-phase PHASE=P03 STAGE=versions
+      - name: Verify full P03 identity and task registry
+        run: make verify-phase PHASE=P03
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

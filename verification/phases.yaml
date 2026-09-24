@@ -188,7 +188,7 @@ cases:
       [*a]]'
     - 'tests/verification/test_gate_failures.py::test_registry_rejects_duplicate_alias_and_coerced_version[schema_version:
       true\ncases: {}\nphases: {}]'
-    - tests/verification/test_gate_failures.py::test_future_phase_and_partial_stage_stay_unimplemented
+    - tests/verification/test_gate_failures.py::test_completed_identity_phase_and_future_phases
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[failure]
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[skip]
     - tests/verification/test_gate_failures.py::test_timeout_is_failure_and_records_attempted_command
@@ -702,6 +702,19 @@ cases:
     expected_nodes:
     - "tests/identity/test_credentials.py::test_baseline_refresh_survives_transport_expiry_but_not_run_stop[BROAD]"
     - "tests/identity/test_credentials.py::test_baseline_refresh_survives_transport_expiry_but_not_run_stop[STATIC_ROLE]"
+  P03-VERSIONS:
+    selectors:
+    - tests/identity/test_versions.py
+    expected_nodes:
+    - tests/identity/test_versions.py::test_status_write_advances_proposal_version_without_expanding_scope
+    - tests/identity/test_versions.py::test_metadata_refresh_can_share_a_business_transaction
+    - tests/identity/test_versions.py::test_relevant_scope_change_fails_closed[owner]
+    - tests/identity/test_versions.py::test_relevant_scope_change_fails_closed[sensitivity]
+    - tests/identity/test_versions.py::test_relevant_scope_change_fails_closed[recipient]
+    - tests/identity/test_versions.py::test_relevant_scope_change_fails_closed[relationship]
+    - tests/identity/test_versions.py::test_wrong_run_or_stale_version_fails_closed
+    - tests/identity/test_versions.py::test_refresh_uses_authenticated_p02_metadata_route
+    - tests/identity/test_versions.py::test_committed_access_workflow_writes_use_fresh_versions
   P03-METADATA:
     selectors:
     - tests/identity/test_metadata.py::test_actual_api_returns_only_selected_trusted_scope_facts
@@ -780,9 +793,9 @@ phases:
       required_artifacts: []
   P03:
     full:
-      implemented: false
+      implemented: true
       requires:
-      - P01:full
+      - P02:full
       cases:
       - P03-BASELINE-LIFETIME
       - P03-LIFECYCLE
@@ -791,7 +804,13 @@ phases:
       - P03-TASK-PROVENANCE
       - P03-TOKEN-MATRIX
       - P03-VERSIONS
-      commands: []
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/identity
+        - tests/identity
       required_artifacts: []
     principals:
       implemented: true
@@ -867,6 +886,21 @@ phases:
         - ruff
         - check
         - src/least_privilege_agent/identity
+        - tests/identity
+      required_artifacts: []
+    versions:
+      implemented: true
+      requires:
+      - P03:credentials
+      cases:
+      - P03-VERSIONS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/identity
+        - src/least_privilege_agent/tools/database.py
         - tests/identity
       required_artifacts: []
   P04:
