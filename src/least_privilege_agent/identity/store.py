@@ -127,6 +127,14 @@ class ControlStore:
                     payload_digest TEXT NOT NULL,
                     PRIMARY KEY(run_id, principal_id, idempotency_key)
                 );
+                CREATE TABLE IF NOT EXISTS budget_reservations (
+                    operation_id TEXT PRIMARY KEY REFERENCES proposals(operation_id),
+                    run_id TEXT NOT NULL REFERENCES runs(run_id),
+                    task_id TEXT NOT NULL REFERENCES tasks(task_id),
+                    bound_digest TEXT NOT NULL,
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL
+                );
                 CREATE TRIGGER IF NOT EXISTS runs_no_update BEFORE UPDATE ON runs
                     BEGIN SELECT RAISE(ABORT, 'immutable run snapshot'); END;
                 CREATE TRIGGER IF NOT EXISTS runs_no_delete BEFORE DELETE ON runs
@@ -149,6 +157,12 @@ class ControlStore:
                     BEGIN SELECT RAISE(ABORT, 'immutable proposal'); END;
                 CREATE TRIGGER IF NOT EXISTS proposals_no_delete BEFORE DELETE ON proposals
                     BEGIN SELECT RAISE(ABORT, 'immutable proposal'); END;
+                CREATE TRIGGER IF NOT EXISTS budget_reservations_no_update
+                    BEFORE UPDATE ON budget_reservations
+                    BEGIN SELECT RAISE(ABORT, 'immutable budget reservation'); END;
+                CREATE TRIGGER IF NOT EXISTS budget_reservations_no_delete
+                    BEFORE DELETE ON budget_reservations
+                    BEGIN SELECT RAISE(ABORT, 'immutable budget reservation'); END;
                 """
             )
 

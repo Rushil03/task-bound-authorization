@@ -472,3 +472,23 @@ PR #14 binds a new immutable proposal to an authenticated task and locked curren
 | Container test / image | 563 passed; `sha256:0fae57f2cfab8a08812788231c8c3b000c31a63d9d823ae2d4cedbe8be81c54b`; user `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/proposal-construction is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #14 merged expected head `19cefdb815200a8def1eee833ed1638cb01712bc` at `cc8043b9f1280f68584b995dad48745c6328c051`. Started `work/p04-budget-reservations` from merged main. Proposal construction is DONE as a bounded component; final P04 admission remains IN_PROGRESS.
+
+- P04 budget-reservations checkpoint (2026-09-24): the control database now stores immutable per-operation reservations linked to proposals. Inside a caller-held transaction, the component checks current task/run lifecycle and epochs, derives conservative record/output/mutation/message reservations, and enforces cumulative task limits across operations. Matching retries do not charge again; new keys after completion fail. This component does not independently validate current business versions or grant execution. The final admission path still must combine current scope, risk, budget reservation, decision, and intent in one synchronized commit.
+
+## P04 budget-reservations component checkpoint acceptance
+
+PR #15 persists proposal-linked, immutable cumulative task reservations at behavioral source `98742a2c6a7be4243643ce4c69c7cbd562016d89`. Six focused cases cover byte, mutation and message caps, retry accounting, rollback, completion, tampering and concurrent new operations. This accepts budget accounting only. Current business versions, risk decisions, durable execution intent, approval, dispatch/recovery, release and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 710 passed; Ruff check and format passed |
+| Clean local gates | P01/full 159, P02/full 221, P03/full 177, P04/risk-catalog 113, P04/projection 12, P04/state-locks 5, P04/locked-credentials 5, P04/proposal-ledger 5, P04/proposal-construction 7, P04/budget-reservations 6; no mandatory skips |
+| Local P04/budget-reservations | `artifacts/verification/98742a2c6a7be4243643ce4c69c7cbd562016d89/P04/20260924T070638-f709a2f3/gate.json`; SHA-256 `31ab6eeed5d54d29fc7f1775a9a0b76bb24c5878b35dd620f579784a8dd2caa1` |
+| CI run | Phase verification #68: SUCCESS; sixteen gate stages, topology check, container build/test |
+| CI P04/budget-reservations gate | 6 passed, 0 failed/skipped; source was GitHub PR merge commit `06df8f748ea87812a30e66c93f47b3792ed2fe4f` |
+| Retained archive | Artifact 10794798132; local `artifacts/ci/p04-budget-reservations-evidence-98742a2.zip`; SHA-256 `3c7cc33b2ad194fef5d5fb6721421ea47720367cbc67ba50a2bba0db80afdb68`; all 89 gate-recorded checksums verified |
+| Container test / image | 569 passed; `sha256:a6bb9d5bc59e12fe836fd74d5ed8d5478a8024220697151efbadc13699078008`; user `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/budget-reservations is a component gate; full P04 remains unimplemented.
