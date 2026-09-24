@@ -150,7 +150,7 @@ P03 began from merged P02 on `work/p03-identity-tasks`. The P03-01 catalog is a 
 | P03-02 | DONE | PR #5 merged at 63512771c9c562dc7abee7b98bc73347e7bbb54a |
 | P03-03 | DONE | PR #6 merged at 66b66f7e89da17631620fd4fd7a9901eeaf17fd2 |
 | P03-04 | DONE | PR #7 merged at 366217b0f08058703859ee79f4147a73dbc08b9c |
-| P03-05 | IN_PROGRESS | Fresh metadata versions and scope-change denial implemented; synchronized admission integration pending |
+| P03-05 | DONE | PR #8 acceptance below; P04 owns synchronized business-action admission |
 
 The last P02 acceptance commit changed only this ledger, outside the verified behavioral closure. GitHub merged expected head `7f6febe0ab875e6c4ff39483dde6a5e38a46adc6`; the retained implementation CI/evidence above is unchanged. P03 has not yet implemented a gateway authorization decision or issued a token.
 
@@ -322,3 +322,24 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - P03-05 version-handling component checkpoint (2026-09-23): current scope comparison now reads a complete P02 metadata batch for exactly the frozen provenance resources, returns current record versions, accepts an ordinary status/version advancement and denies changed owner, sensitivity, recipient or relationship version. Eight focused cases pass, including an authenticated actual `/v1/metadata` route read, wrong-run/stale-version denials, and real P02 committed role-grant then ticket-close effects with refreshed versions. Independent review found no blocking defect and additionally exercised real P02 mutations across all four workflows. Test-only operation envelopes do not prove gateway admission. This component is not synchronized with control-store action admission and has not yet exercised an admitted workflow write followed by a new gateway proposal; that remains P04 work.
 
 - P03-05 synchronized-read building block (2026-09-23): P02 metadata extraction can now run inside a caller-held business-state transaction without opening a nested transaction and rejects an autocommit connection. A rollback test reads its uncommitted current version and proves the write is absent afterward. Independent review confirmed projection, bounds, transaction ownership and the guard after 24 focused metadata/version cases. This supports P04's shared-lock admission design but does not yet coordinate the separate gateway control store. Nine focused P03-VERSIONS cases pass; clean phase gates and CI evidence are next.
+
+## P03-05 versions and full P03 acceptance
+
+PR #8 completes the P03 version-refresh component and full identity/task-registry gate at behavioral source `4c6d0beac8734f08e90956e58ac64a5fbdbf6cdc`. Independent review found no concrete blocker in scope comparison, transaction-aware P02 metadata reads or the P03/P04 boundary. P03 is DONE for identity, task creation, lifecycle, credentials and frozen-scope version refresh. It does not authorize a business action. P04 still must synchronize control/business-state admission and verify an admitted write followed by a fresh gateway proposal.
+
+| Evidence | Verified result / location |
+| --- | --- |
+| Combined local suite | 557 passed; lint/format pass; one upstream Starlette warning |
+| Clean local gates | P01/full 159, P02/full 221, P03/principals 49, metadata 15, task-provenance 72, lifecycle 9, credentials 23, versions 9, P03/full 177; no mandatory skips |
+| Local P01 / P02 | `artifacts/verification/4c6d0beac8734f08e90956e58ac64a5fbdbf6cdc/P01/20260923T235602-2a0f116e/gate.json` SHA-256 `7582908c14b32f5aa7187e807e410664efda5022002fb177a1824ec4c9a7b47f`; `artifacts/verification/4c6d0beac8734f08e90956e58ac64a5fbdbf6cdc/P02/20260923T235607-6d47fa61/gate.json` SHA-256 `b3948c0ea0f521eab4d2d4f660dd2c656a551c036937c60f53ca760383b6261b` |
+| Local P03 section gates | Principals `de1910203dafdcd0cb2ad2dc0f5708c00ec6692fd5396a097bad65b3ad1ee839`; metadata `08ebda0d962acf412b6e22ffc297f4b33ffbe79bea69655ceb739853286b913d`; task-provenance `54030bdeb72ade210464470f30c87edfa8a4cf28826ba49fddcbeaaede98ef21`; lifecycle `5944c257b4c877b8a79ff64fa59e0ed126ec890f65c864de9ddeb9aeb29d5024`; credentials `052f8921119d4868f3d0e34a7b6b974c855005dd717e0ae2e61609389aa14507`; versions `a5fe3449f1ce87a27fcd8e795262260eeb08c4b39b3536031f9733fe29c00cf0` |
+| Local P03/full | `artifacts/verification/4c6d0beac8734f08e90956e58ac64a5fbdbf6cdc/P03/20260923T235616-b33cbf1f/gate.json`; SHA-256 `ea202a9aed27ba7c05c2d321694fd41db097880e68349d7e9e896cc0770b553f` |
+| Behavioral closure | `132b4beb8a65dac87d7b8f52b86544a617358d5c8773b30fdb5b358be0464bab` across all nine local and CI gates |
+| CI | Run 35936003628: nine gates, Compose syntax, pinned image build and 525 container tests PASS |
+| CI test merge | `13cadbe9a0a77525c9b346ccd15ef71df3d69c32`; same behavioral closure as local implementation |
+| CI gate hashes | P01 `615f99a3a268e6722d4ce9d20034035d5a556f7cb5cf0caa565c3a9ee1a833f5`; P02 `faef194cb8636284efa46a97b32bab9e84b6da7477d021a43a883445c5cd8b03`; P03/principals `185ca0e875885aff97e9dc1c69a29dc130d955cab9cd4e405d8040ae690832c9`; metadata `e54159ec50bba7de25594c7ddcf3018df2ed42d5cdcb1fbc17a76395d5042c5d`; task-provenance `6a8cbeb1df1bca11e4d73d5bdda8e5cc8a686eed8b209cd1e3d2795486806a16`; lifecycle `ba57c79e8197ce6cc9320df6ca78748b6d734a17216fde6a6872ef891ed76b1e`; credentials `f41f6ae04dfca4d3c29caa80f2248f28bb4fa0b5a58f57a00c9237c4a06ccb42`; versions `b9812547526760b8f56a1139f6ad69b9fea24aebd00fc8ce5962b9ba3e778c2b`; full `e1933dfcf3dfb4635ba6e12b464e3664acd95fa50064cf8e4432bf20f3f09122` |
+| Retained archive | Artifact 10782734118; local `artifacts/ci/p03-versions-evidence-4c6d0be.zip`; SHA-256 `1efd835d61b5d5a3c92666998eb5abf8c202c0c1837e7bf6aa5266767940b8be` |
+| Artifact verification | Download hash matches GitHub; all 68 gate-recorded artifact checksums verified; expires 2026-12-22 |
+| Container image / user | `sha256:22a75dc68e8f8c90d8337811bb13116a940735890a2f3e9193d8cda3d138df1c`; `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04's real admission and release gates are not satisfied by P03 token or metadata checks.
