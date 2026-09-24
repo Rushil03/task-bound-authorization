@@ -35,6 +35,7 @@ make verify-phase PHASE=P03 STAGE=lifecycle
 make verify-phase PHASE=P03 STAGE=credentials
 make verify-phase PHASE=P03 STAGE=versions
 make verify-phase PHASE=P03
+make verify-phase PHASE=P04 STAGE=risk-catalog
 ```
 
 The verifier records exact test collection, commands, dependency hashes and report checksums under `artifacts/verification/`. Generated output stays out of Git. See [verification and collaboration](docs/DEVELOPMENT.md), [wire contracts](docs/contracts/v1.md), and [oracle semantics](docs/contracts/oracle.md).

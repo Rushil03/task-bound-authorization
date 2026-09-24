@@ -9,6 +9,7 @@ from least_privilege_agent.contracts.actions import ACTION_CATALOG
 from least_privilege_agent.contracts.protocol import ActionKey
 from least_privilege_agent.policy.risk import RiskPolicyError, load_risk_policy, parse_risk_policy
 
+pytestmark = pytest.mark.gate_case("P04-RISK")
 ROOT = Path(__file__).parents[2]
 READ = {
     "read_ticket",

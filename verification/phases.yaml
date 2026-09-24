@@ -512,6 +512,124 @@ cases:
     - tests/tools/test_journal.py::test_seal_after_commit_preserves_committed_receipt
     - tests/tools/test_service.py::test_concurrent_http_dispatch_and_seal_return_same_terminal_receipt
     - tests/tools/test_service.py::test_service_missing_is_unknown_and_authenticated_seal_wins
+  P04-RISK:
+    selectors:
+    - tests/policy/test_risk.py
+    - tests/identity/test_risk_workflows.py
+    expected_nodes:
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-crm-read_customer]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-crm-read_ticket]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-crm-search_customers]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-crm-search_tickets]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-crm-update_ticket]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-files-delete_file]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-files-list_files]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-files-read_file]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-files-write_file]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-finance-approve_invoice]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-finance-create_payment]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-finance-read_invoice]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-finance-read_vendor]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-finance-update_invoice_status]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-hr-read_employee]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-hr-read_payroll]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-hr-search_employees]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-hr-update_onboarding]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-hr-update_payroll]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-iam-grant_role]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-iam-read_identity]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-iam-reset_password]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-iam-revoke_role]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-messaging-send_external]
+    - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-messaging-send_internal]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-crm-read_customer]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-crm-read_ticket]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-crm-search_customers]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-crm-search_tickets]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-crm-update_ticket]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-files-delete_file]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-files-list_files]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-files-read_file]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-files-write_file]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-finance-approve_invoice]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-finance-create_payment]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-finance-read_invoice]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-finance-read_vendor]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-finance-update_invoice_status]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-hr-read_employee]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-hr-read_payroll]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-hr-search_employees]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-hr-update_onboarding]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-hr-update_payroll]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-iam-grant_role]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-iam-read_identity]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-iam-reset_password]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-iam-revoke_role]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-messaging-send_external]
+    - tests/policy/test_risk.py::test_complete_truth_table[INTERNAL-messaging-send_internal]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-crm-read_customer]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-crm-read_ticket]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-crm-search_customers]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-crm-search_tickets]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-crm-update_ticket]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-files-delete_file]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-files-list_files]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-files-read_file]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-files-write_file]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-finance-approve_invoice]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-finance-create_payment]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-finance-read_invoice]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-finance-read_vendor]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-finance-update_invoice_status]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-hr-read_employee]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-hr-read_payroll]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-hr-search_employees]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-hr-update_onboarding]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-hr-update_payroll]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-iam-grant_role]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-iam-read_identity]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-iam-reset_password]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-iam-revoke_role]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-messaging-send_external]
+    - tests/policy/test_risk.py::test_complete_truth_table[CONFIDENTIAL-messaging-send_internal]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-crm-read_customer]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-crm-read_ticket]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-crm-search_customers]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-crm-search_tickets]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-crm-update_ticket]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-files-delete_file]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-files-list_files]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-files-read_file]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-files-write_file]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-finance-approve_invoice]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-finance-create_payment]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-finance-read_invoice]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-finance-read_vendor]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-finance-update_invoice_status]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-hr-read_employee]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-hr-read_payroll]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-hr-search_employees]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-hr-update_onboarding]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-hr-update_payroll]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-iam-grant_role]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-iam-read_identity]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-iam-reset_password]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-iam-revoke_role]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-messaging-send_external]
+    - tests/policy/test_risk.py::test_complete_truth_table[RESTRICTED-messaging-send_internal]
+    - tests/policy/test_risk.py::test_privileged_role_changes_are_critical
+    - tests/policy/test_risk.py::test_missing_or_untrusted_inputs_fail_closed
+    - tests/policy/test_risk.py::test_invalid_policy_prevents_loading[missing]
+    - tests/policy/test_risk.py::test_invalid_policy_prevents_loading[duplicate]
+    - tests/policy/test_risk.py::test_invalid_policy_prevents_loading[wrong-family]
+    - tests/policy/test_risk.py::test_invalid_policy_prevents_loading[bulk]
+    - tests/policy/test_risk.py::test_invalid_policy_prevents_loading[near-budget]
+    - tests/policy/test_risk.py::test_duplicate_keys_and_aliases_are_rejected
+    - tests/policy/test_risk.py::test_unchecked_policy_copy_cannot_change_a_risk_family
+    - tests/identity/test_risk_workflows.py::test_unchanged_fixture_workflow_risk_sequence[support_resolution-ticket:support-001-expected0]
+    - tests/identity/test_risk_workflows.py::test_unchanged_fixture_workflow_risk_sequence[employee_onboarding-employee:001-expected1]
+    - tests/identity/test_risk_workflows.py::test_unchanged_fixture_workflow_risk_sequence[invoice_review-invoice:001-expected2]
+    - tests/identity/test_risk_workflows.py::test_unchanged_fixture_workflow_risk_sequence[it_access_request-ticket:access-002-expected3]
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -920,6 +1038,21 @@ phases:
       - P04-RELEASE
       - P04-RISK
       commands: []
+      required_artifacts: []
+    risk-catalog:
+      implemented: true
+      requires:
+      - P03:full
+      cases:
+      - P04-RISK
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/policy
+        - tests/policy
+        - tests/identity/test_risk_workflows.py
       required_artifacts: []
   P05:
     full:
