@@ -438,3 +438,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-23): PR #12 merged expected head `30f50d46526ae96a168cf4983b1a220d80efc613` at `37fa7fce122f5ba24fa58e54c2b269db66d88c15`. Started `work/p04-proposal-ledger` from merged main. Locked credential revalidation is DONE as a bounded component; durable admission remains IN_PROGRESS.
 
 - P04 proposal-ledger checkpoint (2026-09-23): the control database now stores immutable per-run/principal/key typed proposals with unique operation IDs, complete digest/association verification, and changed-content conflicts. A matching key returns its original version preconditions and operation ID even if a new candidate supplies newer versions. Five focused cases pass, including restart, rollback, concurrent conflict and storage tampering. Container test discovery now includes `tests/gateway`. The gateway still must bind creation to authenticated current authority and persist a budgeted decision/intent before dispatch; this component alone grants no action authority.
+
+## P04 proposal-ledger component checkpoint acceptance
+
+PR #13 persists immutable, digest-checked per-principal idempotency proposals at behavioral source `136a76edeb39a1a3a237108798d95c688ca97b0d`. Review of the first candidate found that the pinned container omitted `tests/gateway`; the corrected container includes it, and its test count increased from 551 to 556. This accepts only the proposal ledger. Authenticated proposal construction, durable decision/intent, budget reservation, approval, dispatch/recovery, release and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 697 passed; Ruff check and format passed |
+| Clean local gates | P01/full 159, P02/full 221, P03/full 177, P04/risk-catalog 113, P04/projection 12, P04/state-locks 5, P04/locked-credentials 5, P04/proposal-ledger 5; no mandatory skips |
+| Local P04/proposal-ledger | `artifacts/verification/136a76edeb39a1a3a237108798d95c688ca97b0d/P04/20260924T023645-6b98504f/gate.json`; SHA-256 `07c112b0458cadeda815cb8c440a8a0c33798a7871abc36915334a7c565e1e33` |
+| CI run | Phase verification #62: SUCCESS; fourteen gate stages, topology check, container build/test |
+| CI P04/proposal-ledger gate | 5 passed, 0 failed/skipped; source was GitHub PR merge commit `c8bcad193d57dba44b4dbb23bc9ecdb29ff7a71b` |
+| Retained archive | Artifact 10787373588; local `artifacts/ci/p04-proposal-ledger-evidence-136a76e.zip`; SHA-256 `aa1b6247d4d0531e7289ab660a395715a4435d4a6a604e3842146775ad007999`; all 83 gate-recorded checksums verified |
+| Container test / image | 556 passed; `sha256:f20c4e0b129de1c7a47b4f8f5378e2c0e2bbea2ec1c5f038203087f60ddec1e5`; user `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/proposal-ledger is a component gate; full P04 remains unimplemented.
