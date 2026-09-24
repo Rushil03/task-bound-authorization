@@ -398,3 +398,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-23): PR #10 merged expected head `3624a8c4aa7fe2246c02416d3ce304d35adcfa55` at `7988bd2d4e87b38c8a3ba8b8c75c355d59741502`. Started `work/p04-admission-state` from merged main. Projection is DONE as a bounded component; gateway admission remains IN_PROGRESS.
 
 - P04 synchronized-state checkpoint (2026-09-23): control task and lifecycle can now be read inside a caller-held transaction. A new P04 context takes the control write lock before the business write lock, samples the clock after both locks, reads trusted P02 metadata and task scope, and recomputes the action projection. It checks expiry again before commit, then commits control state while still holding the business lock. Five focused cases pass, including concurrent lifecycle/business writers, expiry while waiting for a lock, and commit ordering. This does not validate an agent credential, record intent, reserve budgets or authorize dispatch; the state-lock component is not yet accepted.
+
+## P04 synchronized-state component checkpoint acceptance
+
+PR #11 supplies a current task/action snapshot under ordered control and business locks at behavioral source `0cfe4c7df5bdf6bc8b219766742aec905ebfaaa5`. Review of the first candidate found that nested context-manager exit would release the business lock before the control commit. The corrected implementation commits control first, and a focused regression test checks that the business lock is still held at that commit. This accepts only the bounded state-lock component; credential revalidation, durable admission/intent, budgets, approval, dispatch/recovery, release and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 687 passed; Ruff check and format passed |
+| Clean local gates | P01/full 159, P02/full 221, P03/full 177, P04/risk-catalog 113, P04/projection 12, P04/state-locks 5; no mandatory skips |
+| Local P04/state-locks | `artifacts/verification/0cfe4c7df5bdf6bc8b219766742aec905ebfaaa5/P04/20260924T020933-223d1bf7/gate.json`; SHA-256 `cdf3e3e636523846e73de2ae70010d84bcb22a8ca7ddef94474acff10ed31e44` |
+| CI run | Phase verification #54: SUCCESS; twelve gate stages, topology check, container build/test |
+| CI P04/state-locks gate | 5 passed, 0 failed/skipped; source was GitHub PR merge commit `02caf5595e4fab85fd4223e2fa997ddc003271e4` |
+| Retained archive | Artifact 10786841401; local `artifacts/ci/p04-state-locks-evidence-0cfe4c7.zip`; SHA-256 `0e5ed6a3776776a2af4d14d7b7d6cfde08f3eb12e45749b9159e58fa595ebe9c`; all 77 gate-recorded checksums verified |
+| Container test / image | 546 passed; `sha256:2d3423cc06cbeab7a7e981463c7123ab71e23875ebdba7c77afa792ff2210ae3`; user `10001:10001` |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/state-locks is a component gate; full P04 remains unimplemented.
