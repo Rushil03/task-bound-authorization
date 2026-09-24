@@ -641,6 +641,16 @@ cases:
     - tests/gateway/test_emission.py::test_invalid_credential_cannot_consume_release_grant
     - tests/gateway/test_emission.py::test_tampered_emission_blocks_later_protected_output
     - tests/gateway/test_emission.py::test_policy_drift_between_authorization_and_emission_withholds
+  P04-TASK-ACTION:
+    selectors:
+    - tests/gateway/test_task_action.py
+    expected_nodes:
+    - tests/gateway/test_task_action.py::test_composed_read_releases_only_after_terminal_and_emission
+    - tests/gateway/test_task_action.py::test_completed_write_retry_reuses_operation_after_version_change
+    - tests/gateway/test_task_action.py::test_changed_body_same_key_conflicts_without_second_effect
+    - tests/gateway/test_task_action.py::test_revoked_task_retry_withholds_committed_result
+    - tests/gateway/test_task_action.py::test_unresolved_durable_attempt_stays_unknown_on_same_key_retry
+    - tests/gateway/test_task_action.py::test_invalid_credential_does_not_create_proposal
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1176,6 +1186,7 @@ phases:
       - P04-TOOL-DISPATCH
       - P04-TASK-RELEASE
       - P04-RESPONSE-EMISSION
+      - P04-TASK-ACTION
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1371,6 +1382,20 @@ phases:
         - src/least_privilege_agent/gateway
         - src/least_privilege_agent/identity/store.py
         - tests/gateway/test_emission.py
+      required_artifacts: []
+    task-action:
+      implemented: true
+      requires:
+      - P04:response-emission
+      cases:
+      - P04-TASK-ACTION
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway
+        - tests/gateway/test_task_action.py
       required_artifacts: []
   P05:
     full:

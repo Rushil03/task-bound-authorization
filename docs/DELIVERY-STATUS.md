@@ -610,3 +610,7 @@ PR #21 separates opaque release grants from single-use response-emission attempt
 | Container test | 719 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/response-emission is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #21 merged expected head `9a1e11785de6c344946de75ca8e0abe162f91536` at `9e7eefd1a85563740a257f76a2651e6a856872e9`. Started `work/p04-task-action-orchestrator` from merged main. Single-use response emission is DONE as a bounded component; agent-facing composition and full P04 remain IN_PROGRESS.
+
+- P04 composed task-action component (2026-09-24, IN REVIEW): a server-side orchestrator now generates operation/decision/attempt IDs and joins proposal construction, atomic LOW/MEDIUM admission, authenticated tool dispatch or same-ID reconciliation, current-authority release, and single-use response emission. A matching completed write retry returns the original result after its version change and charges a fresh disclosure; a changed-body key conflicts. UNKNOWN remains UNKNOWN across same-key retries when the tool has an unresolved durable attempt. Revoked task authority withholds a cached result. This component is an internal adapter, not yet a bounded authenticated HTTP endpoint. Approval challenges, baseline modes, response delivery observation and full P04 remain outstanding.
