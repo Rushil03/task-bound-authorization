@@ -12,6 +12,13 @@ from least_privilege_agent.gateway.admissions import lookup_admission_in
 from least_privilege_agent.gateway.recovery_state import lookup_state_in
 from least_privilege_agent.identity.credentials import AgentCredentials, InvalidAgentCredential
 from least_privilege_agent.identity.store import ControlStore
+from least_privilege_agent.identity.workflows import WorkflowCatalog
+from least_privilege_agent.policy.binding import (
+    GatewayPolicySnapshot,
+    PolicyDrift,
+    verify_task_policy,
+)
+from least_privilege_agent.policy.risk import RiskPolicy
 
 
 class ReleaseUnavailable(ValueError):
@@ -90,6 +97,9 @@ def authorize_task_release(
     credentials: AgentCredentials,
     token: str,
     operation_id: Identifier,
+    workflows: WorkflowCatalog,
+    risk_policy: RiskPolicy,
+    snapshot: GatewayPolicySnapshot,
 ) -> tuple[ActionResponse, Disclosure]:
     """Recheck current task authority for every release, including cached receipts.
 
@@ -124,8 +134,9 @@ def authorize_task_release(
         try:
             credentials.validate_task_in(token, connection, authority.task_id)
             bundle, _, _ = control.current_task_in(connection, authority.task_id, now=now)
+            verify_task_policy(bundle, snapshot, workflows, risk_policy)
             allowed = total + receipt.result_bytes <= bundle.task.limits.disclosure_bytes
-        except InvalidAgentCredential:
+        except InvalidAgentCredential, PolicyDrift:
             allowed = False
         if not allowed:
             event = _record(

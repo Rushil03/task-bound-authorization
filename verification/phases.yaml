@@ -631,6 +631,7 @@ cases:
     - tests/gateway/test_release.py::test_revocation_after_commit_withholds_result_without_claiming_no_effect
     - tests/gateway/test_release.py::test_invalid_credential_cannot_obtain_operation_status_or_result
     - tests/gateway/test_release.py::test_tampered_prior_release_fails_closed
+    - tests/gateway/test_release.py::test_policy_drift_after_execution_withholds_result
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
