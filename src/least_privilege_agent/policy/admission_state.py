@@ -1,0 +1,83 @@
+"""Current task/action facts held under the gateway's two local SQLite locks."""
+
+import sqlite3
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+
+from least_privilege_agent.contracts.base import Epoch, Identifier
+from least_privilege_agent.contracts.metadata import MetadataRequest, MetadataResponse
+from least_privilege_agent.identity.compile import CompiledTask
+from least_privilege_agent.identity.lifecycle import RunLifecycle, TaskLifecycle
+from least_privilege_agent.identity.store import ControlStore
+from least_privilege_agent.identity.versions import CurrentScope, current_scope
+from least_privilege_agent.policy.projection import ActionProjection, project_task_action
+from least_privilege_agent.tools.database import Database
+
+
+class TaskUnavailable(ValueError):
+    """The task cannot provide current business-action authority."""
+
+
+@dataclass(frozen=True)
+class LockedTaskAction:
+    control_connection: sqlite3.Connection
+    business_connection: sqlite3.Connection
+    bundle: CompiledTask
+    run: RunLifecycle
+    task: TaskLifecycle
+    observed_at: Epoch
+    metadata: MetadataResponse
+    scope: CurrentScope
+    projection: ActionProjection
+
+
+@contextmanager
+def locked_task_action(
+    control: ControlStore,
+    business: Database,
+    task_id: Identifier,
+    action,
+    *,
+    clock: Callable[[], Epoch],
+) -> Iterator[LockedTaskAction]:
+    """Hold control then business write locks while checking current action scope.
+
+    A future admission must validate the credential and write its durable
+    decision under these same locks. No network or tool dispatch belongs here.
+    Returning this snapshot alone does not admit an operation.
+    """
+    if control.path.resolve() == business.path.resolve():
+        raise ValueError("control and business stores must be separate files")
+    with control.transaction() as control_connection:
+        with business.transaction() as business_connection:
+            now = clock()
+            bundle, run, task = control.current_task_in(control_connection, task_id, now=now)
+            if (
+                bundle.task.configuration != "TASK_BOUND"
+                or task.status != "ACTIVE"
+                or not run.active
+                or run.run_epoch != bundle.provenance.run.run_epoch
+                or now < bundle.task.created_at
+                or now >= bundle.task.expires_at
+            ):
+                raise TaskUnavailable("task is not active for an action")
+            request = MetadataRequest(
+                resources=tuple(record.resource for record in bundle.provenance.metadata.records)
+            )
+            metadata = business.metadata_in(business_connection, bundle.task.run_id, request)
+            scope = current_scope(bundle, metadata)
+            projection = project_task_action(bundle, metadata, action)
+            yield LockedTaskAction(
+                control_connection=control_connection,
+                business_connection=business_connection,
+                bundle=bundle,
+                run=run,
+                task=task,
+                observed_at=now,
+                metadata=metadata,
+                scope=scope,
+                projection=projection,
+            )
+            if not now <= clock() < bundle.task.expires_at:
+                raise TaskUnavailable("task authority ended while holding the locks")

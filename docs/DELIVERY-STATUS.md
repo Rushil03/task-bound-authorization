@@ -394,3 +394,7 @@ PR #10 binds each supported authored action to the current task scope and truste
 | Container test / image | 541 passed; `sha256:0f1cd17813100155b175f3c0392d97b33b1108df5a08e083ba9dd527392ed739`; user `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/projection is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-23): PR #10 merged expected head `3624a8c4aa7fe2246c02416d3ce304d35adcfa55` at `7988bd2d4e87b38c8a3ba8b8c75c355d59741502`. Started `work/p04-admission-state` from merged main. Projection is DONE as a bounded component; gateway admission remains IN_PROGRESS.
+
+- P04 synchronized-state checkpoint (2026-09-23): control task and lifecycle can now be read inside a caller-held transaction. A new P04 context takes the control write lock before the business write lock, samples the clock after both locks, reads trusted P02 metadata and task scope, and recomputes the action projection. It checks expiry again before commit. Four focused cases pass, including concurrent lifecycle/business writers and expiry while waiting for a lock. This does not validate an agent credential, record intent, reserve budgets or authorize dispatch; the state-lock component is not yet accepted.
