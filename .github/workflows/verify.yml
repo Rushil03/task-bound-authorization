@@ -63,6 +63,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=budget-reservations
       - name: Verify P04 complete run policy snapshot
         run: make verify-phase PHASE=P04 STAGE=policy-snapshot
+      - name: Verify P04 LOW/MEDIUM atomic admission
+        run: make verify-phase PHASE=P04 STAGE=low-medium-admission
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

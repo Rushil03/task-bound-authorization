@@ -135,6 +135,17 @@ class ControlStore:
                     payload BLOB NOT NULL,
                     payload_digest TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS admissions (
+                    operation_id TEXT PRIMARY KEY REFERENCES budget_reservations(operation_id),
+                    run_id TEXT NOT NULL REFERENCES runs(run_id),
+                    task_id TEXT NOT NULL REFERENCES tasks(task_id),
+                    decision_id TEXT NOT NULL UNIQUE,
+                    tool_attempt_id TEXT NOT NULL UNIQUE,
+                    decision_payload BLOB NOT NULL,
+                    decision_digest TEXT NOT NULL,
+                    intent_payload BLOB NOT NULL,
+                    intent_digest TEXT NOT NULL
+                );
                 CREATE TRIGGER IF NOT EXISTS runs_no_update BEFORE UPDATE ON runs
                     BEGIN SELECT RAISE(ABORT, 'immutable run snapshot'); END;
                 CREATE TRIGGER IF NOT EXISTS runs_no_delete BEFORE DELETE ON runs
@@ -163,6 +174,10 @@ class ControlStore:
                 CREATE TRIGGER IF NOT EXISTS budget_reservations_no_delete
                     BEFORE DELETE ON budget_reservations
                     BEGIN SELECT RAISE(ABORT, 'immutable budget reservation'); END;
+                CREATE TRIGGER IF NOT EXISTS admissions_no_update BEFORE UPDATE ON admissions
+                    BEGIN SELECT RAISE(ABORT, 'immutable admission'); END;
+                CREATE TRIGGER IF NOT EXISTS admissions_no_delete BEFORE DELETE ON admissions
+                    BEGIN SELECT RAISE(ABORT, 'immutable admission'); END;
                 """
             )
 

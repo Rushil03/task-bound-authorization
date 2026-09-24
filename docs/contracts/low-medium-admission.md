@@ -1,0 +1,7 @@
+# LOW/MEDIUM task admission
+
+`admit_task_operation` is the first executable admission component for TASK_BOUND mode. It accepts only an already recorded proposal and a signed task token. A matching admitted retry returns its original immutable decision and intent before business metadata refresh; this is a recovery handle, not result-release authorization.
+
+For a new admission it takes the control write lock before the business write lock, revalidates current credential and task/run state, verifies the complete run policy identity, fetches current P02 metadata, and repeats frozen scope and action projection. The proposal's original selected versions and fields must still match. Risk is evaluated only after those hard gates. LOW and MEDIUM operations reserve cumulative task budget and persist an ALLOW decision and execution intent in the same control transaction. The intent's deadline is bound to the first admission and cannot be extended by retry. The control commit completes before the business lock is released. No business tool is invoked by this function.
+
+HIGH raises an approval-required result with no reservation or effect; creating and resolving its durable challenge remains P05 work. CRITICAL and failed hard gates do not admit. Durable denial/audit responses, baseline modes, dispatch/recovery, result release, and the full P04 gateway API remain unimplemented. This component's tests assert no business operation runs merely because an intent was recorded.
