@@ -555,6 +555,17 @@ cases:
     - tests/gateway/test_proposals.py::test_record_requires_transaction_and_rolls_back_with_caller
     - tests/gateway/test_proposals.py::test_immutable_row_and_tampered_digest_fail_closed
     - tests/gateway/test_proposals.py::test_concurrent_same_key_has_one_immutable_winner
+  P04-PROPOSAL-CONSTRUCTION:
+    selectors:
+    - tests/gateway/test_prepare.py
+    expected_nodes:
+    - tests/gateway/test_prepare.py::test_new_proposal_binds_current_authority_fields_and_versions
+    - tests/gateway/test_prepare.py::test_retry_returns_original_before_business_refresh
+    - tests/gateway/test_prepare.py::test_reused_key_rejects_changed_action_or_output_limit
+    - tests/gateway/test_prepare.py::test_new_key_fails_after_task_completion_but_signed_retry_is_recoverable
+    - tests/gateway/test_prepare.py::test_bad_token_and_wrong_target_never_record_proposal
+    - tests/gateway/test_prepare.py::test_new_key_uses_advanced_current_business_version
+    - tests/gateway/test_prepare.py::test_new_proposal_above_task_return_limit_never_persists
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1082,6 +1093,7 @@ phases:
       - P04-RISK
       - P04-LOCKED-CREDENTIALS
       - P04-PROPOSAL-LEDGER
+      - P04-PROPOSAL-CONSTRUCTION
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
