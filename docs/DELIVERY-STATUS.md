@@ -374,3 +374,7 @@ PR #9 implements the versioned 25-action risk catalog and deterministic componen
 | Container image / user | `sha256:7b7570f3238dbf177723e6510ef3ce6a3d01fe42c1577fee46e6e149253eac8e`; `10001:10001` |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/risk-catalog is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-23): PR #9 merged expected head `1ebdf999227d3074d4fd899ce1dd70002e731800` at `c836f7bc91687404111aa873dd614f027552c31b`. Started `work/p04-projection` from merged main. The bounded risk catalog is DONE; P04 gateway admission remains IN_PROGRESS.
+
+- P04 action-projection checkpoint (2026-09-23): a pure policy component now binds typed action key, target and selected read/write/integrity fields to the persisted task and current P02 metadata, returning only touched trusted classifications for risk. It denies default field expansion, wrong targets, hidden RESTRICTED fields, changed recipient/CC/attachments, wrong role/request and a closed access ticket. The IT access workflow can only close its ticket; it cannot reopen or leave the ticket open. Twelve focused cases pass, including projection of every authored action across four workflows. Independent review found no remaining blocker in this component. This is not yet gateway admission or full P04 acceptance.

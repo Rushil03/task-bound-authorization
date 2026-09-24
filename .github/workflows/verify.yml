@@ -49,6 +49,8 @@ jobs:
         run: make verify-phase PHASE=P03
       - name: Verify P04 risk catalog component
         run: make verify-phase PHASE=P04 STAGE=risk-catalog
+      - name: Verify P04 task-bound projection component
+        run: make verify-phase PHASE=P04 STAGE=projection
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container
