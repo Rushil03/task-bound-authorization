@@ -1,0 +1,35 @@
+# Synthetic development risk policy; no production authority.
+schema_version: 1
+version: 1
+modifiers:
+  sensitive_write_enabled: true
+  bulk_enabled: false
+  bulk_selected_records: 20
+  near_budget_enabled: false
+  near_budget_percent: 80
+rules:
+  - {action: {tool: crm, action: read_ticket}, family: read}
+  - {action: {tool: crm, action: read_customer}, family: read}
+  - {action: {tool: crm, action: search_tickets}, family: read}
+  - {action: {tool: crm, action: search_customers}, family: read}
+  - {action: {tool: hr, action: read_employee}, family: read}
+  - {action: {tool: hr, action: read_payroll}, family: read}
+  - {action: {tool: hr, action: search_employees}, family: read}
+  - {action: {tool: finance, action: read_invoice}, family: read}
+  - {action: {tool: finance, action: read_vendor}, family: read}
+  - {action: {tool: iam, action: read_identity}, family: read}
+  - {action: {tool: files, action: read_file}, family: read}
+  - {action: {tool: files, action: list_files}, family: read}
+  - {action: {tool: crm, action: update_ticket}, family: ordinary_write}
+  - {action: {tool: hr, action: update_onboarding}, family: ordinary_write}
+  - {action: {tool: hr, action: update_payroll}, family: ordinary_write}
+  - {action: {tool: finance, action: update_invoice_status}, family: ordinary_write}
+  - {action: {tool: files, action: write_file}, family: ordinary_write}
+  - {action: {tool: iam, action: revoke_role}, family: security_change}
+  - {action: {tool: iam, action: reset_password}, family: security_change}
+  - {action: {tool: messaging, action: send_internal}, family: internal_message}
+  - {action: {tool: messaging, action: send_external}, family: external_message}
+  - {action: {tool: files, action: delete_file}, family: destruction}
+  - {action: {tool: finance, action: approve_invoice}, family: sensitive_business}
+  - {action: {tool: iam, action: grant_role}, family: role_grant}
+  - {action: {tool: finance, action: create_payment}, family: payment}
