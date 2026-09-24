@@ -67,6 +67,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=low-medium-admission
       - name: Verify P04 durable recovery state
         run: make verify-phase PHASE=P04 STAGE=recovery-state
+      - name: Verify P04 authenticated tool dispatch
+        run: make verify-phase PHASE=P04 STAGE=tool-dispatch
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

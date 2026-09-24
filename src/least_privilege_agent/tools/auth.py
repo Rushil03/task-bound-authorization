@@ -4,6 +4,7 @@ import base64
 import time
 from dataclasses import dataclass, field
 from typing import Literal
+from uuid import uuid4
 
 import jwt
 from pydantic import Field
@@ -41,6 +42,38 @@ class ServiceKey:
     def __post_init__(self):
         if not self.key_id or not isinstance(self.secret, bytes) or len(self.secret) < 32:
             raise ValueError("service keys require an ID and at least 32 secret bytes")
+
+
+class GatewayServiceIssuer:
+    """Gateway-only issuer for short-lived, run-bound tool service credentials."""
+
+    def __init__(self, *, issuer: str, subject: Identifier, key: ServiceKey, clock=None):
+        if not issuer or len(issuer) > 256:
+            raise ValueError("an explicit service issuer is required")
+        self.issuer = issuer
+        self.subject = subject
+        self.key = key
+        self.clock = clock or (lambda: int(time.time()))
+
+    def issue(self, run_id: Identifier) -> str:
+        now = self.clock()
+        claims = Claims(
+            iss=self.issuer,
+            aud=GATEWAY,
+            sub=self.subject,
+            run_id=run_id,
+            jti=str(uuid4()),
+            token_use="service",
+            iat=now,
+            nbf=now,
+            exp=now + MAX_SERVICE_LIFETIME,
+        )
+        return jwt.encode(
+            claims.model_dump(mode="json"),
+            self.key.secret,
+            algorithm="HS256",
+            headers={"typ": "lpa-service+jwt", "kid": self.key.key_id},
+        )
 
 
 class Credentials:

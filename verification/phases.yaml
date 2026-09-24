@@ -612,6 +612,17 @@ cases:
     - tests/gateway/test_recovery_state.py::test_second_pending_operation_waits_for_first_in_flight
     - tests/gateway/test_recovery_state.py::test_tampered_event_fails_closed
     - tests/gateway/test_recovery_state.py::test_missing_state_blocks_new_admissions
+  P04-TOOL-DISPATCH:
+    selectors:
+    - tests/gateway/test_tool_dispatch.py
+    expected_nodes:
+    - tests/gateway/test_tool_dispatch.py::test_authenticated_dispatch_settles_real_receipt_once
+    - tests/gateway/test_tool_dispatch.py::test_lost_dispatch_response_reconciles_same_id_without_second_execute
+    - tests/gateway/test_tool_dispatch.py::test_missing_attempt_is_atomically_sealed_without_execute
+    - tests/gateway/test_tool_dispatch.py::test_wrong_binding_receipt_keeps_unknown_barrier
+    - tests/gateway/test_tool_dispatch.py::test_restart_reconciles_in_flight_without_resubmission
+    - tests/gateway/test_tool_dispatch.py::test_rejected_service_credential_retains_unknown
+    - tests/gateway/test_tool_dispatch.py::test_unresolved_durable_tool_attempt_cannot_be_falsely_sealed
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1144,6 +1155,7 @@ phases:
       - P04-POLICY-SNAPSHOT
       - P04-LOW-MEDIUM-ADMISSION
       - P04-RECOVERY-STATE
+      - P04-TOOL-DISPATCH
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1294,6 +1306,21 @@ phases:
         - src/least_privilege_agent/gateway
         - src/least_privilege_agent/identity/store.py
         - tests/gateway/test_recovery_state.py
+      required_artifacts: []
+    tool-dispatch:
+      implemented: true
+      requires:
+      - P04:recovery-state
+      cases:
+      - P04-TOOL-DISPATCH
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway
+        - src/least_privilege_agent/tools/auth.py
+        - tests/gateway/test_tool_dispatch.py
       required_artifacts: []
   P05:
     full:
