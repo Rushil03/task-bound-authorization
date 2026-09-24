@@ -610,3 +610,23 @@ PR #21 separates opaque release grants from single-use response-emission attempt
 | Container test | 719 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/response-emission is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #21 merged expected head `9a1e11785de6c344946de75ca8e0abe162f91536` at `9e7eefd1a85563740a257f76a2651e6a856872e9`. Started `work/p04-task-action-orchestrator` from merged main. Single-use response emission is DONE as a bounded component; agent-facing composition and full P04 remain IN_PROGRESS.
+
+- P04 composed task-action component (2026-09-24, IN REVIEW): a server-side orchestrator now generates operation/decision/attempt IDs and joins proposal construction, atomic LOW/MEDIUM admission, authenticated tool dispatch or same-ID reconciliation, current-authority release, and single-use response emission. A matching completed write retry returns the original result after its version change and charges a fresh disclosure; a changed-body key conflicts. UNKNOWN remains UNKNOWN across same-key retries when the tool has an unresolved durable attempt. Revoked task authority withholds a cached result. This component is an internal adapter, not yet a bounded authenticated HTTP endpoint. Approval challenges, baseline modes, response delivery observation and full P04 remain outstanding.
+
+## P04 composed task-action component checkpoint acceptance
+
+PR #22 composes the existing TASK_BOUND gates at behavioral head `beaa0c8e3420361e7140fc6755a478c1ea854fc7`. The checked workflow uses PR test-merge source `ec6b2d87af09985dfe9edd307020e0dcec293756`. Six focused cases cover real read output only after emission, a version-changing write replay, changed-body key conflict, cached-result withholding after revocation, unresolved durable attempt quarantine across same-key retries, and invalid credentials with no proposal. This accepts only the internal task-action adapter; an agent-facing route, approval challenges, baseline modes and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 757 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through task-action passed; no mandatory skips |
+| Local P04/task-action | `artifacts/verification/beaa0c8e3420361e7140fc6755a478c1ea854fc7/P04/20260924T220128-e81dedd3/gate.json`; SHA-256 `479e2e8ade3d97b6d3e25c6124234b5fa851f2adc2201b9139b3c0b7fb0f8484` |
+| CI run | Phase verification #92: SUCCESS; twenty-three gate records, topology declaration, container build/test |
+| CI P04/task-action gate | 6 passed, 0 failed/skipped |
+| Retained archive | Artifact 10835763994; local `artifacts/ci/p04-task-action-evidence-beaa0c8.zip`; SHA-256 `aeeb0bc5b2f4ed3c8734e76bcfb0201e8c4180c989e47fb5fb498a2feb067ffc`; all 110 gate-recorded checksums verified |
+| Container test | 725 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/task-action is a component gate; full P04 remains unimplemented.
