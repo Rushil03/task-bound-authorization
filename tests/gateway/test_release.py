@@ -5,6 +5,7 @@ import sqlite3
 import pytest
 
 from least_privilege_agent.gateway.release import (
+    AuthorizedRelease,
     DisclosureCorrupt,
     authorize_task_release,
 )
@@ -39,8 +40,9 @@ def test_fresh_and_cached_release_each_charge_disclosure_bytes(authority):
     control, credentials, bundle, token, intent, state = completed(authority)
     first, first_event = release(authority, token, intent.proposal.operation_id)
     second, second_event = release(authority, token, intent.proposal.operation_id)
-    assert first.status == second.status == "executed"
-    assert first.result == second.result == state.receipt.result
+    assert isinstance(first, AuthorizedRelease) and isinstance(second, AuthorizedRelease)
+    assert first.authorization_id != second.authorization_id
+    assert not hasattr(first, "result") and not hasattr(second, "result")
     assert first_event.disclosure_id != second_event.disclosure_id
     assert first_event.stage == second_event.stage == "RELEASE_AUTHORIZED"
     with control.transaction() as connection:

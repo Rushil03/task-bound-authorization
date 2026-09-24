@@ -1,6 +1,7 @@
 """Task-bound release authorization and conservative disclosure accounting."""
 
 import sqlite3
+from dataclasses import dataclass
 from uuid import uuid4
 
 from pydantic import TypeAdapter
@@ -27,6 +28,14 @@ class ReleaseUnavailable(ValueError):
 
 class DisclosureCorrupt(RuntimeError):
     """Recorded disclosure accounting cannot be trusted."""
+
+
+@dataclass(frozen=True)
+class AuthorizedRelease:
+    """Opaque, single-use grant; protected payload stays in the control store."""
+
+    authorization_id: Identifier
+    operation_id: Identifier
 
 
 def _prior_authorized_bytes(connection: sqlite3.Connection, task_id: Identifier) -> int:
@@ -100,11 +109,11 @@ def authorize_task_release(
     workflows: WorkflowCatalog,
     risk_policy: RiskPolicy,
     snapshot: GatewayPolicySnapshot,
-) -> tuple[ActionResponse, Disclosure]:
+) -> tuple[AuthorizedRelease | ActionResponse, Disclosure]:
     """Recheck current task authority for every release, including cached receipts.
 
-    The response is for trusted gateway emission. This function records authorization,
-    never RESPONSE_EMITTED or HARNESS_OBSERVED, and cannot prove network delivery.
+    A successful authorization returns no protected result. A separate emission
+    attempt must recheck authority and consume the grant before returning data.
     """
     if control.path.resolve() != credentials.store.path.resolve():
         raise ValueError("credential and release stores must match")
@@ -165,11 +174,177 @@ def authorize_task_release(
             authorized_bytes=receipt.result_bytes,
         )
         return (
+            AuthorizedRelease(authorization_id=event.disclosure_id, operation_id=operation_id),
+            event,
+        )
+
+
+def _verified_authorization_in(
+    connection: sqlite3.Connection, authorization_id: Identifier
+) -> tuple[Disclosure, Identifier]:
+    row = connection.execute(
+        "SELECT * FROM disclosure_events WHERE disclosure_id=?", (authorization_id,)
+    ).fetchone()
+    if row is None:
+        raise ReleaseUnavailable("release authorization is missing")
+    try:
+        event = parse_wire(Disclosure, row["payload"])
+        if (
+            event.stage != "RELEASE_AUTHORIZED"
+            or event.disclosure_id != authorization_id
+            or event.operation_id != row["operation_id"]
+            or digest(event) != row["payload_digest"]
+        ):
+            raise DisclosureCorrupt("release authorization is invalid")
+        return event, row["task_id"]
+    except ValueError as error:
+        raise DisclosureCorrupt("stored release authorization is invalid") from error
+
+
+def _verify_emissions_in(connection: sqlite3.Connection, task_id: Identifier) -> None:
+    for row in connection.execute("SELECT * FROM response_emissions WHERE task_id=?", (task_id,)):
+        try:
+            event = parse_wire(Disclosure, row["payload"])
+            authorization, authorized_task = _verified_authorization_in(
+                connection, row["authorization_id"]
+            )
+            if (
+                event.stage not in ("RESPONSE_EMITTED", "RESULT_WITHHELD")
+                or event.disclosure_id != row["disclosure_id"]
+                or event.operation_id != row["operation_id"]
+                or digest(event) != row["payload_digest"]
+                or authorized_task != task_id
+                or event.run_id != authorization.run_id
+                or event.operation_id != authorization.operation_id
+                or event.recorded_at < authorization.recorded_at
+            ):
+                raise DisclosureCorrupt("emission differs from release authorization")
+            if event.stage == "RESPONSE_EMITTED" and (
+                event.result_digest != authorization.result_digest
+                or event.authorized_bytes != authorization.authorized_bytes
+            ):
+                raise DisclosureCorrupt("emission result differs from authorization")
+            if event.stage == "RESULT_WITHHELD":
+                withheld = connection.execute(
+                    "SELECT payload,payload_digest FROM disclosure_events WHERE disclosure_id=?",
+                    (event.disclosure_id,),
+                ).fetchone()
+                if (
+                    withheld is None
+                    or withheld["payload_digest"] != digest(event)
+                    or withheld["payload"] != canonical_bytes(event)
+                ):
+                    raise DisclosureCorrupt("withheld attempt lacks durable disclosure")
+        except ValueError as error:
+            raise DisclosureCorrupt("stored emission is invalid") from error
+
+
+def emit_task_result(
+    control: ControlStore,
+    credentials: AgentCredentials,
+    token: str,
+    authorization_id: Identifier,
+    workflows: WorkflowCatalog,
+    risk_policy: RiskPolicy,
+    snapshot: GatewayPolicySnapshot,
+) -> tuple[ActionResponse, Disclosure]:
+    """Record one emission attempt before returning a protected response.
+
+    RESPONSE_EMITTED is not proof the client or harness received any bytes.
+    A second attempt needs a fresh release authorization and disclosure charge.
+    """
+    if control.path.resolve() != credentials.store.path.resolve():
+        raise ValueError("credential and release stores must match")
+    authorization_id = TypeAdapter(Identifier).validate_python(authorization_id, strict=True)
+    claims = credentials.authenticate_task(token)
+    with control.transaction() as connection:
+        authorization, task_id = _verified_authorization_in(connection, authorization_id)
+        admission = lookup_admission_in(connection, authorization.operation_id)
+        if admission is None:
+            raise DisclosureCorrupt("release authorization lacks admission")
+        authority = admission.intent.proposal.authority
+        if (
+            claims.run_id != authority.run_id
+            or claims.task_id != authority.task_id
+            or claims.sub != authority.agent_id
+            or claims.user_id != authority.user_id
+            or task_id != authority.task_id
+        ):
+            raise InvalidAgentCredential("credential belongs to another release")
+        _prior_authorized_bytes(connection, task_id)
+        _verify_emissions_in(connection, task_id)
+        if connection.execute(
+            "SELECT 1 FROM response_emissions WHERE authorization_id=?", (authorization_id,)
+        ).fetchone():
+            raise ReleaseUnavailable("release authorization was already used")
+        state = lookup_state_in(connection, authorization.operation_id)
+        receipt = state.receipt
+        if (
+            receipt is None
+            or receipt.outcome != "COMMITTED"
+            or authorization.result_digest != digest(receipt.result)
+            or authorization.authorized_bytes != receipt.result_bytes
+        ):
+            raise DisclosureCorrupt("release authorization differs from receipt")
+        now = credentials.clock()
+        try:
+            credentials.validate_task_in(token, connection, task_id)
+            bundle, _, _ = control.current_task_in(connection, task_id, now=now)
+            verify_task_policy(bundle, snapshot, workflows, risk_policy)
+        except InvalidAgentCredential, PolicyDrift:
+            event = _record(
+                connection,
+                authorization.operation_id,
+                task_id,
+                stage="RESULT_WITHHELD",
+                now=now,
+            )
+            connection.execute(
+                "INSERT INTO response_emissions VALUES(?,?,?,?,?,?)",
+                (
+                    authorization_id,
+                    event.disclosure_id,
+                    event.operation_id,
+                    task_id,
+                    canonical_bytes(event),
+                    digest(event),
+                ),
+            )
+            return (
+                ActionResponse(
+                    status="result_withheld",
+                    stage="result_release",
+                    tool_attempt_id=admission.decision.tool_attempt_id,
+                    do_not_retry_as_new_operation=True,
+                ),
+                event,
+            )
+        event = Disclosure(
+            disclosure_id=str(uuid4()),
+            run_id=authority.run_id,
+            operation_id=authorization.operation_id,
+            stage="RESPONSE_EMITTED",
+            recorded_at=now,
+            result_digest=authorization.result_digest,
+            authorized_bytes=authorization.authorized_bytes,
+        )
+        connection.execute(
+            "INSERT INTO response_emissions VALUES(?,?,?,?,?,?)",
+            (
+                authorization_id,
+                event.disclosure_id,
+                event.operation_id,
+                task_id,
+                canonical_bytes(event),
+                digest(event),
+            ),
+        )
+        return (
             ActionResponse(
                 status="executed",
                 stage="result_release",
                 tool_attempt_id=admission.decision.tool_attempt_id,
-                operation_id=operation_id,
+                operation_id=authorization.operation_id,
                 decision_id=admission.decision.decision_id,
                 result=receipt.result,
             ),

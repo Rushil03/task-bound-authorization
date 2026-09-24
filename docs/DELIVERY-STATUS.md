@@ -590,3 +590,23 @@ PR #20 adds current-authority TASK_BOUND result release and immutable disclosure
 | Container test | 714 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/task-release is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #20 merged expected head `e7c2ab65fcfcb4c0e66330627ee5a281c421c3f3` at `e40a6c092946bf08c5954e91669185aeca81afd5`. Started `work/p04-response-emission` from merged main. TASK_BOUND release accounting is DONE as a bounded component; response emission and full P04 remain IN_PROGRESS.
+
+- P04 response-emission component (2026-09-24, IN REVIEW): successful release authorization now returns an opaque, single-use grant with no protected result. A separate emission step verifies the charged authorization and terminal receipt, rechecks current signed task/principal/run and frozen policy under the control lock, and writes an immutable RESPONSE_EMITTED attempt before returning the protected response. A grant is consumed by either output or a withheld attempt; another attempt requires a fresh authorization and disclosure charge. Revocation or policy drift between authorization and emission yields RESULT_WITHHELD with no protected payload. Tampered emission evidence blocks later output. RESPONSE_EMITTED records an attempted gateway handoff, not proven network delivery or HARNESS_OBSERVED. No public gateway route or baseline-mode release is implemented yet.
+
+## P04 response-emission component checkpoint acceptance
+
+PR #21 separates opaque release grants from single-use response-emission attempts at behavioral head `642de04b4f7dd4067d3dbcb289899b5c4f0efbb1`. The checked workflow uses PR test-merge source `b3570a691477f11640cf5bab235ba1026f233d41`. Five focused cases cover protected output after a recorded attempt, grant reuse rejection, revocation or policy drift between release and emission, invalid credentials, and tampered emission evidence. This accepts only the emission component; an agent-facing route, baseline modes, harness observation, and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 751 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through response-emission passed; no mandatory skips |
+| Local P04/response-emission | `artifacts/verification/642de04b4f7dd4067d3dbcb289899b5c4f0efbb1/P04/20260924T215121-5b1dec2c/gate.json`; SHA-256 `c653c8fbf6c55642073740bacb6935d4b336060259ceeb055cbb6e48ca5d4d4e` |
+| CI run | Phase verification #89: SUCCESS; twenty-two gate records, topology declaration, container build/test |
+| CI P04/response-emission gate | 5 passed, 0 failed/skipped |
+| Retained archive | Artifact 10834948437; local `artifacts/ci/p04-response-emission-evidence-642de04.zip`; SHA-256 `8b678b8657a81a00eefcad274b82221ec67dada054d92564481a811c031f6252`; all 107 gate-recorded checksums verified |
+| Container test | 719 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/response-emission is a component gate; full P04 remains unimplemented.
