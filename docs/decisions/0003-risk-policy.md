@@ -54,10 +54,10 @@ switches and must be encoded in a strictly validated policy before use:
 | Bulk operation | Disabled for the four authored workflows | Future workflow policy may opt in with a fixed numeric selected-record threshold. No search/list action is currently within a frozen task allowlist. |
 | Near-budget operation | Disabled for the four authored workflows | Future opt-in must name eligible cumulative dimensions and compare pre-reservation use plus proposed reservation against a versioned numeric threshold. One-message or one-mutation tasks cannot escalate solely because their sole legitimate effect uses the allowance. |
 
-For a normal write, the maximum data risk contributes at most MEDIUM before
-the sensitive-write modifier; it cannot independently count RESTRICTED once
-and then count the same sensitivity again. This yields the intended WRITE(S)
-mapping above. CRITICAL is denied in TASK_BOUND and cannot be
+For a normal write, take the maximum of MEDIUM and `READ(S)` as its base,
+then apply the sensitive-write increment once. Thus CONFIDENTIAL starts at
+MEDIUM and becomes HIGH; RESTRICTED starts at HIGH and becomes CRITICAL.
+Do not apply another increment for the same sensitivity. CRITICAL is denied in TASK_BOUND and cannot be
 approved. HIGH creates a pending approval challenge after all hard gates;
 LOW/MEDIUM may proceed subject to admission. P05 owns consumption of a valid
 one-use approval.
