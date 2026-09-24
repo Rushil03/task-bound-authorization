@@ -55,6 +55,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=state-locks
       - name: Verify P04 locked-credential component
         run: make verify-phase PHASE=P04 STAGE=locked-credentials
+      - name: Verify P04 immutable proposal ledger
+        run: make verify-phase PHASE=P04 STAGE=proposal-ledger
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

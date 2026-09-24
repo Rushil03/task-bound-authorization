@@ -117,6 +117,16 @@ class ControlStore:
                     result BLOB NOT NULL,
                     result_digest TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS proposals (
+                    run_id TEXT NOT NULL REFERENCES runs(run_id),
+                    principal_id TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    operation_id TEXT NOT NULL UNIQUE,
+                    client_digest TEXT NOT NULL,
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL,
+                    PRIMARY KEY(run_id, principal_id, idempotency_key)
+                );
                 CREATE TRIGGER IF NOT EXISTS runs_no_update BEFORE UPDATE ON runs
                     BEGIN SELECT RAISE(ABORT, 'immutable run snapshot'); END;
                 CREATE TRIGGER IF NOT EXISTS runs_no_delete BEFORE DELETE ON runs
@@ -135,6 +145,10 @@ class ControlStore:
                 CREATE TRIGGER IF NOT EXISTS lifecycle_commands_no_delete
                     BEFORE DELETE ON lifecycle_commands
                     BEGIN SELECT RAISE(ABORT, 'immutable lifecycle command'); END;
+                CREATE TRIGGER IF NOT EXISTS proposals_no_update BEFORE UPDATE ON proposals
+                    BEGIN SELECT RAISE(ABORT, 'immutable proposal'); END;
+                CREATE TRIGGER IF NOT EXISTS proposals_no_delete BEFORE DELETE ON proposals
+                    BEGIN SELECT RAISE(ABORT, 'immutable proposal'); END;
                 """
             )
 

@@ -7,7 +7,6 @@ from pathlib import Path
 from threading import Event
 
 import pytest
-from test_compile import compile_example
 
 from least_privilege_agent.contracts.actions import ACTION_ADAPTER
 from least_privilege_agent.contracts.metadata import MetadataRequest
@@ -18,6 +17,7 @@ from least_privilege_agent.identity.workflows import load_workflow_catalog
 from least_privilege_agent.policy.admission_state import TaskUnavailable, locked_task_action
 from least_privilege_agent.tools.database import Database
 from least_privilege_agent.tools.models import load_fixture
+from tests.identity.test_compile import compile_example
 
 pytestmark = pytest.mark.gate_case("P04-STATE-LOCKS")
 
