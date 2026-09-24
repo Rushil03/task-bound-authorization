@@ -21,7 +21,8 @@ call must fetch new state and versions.
 
 The returned control connection is live only inside the context. When the
 caller supplies a task token and its configured `AgentCredentials`, the
-context verifies the signed token against the task and lifecycle read again
+context verifies the signature and expiry before acquiring the locks, then
+checks the signed token against the task and lifecycle read again
 inside the control transaction. It checks the token once more before the
 control commit so expiry during a lock wait or during local work denies.
 The credential store and clock must be the same ones used by the context.

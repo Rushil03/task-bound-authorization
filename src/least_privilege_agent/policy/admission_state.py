@@ -8,7 +8,11 @@ from dataclasses import dataclass
 from least_privilege_agent.contracts.base import Epoch, Identifier
 from least_privilege_agent.contracts.metadata import MetadataRequest, MetadataResponse
 from least_privilege_agent.identity.compile import CompiledTask
-from least_privilege_agent.identity.credentials import AgentCredentials, TaskClaims
+from least_privilege_agent.identity.credentials import (
+    AgentCredentials,
+    InvalidAgentCredential,
+    TaskClaims,
+)
 from least_privilege_agent.identity.lifecycle import RunLifecycle, TaskLifecycle
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.identity.versions import CurrentScope, current_scope
@@ -58,6 +62,8 @@ def locked_task_action(
         if clock is not None or credentials.store.path.resolve() != control.path.resolve():
             raise ValueError("credential authority must use the locked control store and clock")
         clock = credentials.clock
+        if credentials.authenticate_task(token).task_id != task_id:
+            raise InvalidAgentCredential("credential is for a different task")
     if clock is None:
         raise ValueError("trusted clock is required")
     with (

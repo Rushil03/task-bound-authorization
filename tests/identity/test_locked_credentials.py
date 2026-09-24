@@ -43,7 +43,7 @@ def test_signed_task_token_is_bound_to_locked_registry_state(authority):
         assert view.observed_at == 102
 
 
-def test_invalid_signature_or_mismatched_control_store_denied(authority, tmp_path):
+def test_invalid_signature_or_mismatched_control_store_denied(authority, tmp_path, monkeypatch):
     control, bundle, credentials, clock = authority
     business = Database(control.path.parent / "business.sqlite")
     token = credentials.issue_task(bundle.task.task_id)
@@ -54,6 +54,11 @@ def test_invalid_signature_or_mismatched_control_store_denied(authority, tmp_pat
             other, business, bundle.task.task_id, action(), credentials=credentials, token=token
         ):
             pass
+
+    def protected_lookup(*_args):
+        raise AssertionError("invalid token reached protected metadata")
+
+    monkeypatch.setattr(business, "metadata_in", protected_lookup)
     with pytest.raises(InvalidAgentCredential):
         with locked_task_action(
             control,

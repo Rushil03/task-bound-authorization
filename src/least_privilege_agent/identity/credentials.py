@@ -245,6 +245,13 @@ class AgentCredentials:
         except (ValueError, TypeError, KeyError, jwt.PyJWTError) as exc:
             raise InvalidAgentCredential("invalid agent credential") from exc
 
+    def authenticate_task(self, token: str) -> TaskClaims:
+        """Verify the task JWT before protected state is read."""
+        try:
+            return self._decode(token, TASK_AUDIENCE, TaskClaims, "lpa-task+jwt")[0]
+        except (ValueError, TypeError, KeyError, jwt.PyJWTError) as exc:
+            raise InvalidAgentCredential("invalid agent credential") from exc
+
     def validate_task_in(
         self,
         token: str,
