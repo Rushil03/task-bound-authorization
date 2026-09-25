@@ -112,8 +112,11 @@ class AgentCredentials:
         return bundle, state
 
     def _current_baseline(self, run_id: str):
-        run, _ = self.store.context(run_id)
-        state = self.store.run_lifecycle(run_id)
+        with self.store.transaction() as connection:
+            return self._current_baseline_in(connection, run_id)
+
+    def _current_baseline_in(self, connection: sqlite3.Connection, run_id: str):
+        run, _, state = self.store.current_run_in(connection, run_id)
         self.principals.binding(run.user_id, run.agent_id)
         if run.configuration not in ("BROAD", "STATIC_ROLE") or not state.active:
             raise InvalidAgentCredential("baseline authority is unavailable")
@@ -291,9 +294,21 @@ class AgentCredentials:
             raise InvalidAgentCredential("invalid agent credential") from exc
 
     def validate_baseline(self, token: str) -> BaselineClaims:
+        with self.store.transaction() as connection:
+            return self.validate_baseline_in(token, connection)
+
+    def authenticate_baseline(self, token: str) -> BaselineClaims:
+        """Verify baseline transport before reading action bytes or protected state."""
+        try:
+            return self._decode(token, BASELINE_AUDIENCE, BaselineClaims, "lpa-baseline+jwt")[0]
+        except (ValueError, TypeError, KeyError, jwt.PyJWTError) as exc:
+            raise InvalidAgentCredential("invalid agent credential") from exc
+
+    def validate_baseline_in(self, token: str, connection: sqlite3.Connection) -> BaselineClaims:
+        """Recheck baseline credential and current run under the caller's control lock."""
         try:
             claims, _ = self._decode(token, BASELINE_AUDIENCE, BaselineClaims, "lpa-baseline+jwt")
-            run, state = self._current_baseline(claims.run_id)
+            run, state = self._current_baseline_in(connection, claims.run_id)
             if (
                 claims.sub != run.agent_id
                 or claims.user_id != run.user_id

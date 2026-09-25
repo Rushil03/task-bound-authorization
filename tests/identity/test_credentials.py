@@ -262,6 +262,16 @@ def test_baseline_refresh_survives_transport_expiry_but_not_run_stop(authority, 
     store.create("create-baseline", baseline_bundle)
     first = credentials.issue_baseline(run.run_id)
     assert credentials.validate_baseline(first).configuration == mode
+    assert credentials.authenticate_baseline(first).configuration == mode
+    with store.transaction() as connection:
+        assert credentials.validate_baseline_in(first, connection).configuration == mode
+        locked_run, locked_assignment, locked_state = store.current_run_in(connection, run.run_id)
+        assert locked_run == run
+        assert locked_assignment == assignment
+        assert locked_state.active
+    with store.connect() as connection:
+        with pytest.raises(ValueError, match="requires a control transaction"):
+            store.current_run_in(connection, run.run_id)
     with pytest.raises(InvalidAgentCredential):
         credentials.validate_task(first)
     store.transition(
@@ -303,6 +313,9 @@ def test_baseline_refresh_survives_transport_expiry_but_not_run_stop(authority, 
     clock[0] = 403
     with pytest.raises(InvalidAgentCredential):
         credentials.validate_baseline(refreshed)
+    with store.transaction() as connection:
+        with pytest.raises(InvalidAgentCredential):
+            credentials.validate_baseline_in(refreshed, connection)
 
 
 @pytest.mark.gate_case("P03-TOKEN-MATRIX")

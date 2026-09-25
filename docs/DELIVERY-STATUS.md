@@ -650,3 +650,22 @@ PR #23 adds the bounded TASK_BOUND HTTP boundary at behavioral head `f789487da45
 | Container test | 733 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/task-http is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #23 merged expected head `26821b79e048a3a40eb2df640f543d5c6f19286d` at `4ac7161ff27b4ef3377bb5c1eff8cd5e02af5ac7`. Started `work/p04-baseline-admission` from merged main. The authenticated TASK_BOUND HTTP boundary is DONE as a component; baseline mode admission and full P04 remain IN_PROGRESS.
+
+- P04 baseline mode foundation (2026-09-24, IN_PROGRESS): baseline run, assignment, and lifecycle can now be read and verified under one control-store transaction, and the baseline credential can be rechecked within that same lock. This removes split registry reads from baseline token validation and supplies an atomic check for subsequent BROAD and STATIC_ROLE admission work. It does not yet admit baseline business actions.
+
+## P04 baseline credential lock checkpoint acceptance
+
+PR #24 adds a locked run/assignment/lifecycle lookup and baseline credential recheck at behavioral head `fd114d2040e8f04f5550219d1dbbfa9632319268`. The checked workflow uses PR test-merge source `c9af787db177615dc1e9c9552a3145812183cfea`. The existing baseline lifetime cases now also exercise early transport authentication, in-transaction validation, the required transaction boundary, and rejection after run stop for both BROAD and STATIC_ROLE. This accepts only the credential-lock prerequisite; baseline action admission is not yet implemented.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 765 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all implemented P04 component gates through task-http passed; no mandatory skips |
+| Local P03/full | `artifacts/verification/fd114d2040e8f04f5550219d1dbbfa9632319268/P03/20260925T043940-fe157d87/gate.json`; SHA-256 `903ee7ad50ec00b73b6c9c28e0172986264face95708e1d3c886de8898423046` |
+| CI run | Phase verification #98: SUCCESS; twenty-four gate records, topology declaration, container build/test |
+| Retained archive | Artifact 10846773601; local `artifacts/ci/p04-baseline-credential-evidence-fd114d2.zip`; SHA-256 `0d6b4238dd301b72686e216e3351bcaecc304175c5f48c84be7a9f393a790cda`; all 113 gate-recorded checksums verified |
+| Container test | 733 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
