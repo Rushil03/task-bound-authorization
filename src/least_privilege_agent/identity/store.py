@@ -549,6 +549,27 @@ class ControlStore:
         except ValueError as exc:
             raise ControlCorrupt("stored run or assignment is invalid") from exc
 
+    def task_for_assignment_in(
+        self, connection: sqlite3.Connection, assignment: ScheduledTask
+    ) -> CompiledTask:
+        """Read the one durable task associated with a verified run assignment."""
+        if not connection.in_transaction:
+            raise ValueError("assignment task requires a control transaction")
+        assignment = parse_wire(ScheduledTask, canonical_bytes(assignment))
+        row = connection.execute(
+            "SELECT * FROM tasks WHERE assignment_id=?", (assignment.assignment_id,)
+        ).fetchone()
+        if row is None:
+            raise ControlConflict("assignment has no compiled task")
+        bundle = self._load_bundle(row)
+        if (
+            bundle.provenance.assignment != assignment
+            or bundle.task.run_id != assignment.run_id
+            or bundle.task.configuration != bundle.provenance.run.configuration
+        ):
+            raise ControlCorrupt("compiled task disagrees with run assignment")
+        return bundle
+
     def retry(
         self,
         run: RunRecord,

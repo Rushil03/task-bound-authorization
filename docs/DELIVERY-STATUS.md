@@ -689,3 +689,7 @@ PR #25 projects current classified records and fields for the 21 non-search acti
 | Container test | 758 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #25 merged expected head `567b736fc6217743cde0835993a82cb6685bdaf0` at `fcba6ead93eb306f275156a22d0cf5d371a38707`. Started `work/p04-baseline-proposal` from merged main. Baseline non-search projection is DONE as a component; authenticated proposal construction, admission, release, and full P04 remain IN_PROGRESS.
+
+- P04 authenticated baseline proposal construction (2026-09-24, IN REVIEW): signed BROAD and STATIC_ROLE callers now bind an idempotency key to one normalized non-search action before metadata refresh. Under synchronized control/business transactions, new proposals recheck the baseline credential and run, current service or role entitlement, a durable assignment, current business versions, and the baseline classified projection. A matching retry preserves the original proposal and versions; task completion alone does not block a baseline proposal, but run stop and invalid credentials do. Collection actions remain unavailable pending complete snapshot support. This records no ALLOW decision and performs no business action; baseline admission and release remain outstanding.
