@@ -651,6 +651,18 @@ cases:
     - tests/gateway/test_task_action.py::test_revoked_task_retry_withholds_committed_result
     - tests/gateway/test_task_action.py::test_unresolved_durable_attempt_stays_unknown_on_same_key_retry
     - tests/gateway/test_task_action.py::test_invalid_credential_does_not_create_proposal
+  P04-TASK-HTTP:
+    selectors:
+    - tests/gateway/test_action_http.py
+    expected_nodes:
+    - tests/gateway/test_action_http.py::test_authenticated_http_read_and_same_key_replay
+    - tests/gateway/test_action_http.py::test_invalid_credential_is_rejected_before_oversized_body
+    - tests/gateway/test_action_http.py::test_duplicate_authorization_headers_cannot_select_a_valid_credential
+    - tests/gateway/test_action_http.py::test_ambiguous_or_oversized_body_is_rejected_without_proposal[duplicate-key]
+    - tests/gateway/test_action_http.py::test_ambiguous_or_oversized_body_is_rejected_without_proposal[oversized]
+    - tests/gateway/test_action_http.py::test_duplicate_idempotency_header_and_extra_action_field_fail_closed
+    - tests/gateway/test_action_http.py::test_changed_body_conflicts_and_revoked_cached_result_is_withheld
+    - tests/gateway/test_action_http.py::test_unresolved_tool_attempt_returns_503_without_protected_result
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1187,6 +1199,7 @@ phases:
       - P04-TASK-RELEASE
       - P04-RESPONSE-EMISSION
       - P04-TASK-ACTION
+      - P04-TASK-HTTP
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1396,6 +1409,20 @@ phases:
         - check
         - src/least_privilege_agent/gateway
         - tests/gateway/test_task_action.py
+      required_artifacts: []
+    task-http:
+      implemented: true
+      requires:
+      - P04:task-action
+      cases:
+      - P04-TASK-HTTP
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway
+        - tests/gateway/test_action_http.py
       required_artifacts: []
   P05:
     full:

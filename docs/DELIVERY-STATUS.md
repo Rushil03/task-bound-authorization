@@ -630,3 +630,7 @@ PR #22 composes the existing TASK_BOUND gates at behavioral head `beaa0c8e342036
 | Container test | 725 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/task-action is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #22 merged expected head `a541cd161583a5884de927c0fd0ddc61f2d18810` at `a0cf37dc842d7a7171c553a30e1602d689856577`. Started `work/p04-task-action-http` from merged main. Composed task action is DONE as an internal component; an authenticated wire boundary and full P04 remain IN_PROGRESS.
+
+- P04 authenticated task-action HTTP component (2026-09-24, IN REVIEW): `POST /v1/actions/execute` authenticates the bearer credential before reading action bytes or idempotency metadata, rejects duplicate security headers and ambiguous JSON, bounds streamed request bytes and configured result size, and delegates validated actions to the composed TASK_BOUND orchestrator. The route maps committed, withheld, conflicting, invalid, and unknown outcomes to the handoff's HTTP statuses. Focused tests exercise replay, credential rejection, malformed input, revocation, and unresolved durable attempts. Runtime deployment wiring, approval challenges, baseline modes, response delivery observation, and full P04 remain outstanding.
