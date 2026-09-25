@@ -512,15 +512,15 @@ class ControlStore:
 
     def context(self, run_id: Identifier) -> tuple[RunRecord, ScheduledTask]:
         with self.transaction() as connection:
-            run, assignment, _ = self.current_baseline_in(connection, run_id)
+            run, assignment, _ = self.current_run_in(connection, run_id)
             return run, assignment
 
-    def current_baseline_in(
+    def current_run_in(
         self, connection: sqlite3.Connection, run_id: Identifier
     ) -> tuple[RunRecord, ScheduledTask, RunLifecycle]:
-        """Read verified baseline run, assignment and lifecycle under one control lock."""
+        """Read verified run, assignment and lifecycle under one control lock."""
         if not connection.in_transaction:
-            raise ValueError("current baseline requires a control transaction")
+            raise ValueError("current run requires a control transaction")
         run_id = TypeAdapter(Identifier).validate_python(run_id, strict=True)
         run_row = connection.execute("SELECT * FROM runs WHERE run_id=?", (run_id,)).fetchone()
         assignment_row = connection.execute(

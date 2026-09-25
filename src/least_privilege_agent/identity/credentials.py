@@ -116,7 +116,7 @@ class AgentCredentials:
             return self._current_baseline_in(connection, run_id)
 
     def _current_baseline_in(self, connection: sqlite3.Connection, run_id: str):
-        run, _, state = self.store.current_baseline_in(connection, run_id)
+        run, _, state = self.store.current_run_in(connection, run_id)
         self.principals.binding(run.user_id, run.agent_id)
         if run.configuration not in ("BROAD", "STATIC_ROLE") or not state.active:
             raise InvalidAgentCredential("baseline authority is unavailable")

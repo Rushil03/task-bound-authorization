@@ -265,15 +265,13 @@ def test_baseline_refresh_survives_transport_expiry_but_not_run_stop(authority, 
     assert credentials.authenticate_baseline(first).configuration == mode
     with store.transaction() as connection:
         assert credentials.validate_baseline_in(first, connection).configuration == mode
-        locked_run, locked_assignment, locked_state = store.current_baseline_in(
-            connection, run.run_id
-        )
+        locked_run, locked_assignment, locked_state = store.current_run_in(connection, run.run_id)
         assert locked_run == run
         assert locked_assignment == assignment
         assert locked_state.active
     with store.connect() as connection:
         with pytest.raises(ValueError, match="requires a control transaction"):
-            store.current_baseline_in(connection, run.run_id)
+            store.current_run_in(connection, run.run_id)
     with pytest.raises(InvalidAgentCredential):
         credentials.validate_task(first)
     store.transition(
