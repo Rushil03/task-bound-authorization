@@ -79,6 +79,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=task-http
       - name: Verify P04 baseline action projection
         run: make verify-phase PHASE=P04 STAGE=baseline-projection
+      - name: Verify P04 authenticated baseline proposal construction
+        run: make verify-phase PHASE=P04 STAGE=baseline-proposal
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

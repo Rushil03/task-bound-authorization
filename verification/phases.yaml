@@ -692,6 +692,22 @@ cases:
     - tests/policy/test_baseline_projection.py::test_secondary_resources_and_only_required_fields_are_selected
     - tests/policy/test_baseline_projection.py::test_missing_classification_or_reference_fails_closed
     - tests/policy/test_baseline_projection.py::test_collection_projection_requires_separate_complete_snapshot
+  P04-BASELINE-PROPOSAL:
+    selectors:
+    - tests/gateway/test_baseline_prepare.py
+    expected_nodes:
+    - tests/gateway/test_baseline_prepare.py::test_wrong_task_target_binds_current_baseline_run_and_fields[BROAD]
+    - tests/gateway/test_baseline_prepare.py::test_wrong_task_target_binds_current_baseline_run_and_fields[STATIC_ROLE]
+    - tests/gateway/test_baseline_prepare.py::test_same_key_reuses_frozen_versions_and_changed_content_conflicts[BROAD]
+    - tests/gateway/test_baseline_prepare.py::test_same_key_reuses_frozen_versions_and_changed_content_conflicts[STATIC_ROLE]
+    - tests/gateway/test_baseline_prepare.py::test_baseline_new_proposal_survives_business_task_completion[BROAD]
+    - tests/gateway/test_baseline_prepare.py::test_baseline_new_proposal_survives_business_task_completion[STATIC_ROLE]
+    - tests/gateway/test_baseline_prepare.py::test_invalid_credential_or_stopped_run_creates_no_new_proposal[BROAD]
+    - tests/gateway/test_baseline_prepare.py::test_invalid_credential_or_stopped_run_creates_no_new_proposal[STATIC_ROLE]
+    - tests/gateway/test_baseline_prepare.py::test_action_without_baseline_entitlement_is_rejected[BROAD]
+    - tests/gateway/test_baseline_prepare.py::test_action_without_baseline_entitlement_is_rejected[STATIC_ROLE]
+    - tests/gateway/test_baseline_prepare.py::test_broad_service_entitlement_does_not_expand_static_role[BROAD]
+    - tests/gateway/test_baseline_prepare.py::test_broad_service_entitlement_does_not_expand_static_role[STATIC_ROLE]
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1230,6 +1246,7 @@ phases:
       - P04-TASK-ACTION
       - P04-TASK-HTTP
       - P04-BASELINE-PROJECTION
+      - P04-BASELINE-PROPOSAL
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1467,6 +1484,21 @@ phases:
         - check
         - src/least_privilege_agent/policy/baseline_projection.py
         - tests/policy/test_baseline_projection.py
+      required_artifacts: []
+    baseline-proposal:
+      implemented: true
+      requires:
+      - P04:baseline-projection
+      cases:
+      - P04-BASELINE-PROPOSAL
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/baseline_prepare.py
+        - src/least_privilege_agent/identity/store.py
+        - tests/gateway/test_baseline_prepare.py
       required_artifacts: []
   P05:
     full:
