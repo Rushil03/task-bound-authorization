@@ -511,15 +511,24 @@ class ControlStore:
         return updated
 
     def context(self, run_id: Identifier) -> tuple[RunRecord, ScheduledTask]:
+        with self.transaction() as connection:
+            run, assignment, _ = self.current_baseline_in(connection, run_id)
+            return run, assignment
+
+    def current_baseline_in(
+        self, connection: sqlite3.Connection, run_id: Identifier
+    ) -> tuple[RunRecord, ScheduledTask, RunLifecycle]:
+        """Read verified baseline run, assignment and lifecycle under one control lock."""
+        if not connection.in_transaction:
+            raise ValueError("current baseline requires a control transaction")
         run_id = TypeAdapter(Identifier).validate_python(run_id, strict=True)
-        with self.connect() as connection:
-            run_row = connection.execute("SELECT * FROM runs WHERE run_id=?", (run_id,)).fetchone()
-            assignment_row = connection.execute(
-                "SELECT * FROM assignments WHERE run_id=?", (run_id,)
-            ).fetchone()
-            state_row = connection.execute(
-                "SELECT * FROM run_states WHERE run_id=?", (run_id,)
-            ).fetchone()
+        run_row = connection.execute("SELECT * FROM runs WHERE run_id=?", (run_id,)).fetchone()
+        assignment_row = connection.execute(
+            "SELECT * FROM assignments WHERE run_id=?", (run_id,)
+        ).fetchone()
+        state_row = connection.execute(
+            "SELECT * FROM run_states WHERE run_id=?", (run_id,)
+        ).fetchone()
         if run_row is None or assignment_row is None:
             raise ControlConflict("run or assignment is not registered")
         state = self._state(state_row, RunLifecycle)
@@ -536,7 +545,7 @@ class ControlStore:
                 or assignment.assignment_id != assignment_row["assignment_id"]
             ):
                 raise ControlCorrupt("run or assignment evidence mismatch")
-            return run, assignment
+            return run, assignment, state
         except ValueError as exc:
             raise ControlCorrupt("stored run or assignment is invalid") from exc
 

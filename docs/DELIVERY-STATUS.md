@@ -650,3 +650,7 @@ PR #23 adds the bounded TASK_BOUND HTTP boundary at behavioral head `f789487da45
 | Container test | 733 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/task-http is a component gate; full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #23 merged expected head `26821b79e048a3a40eb2df640f543d5c6f19286d` at `4ac7161ff27b4ef3377bb5c1eff8cd5e02af5ac7`. Started `work/p04-baseline-admission` from merged main. The authenticated TASK_BOUND HTTP boundary is DONE as a component; baseline mode admission and full P04 remain IN_PROGRESS.
+
+- P04 baseline mode foundation (2026-09-24, IN_PROGRESS): baseline run, assignment, and lifecycle can now be read and verified under one control-store transaction, and the baseline credential can be rechecked within that same lock. This removes split registry reads from baseline token validation and supplies an atomic check for subsequent BROAD and STATIC_ROLE admission work. It does not yet admit baseline business actions.
