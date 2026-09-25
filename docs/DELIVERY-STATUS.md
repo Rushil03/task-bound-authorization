@@ -669,3 +669,7 @@ PR #24 adds a locked run/assignment/lifecycle lookup and baseline credential rec
 | Container test | 733 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #24 merged expected head `3d40db7c469c9de08768f3764ff62fc0a8099315` at `f3f57dcc54ad2cf06922174d388ca6f067a9af8c`. Started `work/p04-baseline-projection` from merged main. Baseline credential locking is DONE as a prerequisite; baseline action projection, admission, release, and full P04 remain IN_PROGRESS.
+
+- P04 baseline action projection (2026-09-24, IN REVIEW): a mode-specific projector now selects current classified business records and exact fields for every non-search action in the shared 25-action catalog. It permits an otherwise valid wrong-task target in a baseline projection, requires current metadata for referenced resources, and rejects missing field classifications. Search/list projection remains deliberately unavailable until the gateway can prove a complete bounded collection snapshot. This is a pure projection component, not baseline business-action admission.
