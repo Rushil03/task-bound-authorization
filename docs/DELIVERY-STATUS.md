@@ -669,3 +669,23 @@ PR #24 adds a locked run/assignment/lifecycle lookup and baseline credential rec
 | Container test | 733 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-24): PR #24 merged expected head `3d40db7c469c9de08768f3764ff62fc0a8099315` at `f3f57dcc54ad2cf06922174d388ca6f067a9af8c`. Started `work/p04-baseline-projection` from merged main. Baseline credential locking is DONE as a prerequisite; baseline action projection, admission, release, and full P04 remain IN_PROGRESS.
+
+- P04 baseline action projection (2026-09-24, IN REVIEW): a mode-specific projector now selects current classified business records and exact fields for every non-search action in the shared 25-action catalog. It permits an otherwise valid wrong-task target in a baseline projection, requires current metadata for referenced resources, and rejects missing field classifications. Search/list projection remains deliberately unavailable until the gateway can prove a complete bounded collection snapshot. This is a pure projection component, not baseline business-action admission.
+
+## P04 baseline action projection checkpoint acceptance
+
+PR #25 projects current classified records and fields for the 21 non-search actions at behavioral head `ab38471d695fd130885098590a992c81e2c53916`. The checked workflow uses PR test-merge source `1e0a71d7cb7a3df1b1571485032a5feb5e504c06`. Twenty-five focused cases cover the non-search action catalog, wrong-task target baseline reachability, exact secondary-resource and field selection, missing metadata/classification denial, and explicit search/list unavailability. This accepts only pure projection; baseline action admission, release, collection search, and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 790 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through baseline-projection passed; no mandatory skips |
+| Local P04/baseline-projection | `artifacts/verification/ab38471d695fd130885098590a992c81e2c53916/P04/20260925T045337-577b96d7/gate.json` |
+| CI run | Phase verification #101: SUCCESS; twenty-five gate records, topology declaration, container build/test |
+| CI P04/baseline-projection gate | 25 passed, 0 failed/skipped; gate SHA-256 `6ac84a4207cc90e943129291a8f8d6ffa4a44a2547ebc0db104534fdf93317ab` |
+| Retained archive | Artifact 10847627903; local `artifacts/ci/p04-baseline-projection-evidence-ab38471.zip`; SHA-256 `b69989e145d2fa92d2bb6ec3ec66c4e1c8bca2c5a0c43c7446670fe304cd7ec5`; all 116 gate-recorded checksums verified |
+| Container test | 758 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.

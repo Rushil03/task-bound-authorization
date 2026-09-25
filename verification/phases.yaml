@@ -663,6 +663,35 @@ cases:
     - tests/gateway/test_action_http.py::test_duplicate_idempotency_header_and_extra_action_field_fail_closed
     - tests/gateway/test_action_http.py::test_changed_body_conflicts_and_revoked_cached_result_is_withheld
     - tests/gateway/test_action_http.py::test_unresolved_tool_attempt_returns_503_without_protected_result
+  P04-BASELINE-PROJECTION:
+    selectors:
+    - tests/policy/test_baseline_projection.py
+    expected_nodes:
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[read_ticket]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[update_ticket]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[read_customer]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[read_employee]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[update_onboarding]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[read_payroll]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[update_payroll]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[read_invoice]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[read_vendor]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[update_invoice_status]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[approve_invoice]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[create_payment]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[read_identity]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[grant_role]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[revoke_role]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[reset_password]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[read_file]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[write_file]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[delete_file]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[send_internal]
+    - tests/policy/test_baseline_projection.py::test_every_non_search_action_has_classified_projection[send_external]
+    - tests/policy/test_baseline_projection.py::test_wrong_task_target_remains_available_to_baseline_projection
+    - tests/policy/test_baseline_projection.py::test_secondary_resources_and_only_required_fields_are_selected
+    - tests/policy/test_baseline_projection.py::test_missing_classification_or_reference_fails_closed
+    - tests/policy/test_baseline_projection.py::test_collection_projection_requires_separate_complete_snapshot
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1200,6 +1229,7 @@ phases:
       - P04-RESPONSE-EMISSION
       - P04-TASK-ACTION
       - P04-TASK-HTTP
+      - P04-BASELINE-PROJECTION
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1423,6 +1453,20 @@ phases:
         - check
         - src/least_privilege_agent/gateway
         - tests/gateway/test_action_http.py
+      required_artifacts: []
+    baseline-projection:
+      implemented: true
+      requires:
+      - P04:task-http
+      cases:
+      - P04-BASELINE-PROJECTION
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/policy/baseline_projection.py
+        - tests/policy/test_baseline_projection.py
       required_artifacts: []
   P05:
     full:
