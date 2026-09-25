@@ -634,3 +634,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-24): PR #22 merged expected head `a541cd161583a5884de927c0fd0ddc61f2d18810` at `a0cf37dc842d7a7171c553a30e1602d689856577`. Started `work/p04-task-action-http` from merged main. Composed task action is DONE as an internal component; an authenticated wire boundary and full P04 remain IN_PROGRESS.
 
 - P04 authenticated task-action HTTP component (2026-09-24, IN REVIEW): `POST /v1/actions/execute` authenticates the bearer credential before reading action bytes or idempotency metadata, rejects duplicate security headers and ambiguous JSON, bounds streamed request bytes and configured result size, and delegates validated actions to the composed TASK_BOUND orchestrator. The route maps committed, withheld, conflicting, invalid, and unknown outcomes to the handoff's HTTP statuses. Focused tests exercise replay, credential rejection, malformed input, revocation, and unresolved durable attempts. Runtime deployment wiring, approval challenges, baseline modes, response delivery observation, and full P04 remain outstanding.
+
+## P04 authenticated task-action HTTP component checkpoint acceptance
+
+PR #23 adds the bounded TASK_BOUND HTTP boundary at behavioral head `f789487da45e8f6e90088bbfbb1db9ae00baeebb`. The checked workflow uses PR test-merge source `a699cdd28623ce070b614f355b43d6588ce3b1aa`. Eight focused cases cover authenticated read and replay, credential rejection before oversized input, duplicate Authorization and idempotency headers, duplicate JSON keys, oversized input, extra action fields, conflict and revocation, and unresolved tool attempts. This accepts the route component only; runtime deployment wiring, approval challenges, baseline modes, response delivery observation, and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 765 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through task-http passed; no mandatory skips |
+| Local P04/task-http | `artifacts/verification/f789487da45e8f6e90088bbfbb1db9ae00baeebb/P04/20260925T015516-413711e7/gate.json` |
+| CI run | Phase verification #95: SUCCESS; twenty-four gate records, topology declaration, container build/test |
+| CI P04/task-http gate | 8 passed, 0 failed/skipped; gate SHA-256 `9c5e0edd709da422e1dc3894f31e2c0f0d3837ea1f8503c2d3691f2ae27e109f` |
+| Retained archive | Artifact 10842588102; local `artifacts/ci/p04-task-http-evidence-f789487.zip`; SHA-256 `b69dd64303729cfe11c18e901e1bd3129876acce40c9301057d5fb18a9f49ae6`; all 113 gate-recorded checksums verified |
+| Container test | 733 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04/task-http is a component gate; full P04 remains unimplemented.
