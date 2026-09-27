@@ -733,3 +733,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-27): PR #27 merged expected head `c9b7793cf125923585e27a1107c85938bbbdb09f` at `6be755b4bb952e349780f0c86e314b691d95f9b6`. Started `work/p04-baseline-release` from merged main. Baseline admission is DONE as a component; current-authority release and composition remain IN_PROGRESS.
 
 - P04 baseline result release (2026-09-27, IN REVIEW): baseline release authorization and single-use emission now share the verified receipt and disclosure ledger while rechecking current baseline credentials, active principal/run, policy identity, and service/role entitlement at both boundaries. Task closure, expiry, and cumulative task disclosure limits do not restrict baseline output. Lost authority withholds protected output, and a withheld emission consumes its grant. Focused tests use actual compiled policies, SQLite stores, and authenticated tool receipts. This is an internal release component; agent-facing baseline composition and collection support remain outstanding.
+
+## P04 baseline result release checkpoint acceptance
+
+PR #28 adds current-authority baseline release and single-use emission at behavioral head `5b18ce62f04d65904360148d9904cead6bc15eaf`. The checked workflow uses PR test-merge source `74bb04cbe02dd2e7d39a35a64cfbc81729fd1d95`. Twenty-four focused cases verify both baseline modes, task closure/expiry independence, task disclosure-limit independence, authority loss at both boundaries, immutable receipt/disclosure evidence, concurrent emission, and mode-specific token rejection. This accepts the internal release component; baseline action composition, collection support, and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 850 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through baseline-release passed; no mandatory skips |
+| Local P04/baseline-release | `artifacts/verification/5b18ce62f04d65904360148d9904cead6bc15eaf/P04/20260927T213643-66ac189f/gate.json` |
+| CI run | Phase verification #110: SUCCESS; twenty-eight gate records, topology declaration, container build/test |
+| CI P04/baseline-release gate | 24 passed, 0 failed/skipped; gate SHA-256 `1b33838f4c063df7fbb59e48bc3164aa0466be8580ff0799c041e603758c438a` |
+| Retained archive | Artifact 10942342888; local `artifacts/ci/p04-baseline-release-evidence-5b18ce6.zip`; SHA-256 `c4212457b3d78b224434498070101c61372a5a2bfa04443f9a65b1380522de8e`; all 125 gate-recorded checksums verified |
+| Container test | 818 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
