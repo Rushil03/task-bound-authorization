@@ -764,6 +764,41 @@ cases:
     - tests/gateway/test_baseline_release.py::test_task_entrypoints_reject_baseline_token[STATIC_ROLE]
     - tests/gateway/test_baseline_release.py::test_pending_operation_has_no_release[BROAD]
     - tests/gateway/test_baseline_release.py::test_pending_operation_has_no_release[STATIC_ROLE]
+  P04-BASELINE-ACTION:
+    selectors:
+    - tests/gateway/test_baseline_action.py
+    expected_nodes:
+    - tests/gateway/test_baseline_action.py::test_http_read_and_version_changing_write_replay[BROAD]
+    - tests/gateway/test_baseline_action.py::test_http_read_and_version_changing_write_replay[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_role_authorized_wrong_target_executes_in_baselines[BROAD]
+    - tests/gateway/test_baseline_action.py::test_role_authorized_wrong_target_executes_in_baselines[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_same_wrong_target_denied_by_task_bound
+    - tests/gateway/test_baseline_action.py::test_task_closure_preserves_baseline_new_actions_and_cached_output[BROAD]
+    - tests/gateway/test_baseline_action.py::test_task_closure_preserves_baseline_new_actions_and_cached_output[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_run_stop_withholds_cached_result_and_blocks_new_action[BROAD]
+    - tests/gateway/test_baseline_action.py::test_run_stop_withholds_cached_result_and_blocks_new_action[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_changed_key_content_conflicts_without_second_effect[BROAD]
+    - tests/gateway/test_baseline_action.py::test_changed_key_content_conflicts_without_second_effect[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_unresolved_attempt_stays_unknown_and_blocks_new_admission[BROAD]
+    - tests/gateway/test_baseline_action.py::test_unresolved_attempt_stays_unknown_and_blocks_new_admission[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_entitlement_loss_withholds_cached_output_and_denies_new_action[BROAD]
+    - tests/gateway/test_baseline_action.py::test_entitlement_loss_withholds_cached_output_and_denies_new_action[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_invalid_credential_precedes_oversized_input[BROAD]
+    - tests/gateway/test_baseline_action.py::test_invalid_credential_precedes_oversized_input[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_duplicate_headers_and_json_rejected_without_proposal[BROAD]
+    - tests/gateway/test_baseline_action.py::test_duplicate_headers_and_json_rejected_without_proposal[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_action_cannot_choose_mode_or_bypass_collection_boundary[BROAD]
+    - tests/gateway/test_baseline_action.py::test_action_cannot_choose_mode_or_bypass_collection_boundary[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_task_runtime_rejects_baseline_credential[BROAD]
+    - tests/gateway/test_baseline_action.py::test_task_runtime_rejects_baseline_credential[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_baseline_runtime_rejects_task_credential
+    - tests/gateway/test_baseline_action.py::test_baseline_external_send_executes_without_task_risk_approval[BROAD]
+    - tests/gateway/test_baseline_action.py::test_baseline_external_send_executes_without_task_risk_approval[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_expired_pending_intent_returns_no_effect_without_release[BROAD]
+    - tests/gateway/test_baseline_action.py::test_expired_pending_intent_returns_no_effect_without_release[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_expired_pending_tool_attempt_remains_unknown[BROAD]
+    - tests/gateway/test_baseline_action.py::test_expired_pending_tool_attempt_remains_unknown[STATIC_ROLE]
+    - tests/gateway/test_baseline_action.py::test_task_bound_expired_pending_intent_is_sealed
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1305,6 +1340,7 @@ phases:
       - P04-BASELINE-PROPOSAL
       - P04-BASELINE-ADMISSION
       - P04-BASELINE-RELEASE
+      - P04-BASELINE-ACTION
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1586,6 +1622,20 @@ phases:
         - check
         - src/least_privilege_agent/gateway/release.py
         - tests/gateway/test_baseline_release.py
+      required_artifacts: []
+    baseline-action:
+      implemented: true
+      requires:
+      - P04:baseline-release
+      cases:
+      - P04-BASELINE-ACTION
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway
+        - tests/gateway/test_baseline_action.py
       required_artifacts: []
   P05:
     full:

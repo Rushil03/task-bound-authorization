@@ -1,4 +1,4 @@
-"""Compose TASK_BOUND proposal, admission, recovery and protected response gates."""
+"""Compose mode-specific admission with common recovery and protected response gates."""
 
 from uuid import uuid4
 
@@ -35,7 +35,7 @@ def _new_id() -> Identifier:
     return str(uuid4())
 
 
-class TaskActionOrchestrator:
+class _ActionOrchestrator:
     """Internal adapter; an HTTP layer must still authenticate and bound wire input."""
 
     def __init__(
@@ -69,7 +69,7 @@ class TaskActionOrchestrator:
         """Return only a result that passed a fresh release and emission check."""
         request_attempt = _new_id()
         try:
-            prepared = prepare_task_proposal(
+            prepared = self._prepare(
                 self.control,
                 self.business,
                 self.credentials,
@@ -79,7 +79,7 @@ class TaskActionOrchestrator:
                 action,
                 max_result_bytes=max_result_bytes,
             )
-            admitted = admit_task_operation(
+            admitted = self._admit(
                 self.control,
                 self.business,
                 self.credentials,
@@ -161,7 +161,7 @@ class TaskActionOrchestrator:
                 do_not_retry_as_new_operation=True,
             )
         try:
-            authorized, _ = authorize_task_release(
+            authorized, _ = self._authorize_release(
                 self.control,
                 self.credentials,
                 token,
@@ -172,7 +172,7 @@ class TaskActionOrchestrator:
             )
             if not isinstance(authorized, AuthorizedRelease):
                 return authorized
-            response, _ = emit_task_result(
+            response, _ = self._emit_result(
                 self.control,
                 self.credentials,
                 token,
@@ -186,3 +186,15 @@ class TaskActionOrchestrator:
             return ActionResponse(
                 status="invalid_credential", stage="admission", tool_attempt_id=attempt_id
             )
+
+
+class TaskActionOrchestrator(_ActionOrchestrator):
+    """Trusted TASK_BOUND wiring over the shared recovery and release pipeline."""
+
+    _prepare = staticmethod(prepare_task_proposal)
+    _admit = staticmethod(admit_task_operation)
+    _authorize_release = staticmethod(authorize_task_release)
+    _emit_result = staticmethod(emit_task_result)
+
+    def authenticate(self, token: str) -> None:
+        self.credentials.authenticate_task(token)

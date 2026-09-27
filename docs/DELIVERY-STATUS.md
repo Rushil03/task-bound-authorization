@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-22. Current branch: `work/p03-task-provenance`.
+Updated: 2026-09-27. Current branch: `work/p04-baseline-action`.
 
 ## Current milestone
 
-P01 is DONE and merged through PR #1 at `b807ec068632447fea021af01850bf765fb4d276`. The requested pre-merge review found no blocking defect within P01 scope; a fresh clean gate passed all 159 mandatory tests and exact-head CI was green. Earlier independent source-review findings were corrected and verified. P02 is DONE, merged through PR #2 at `dee5be308e4386afab39f76c294eb2b246a94c47` after independent security acceptance and verified clean local/CI evidence. P03 is IN_PROGRESS. This task owns the initial implementation work; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: TASK_BOUND action HTTP, baseline admission, and baseline result release are merged through PR #28. The current section connects baseline modes to the common action endpoint. Collection snapshots/cursors, approval challenges, complete fault coverage, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
-| P03 Identity and task registry | IN_PROGRESS | P03-01 strict principal catalog and section tests implemented; task registry/lifecycle/tokens next |
-| P04 Policy and gateway | NOT_STARTED | P02/P03 integration |
+| P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
+| P04 Policy and gateway | IN_PROGRESS | Components merged through baseline release; baseline action HTTP is in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -749,3 +749,9 @@ PR #28 adds current-authority baseline release and single-use emission at behavi
 | Container test | 818 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-27): PR #28 merged expected head `5c189a8aad5314927e945455eb4f0e46e8ebadd3` at `2b7f9db21ca06e75522afb19e9af6f5b2721fb55`. Started `work/p04-baseline-action` from merged main. Baseline release is DONE as a component; composed action HTTP and full P04 remain IN_PROGRESS.
+
+- P04 composed baseline action HTTP (2026-09-27, IN REVIEW): trusted runtime wiring now selects TASK_BOUND or baseline credential/proposal/admission/release functions over one recovery pipeline and the same bounded action endpoint. Action bodies cannot select a mode. Both baseline modes have real HTTP/tool positive controls, wrong-task-target reachability, immutable write replay, unknown-operation barriers, current-authority release, task-lifetime independence, and input/authentication rejection cases. TASK_BOUND wrong-target denial remains a paired negative control. Collection actions remain unavailable pending complete snapshot/cursor support. Deployment wiring, approval challenges, full fault coverage, and full P04 remain outstanding.
+
+- Recovery gap found during composed baseline verification (2026-09-27): an intent that expired while still PENDING previously could not dispatch or reconcile. The shared dispatcher now marks it in flight for tool-side sealing only, preserving the original deadline. A real never-attempted operation obtains a FAILED_NO_EFFECT receipt; an unresolved durable tool attempt becomes UNKNOWN and retains the admission barrier. Tests cover both baselines and TASK_BOUND without fabricating no-effect evidence.

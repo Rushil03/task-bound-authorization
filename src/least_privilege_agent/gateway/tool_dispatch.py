@@ -17,6 +17,7 @@ from least_privilege_agent.gateway.recovery_state import (
     mark_unknown_in,
     record_terminal_in,
     start_dispatch_in,
+    start_expired_seal_in,
 )
 from least_privilege_agent.identity.store import ControlStore
 
@@ -126,9 +127,14 @@ class ToolDispatcher:
         if state.status != "PENDING":
             raise RecoveryConflict("operation is not pending; reconcile by ID")
         with self.control.transaction() as connection:
-            start_dispatch_in(connection, operation_id, now=self.clock())
+            now = self.clock()
+            expired = now >= intent.execution_deadline
+            if expired:
+                start_expired_seal_in(connection, operation_id, now=now)
+            else:
+                start_dispatch_in(connection, operation_id, now=now)
         try:
-            receipt = self.tool.execute(intent)
+            receipt = self.tool.seal(intent) if expired else self.tool.execute(intent)
             return self._settle(operation_id, receipt)
         except ToolOutcomeUnknown, RecoveryConflict:
             return self._unknown(operation_id)
