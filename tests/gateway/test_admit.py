@@ -14,6 +14,7 @@ from least_privilege_agent.gateway.admissions import (
     AdmissionConflict,
     AdmissionCorrupt,
     lookup_admission_in,
+    record_admission_in,
 )
 from least_privilege_agent.gateway.admit import (
     AdmissionUnavailable,
@@ -161,6 +162,12 @@ def test_low_admission_persists_decision_reservation_and_intent_before_effect(au
     assert admitted.record.intent.execution_deadline == 101 + snapshot.operation_timeout_seconds
     assert admitted.record.intent.reservation.returned_bytes == 1000
     assert counts(authority) == (1, 1, 1)
+    with control.transaction() as connection, pytest.raises(AdmissionConflict):
+        record_admission_in(
+            connection,
+            admitted.record.decision.model_copy(update={"risk": None, "risk_evaluated": False}),
+            admitted.record.intent,
+        )
     with business.connect() as connection:
         assert connection.execute("SELECT COUNT(*) FROM operations").fetchone()[0] == 0
     assert control.path != business.path

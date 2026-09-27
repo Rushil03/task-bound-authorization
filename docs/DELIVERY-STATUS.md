@@ -709,3 +709,23 @@ PR #26 binds signed baseline callers to immutable non-search proposals at behavi
 | Container test | 770 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-27): PR #26 merged expected head `8f8e90d103fff87092ab3ce8320d65958eec09f5` at `cb212f64dbf5da47294ffd50ec5466c241ecba26`. Started `work/p04-baseline-allow` from merged main. Baseline proposal construction is DONE as a component; admission, release, collection support, and full P04 remain IN_PROGRESS.
+
+- P04 atomic baseline admission (2026-09-27, IN REVIEW): BROAD and STATIC_ROLE admission now recheck signed/current credentials, active run, current service/role entitlements, frozen policy identity, classified field projection, and resource versions under control/business locks. The same transaction stores per-operation execution bounds, a non-risk-scored ALLOW, immutable timeout, and PENDING recovery state. The existing reservation table stores those bounds for every mode; baseline rows are not summed against task budgets. Task lifecycle and risk approval do not gate baseline admission. Existing TASK_BOUND decision validation remains strict. Same-operation retries preserve the original intent, unresolved operations block new admissions, and collisions roll back all new evidence. Twenty-four focused cases include real authenticated tool write/replay. Baseline agent-facing composition and current-authority result release remain unimplemented; this gate does not claim protected baseline responses are safe to expose.
+
+## P04 atomic baseline admission checkpoint acceptance
+
+PR #27 adds mode-specific baseline admission at behavioral head `f9f57dea8687cb0264eef861d47460b38b4a5a7b`. The checked workflow uses PR test-merge source `9dabd05d9f4748ba6a5b89fd5dfdc1673276ce79`. Twenty-four focused cases cover both modes, current entitlement and credential checks, stale versions and policy, immutable retry bounds, concurrent replay, atomic rollback, unresolved-operation quarantine, and real authenticated tool write/replay. This accepts baseline ALLOW and internal dispatch evidence only; protected baseline release, agent-facing composition, collection support, and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 826 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through baseline-admission passed; no mandatory skips |
+| Local P04/baseline-admission | `artifacts/verification/f9f57dea8687cb0264eef861d47460b38b4a5a7b/P04/20260927T201954-5dcfe392/gate.json` |
+| CI run | Phase verification #107: SUCCESS; twenty-seven gate records, topology declaration, container build/test |
+| CI P04/baseline-admission gate | 24 passed, 0 failed/skipped; gate SHA-256 `4dfd34709bf079c8ee06387c44ee370e2a7c041d1a878fd06157f459352bd15e` |
+| Retained archive | Artifact 10941023732; local `artifacts/ci/p04-baseline-admission-evidence-f9f57de.zip`; SHA-256 `d573b4023f68c47785ea73f482c70c2a371875326d531422f94e9b2ff296051c`; all 122 gate-recorded checksums verified |
+| Container test | 794 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.

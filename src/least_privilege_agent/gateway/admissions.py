@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 from least_privilege_agent.contracts.base import Identifier
 from least_privilege_agent.contracts.protocol import Decision, OperationIntent, Reservation
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
+from least_privilege_agent.gateway.budgets import reservation_for
 from least_privilege_agent.gateway.proposals import lookup_in
 from least_privilege_agent.gateway.recovery_state import initialize_pending_in
 
@@ -26,6 +27,12 @@ class AdmissionRecord:
     intent: OperationIntent
 
 
+def _mode_risk_matches(decision: Decision, intent: OperationIntent) -> bool:
+    if intent.proposal.authority.configuration == "TASK_BOUND":
+        return decision.risk in ("LOW", "MEDIUM") and decision.risk_evaluated
+    return decision.risk is None and not decision.risk_evaluated
+
+
 def _stored(connection: sqlite3.Connection, row: sqlite3.Row) -> AdmissionRecord:
     try:
         decision = parse_wire(Decision, row["decision_payload"])
@@ -42,8 +49,7 @@ def _stored(connection: sqlite3.Connection, row: sqlite3.Row) -> AdmissionRecord
             or decision.decision_id != intent.decision_id
             or decision.policy_hash != proposal.authority.policy_hash
             or decision.effect != "ALLOW"
-            or decision.risk not in ("LOW", "MEDIUM")
-            or not decision.risk_evaluated
+            or not _mode_risk_matches(decision, intent)
             or intent.approval_id is not None
         ):
             raise AdmissionCorrupt("admission digest or association mismatch")
@@ -69,6 +75,7 @@ def _stored(connection: sqlite3.Connection, row: sqlite3.Row) -> AdmissionRecord
             or budget["task_id"] != proposal.authority.task_id
             or budget["bound_digest"] != proposal.bound_digest
             or reservation != intent.reservation
+            or reservation != reservation_for(proposal)
         ):
             raise AdmissionCorrupt("admission reservation differs from intent")
         return AdmissionRecord(decision=decision, intent=intent)
@@ -100,8 +107,7 @@ def record_admission_in(
     proposal = intent.proposal
     if (
         decision.effect != "ALLOW"
-        or decision.risk not in ("LOW", "MEDIUM")
-        or not decision.risk_evaluated
+        or not _mode_risk_matches(decision, intent)
         or decision.decision_id != intent.decision_id
         or decision.policy_hash != proposal.authority.policy_hash
         or intent.approval_id is not None
