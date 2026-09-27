@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import Field
 
 from least_privilege_agent.contracts.base import Digest, VersionedModel
+from least_privilege_agent.contracts.protocol import RunRecord
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 from least_privilege_agent.identity.compile import CompiledTask
 from least_privilege_agent.identity.workflows import WorkflowCatalog
@@ -61,3 +62,22 @@ def verify_task_policy(
             raise PolicyDrift("task or current authored policy differs from run snapshot")
     except ValueError as error:
         raise PolicyDrift("task or current authored policy is invalid") from error
+
+
+def verify_run_policy(
+    run: RunRecord,
+    snapshot: GatewayPolicySnapshot,
+    workflows: WorkflowCatalog,
+    risk: RiskPolicy,
+) -> None:
+    """Verify shared policy identity without applying task-specific authorization."""
+    try:
+        run = parse_wire(RunRecord, canonical_bytes(run))
+        snapshot = parse_wire(GatewayPolicySnapshot, canonical_bytes(snapshot))
+        current = snapshot_policy(
+            workflows, risk, operation_timeout_seconds=snapshot.operation_timeout_seconds
+        )
+        if current != snapshot or run.policy_hash != snapshot.policy_hash:
+            raise PolicyDrift("run or current policy differs from snapshot")
+    except ValueError as error:
+        raise PolicyDrift("run or current authored policy is invalid") from error

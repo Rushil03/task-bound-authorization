@@ -53,6 +53,59 @@ def _stored(row: sqlite3.Row) -> Reservation:
         raise BudgetCorrupt("stored reservation is invalid") from error
 
 
+def record_baseline_reservation_in(
+    connection: sqlite3.Connection, proposal: Proposal
+) -> Reservation:
+    """Record per-operation execution bounds without a cumulative task budget.
+
+    This is evidence, not authorization. The admission caller must hold both
+    state locks, validate current baseline authority and commit the ALLOW intent
+    in this same transaction. Task-bound proposals cannot use this path.
+    """
+    if not connection.in_transaction:
+        raise ValueError("baseline reservation requires a control transaction")
+    proposal = parse_wire(Proposal, canonical_bytes(proposal))
+    authority = proposal.authority
+    if authority.configuration not in ("BROAD", "STATIC_ROLE"):
+        raise BudgetUnavailable("baseline accounting cannot reserve task authority")
+    if (
+        lookup_in(
+            connection,
+            authority.run_id,
+            authority.agent_id,
+            proposal.idempotency_key,
+            proposal.action,
+        )
+        != proposal
+    ):
+        raise BudgetUnavailable("proposal is not the immutable recorded candidate")
+    reservation = reservation_for(proposal)
+    row = connection.execute(
+        "SELECT * FROM budget_reservations WHERE operation_id=?", (proposal.operation_id,)
+    ).fetchone()
+    if row is not None:
+        if (
+            row["run_id"] != authority.run_id
+            or row["task_id"] != authority.task_id
+            or row["bound_digest"] != proposal.bound_digest
+            or _stored(row) != reservation
+        ):
+            raise BudgetCorrupt("baseline reservation differs from proposal")
+        return reservation
+    connection.execute(
+        "INSERT INTO budget_reservations VALUES(?,?,?,?,?,?)",
+        (
+            proposal.operation_id,
+            authority.run_id,
+            authority.task_id,
+            proposal.bound_digest,
+            canonical_bytes(reservation),
+            digest(reservation),
+        ),
+    )
+    return reservation
+
+
 def reserve_task_budget_in(
     store: ControlStore,
     connection: sqlite3.Connection,
