@@ -736,6 +736,34 @@ cases:
     - tests/gateway/test_baseline_admit.py::test_real_tool_write_replay_keeps_first_intent_after_version_change[STATIC_ROLE]
     - tests/gateway/test_baseline_admit.py::test_corrupt_baseline_reservation_blocks_evidence_lookup[BROAD]
     - tests/gateway/test_baseline_admit.py::test_corrupt_baseline_reservation_blocks_evidence_lookup[STATIC_ROLE]
+  P04-BASELINE-RELEASE:
+    selectors:
+    - tests/gateway/test_baseline_release.py
+    expected_nodes:
+    - tests/gateway/test_baseline_release.py::test_baseline_release_and_replay_do_not_apply_task_disclosure_budget[BROAD]
+    - tests/gateway/test_baseline_release.py::test_baseline_release_and_replay_do_not_apply_task_disclosure_budget[STATIC_ROLE]
+    - tests/gateway/test_baseline_release.py::test_task_closure_and_expiry_preserve_current_baseline_release[BROAD]
+    - tests/gateway/test_baseline_release.py::test_task_closure_and_expiry_preserve_current_baseline_release[STATIC_ROLE]
+    - tests/gateway/test_baseline_release.py::test_run_stop_withholds_fresh_and_previously_authorized_output[BROAD]
+    - tests/gateway/test_baseline_release.py::test_run_stop_withholds_fresh_and_previously_authorized_output[STATIC_ROLE]
+    - tests/gateway/test_baseline_release.py::test_current_entitlement_loss_withholds_at_both_boundaries[BROAD]
+    - tests/gateway/test_baseline_release.py::test_current_entitlement_loss_withholds_at_both_boundaries[STATIC_ROLE]
+    - tests/gateway/test_baseline_release.py::test_role_loss_only_restricts_static_role[BROAD]
+    - tests/gateway/test_baseline_release.py::test_role_loss_only_restricts_static_role[STATIC_ROLE]
+    - tests/gateway/test_baseline_release.py::test_inactive_principal_withholds_at_both_boundaries[BROAD]
+    - tests/gateway/test_baseline_release.py::test_inactive_principal_withholds_at_both_boundaries[STATIC_ROLE]
+    - tests/gateway/test_baseline_release.py::test_invalid_and_expired_credentials_cannot_consume_grant[BROAD]
+    - tests/gateway/test_baseline_release.py::test_invalid_and_expired_credentials_cannot_consume_grant[STATIC_ROLE]
+    - tests/gateway/test_baseline_release.py::test_policy_drift_withholds_at_both_boundaries[BROAD]
+    - tests/gateway/test_baseline_release.py::test_policy_drift_withholds_at_both_boundaries[STATIC_ROLE]
+    - tests/gateway/test_baseline_release.py::test_tampered_release_and_emission_fail_closed[BROAD]
+    - tests/gateway/test_baseline_release.py::test_tampered_release_and_emission_fail_closed[STATIC_ROLE]
+    - tests/gateway/test_baseline_release.py::test_concurrent_emission_consumes_grant_once[BROAD]
+    - tests/gateway/test_baseline_release.py::test_concurrent_emission_consumes_grant_once[STATIC_ROLE]
+    - tests/gateway/test_baseline_release.py::test_task_entrypoints_reject_baseline_token[BROAD]
+    - tests/gateway/test_baseline_release.py::test_task_entrypoints_reject_baseline_token[STATIC_ROLE]
+    - tests/gateway/test_baseline_release.py::test_pending_operation_has_no_release[BROAD]
+    - tests/gateway/test_baseline_release.py::test_pending_operation_has_no_release[STATIC_ROLE]
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1276,6 +1304,7 @@ phases:
       - P04-BASELINE-PROJECTION
       - P04-BASELINE-PROPOSAL
       - P04-BASELINE-ADMISSION
+      - P04-BASELINE-RELEASE
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1543,6 +1572,20 @@ phases:
         - src/least_privilege_agent/gateway
         - src/least_privilege_agent/policy/binding.py
         - tests/gateway/test_baseline_admit.py
+      required_artifacts: []
+    baseline-release:
+      implemented: true
+      requires:
+      - P04:baseline-admission
+      cases:
+      - P04-BASELINE-RELEASE
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/release.py
+        - tests/gateway/test_baseline_release.py
       required_artifacts: []
   P05:
     full:

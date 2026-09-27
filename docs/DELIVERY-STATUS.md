@@ -729,3 +729,7 @@ PR #27 adds mode-specific baseline admission at behavioral head `f9f57dea8687cb0
 | Container test | 794 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-27): PR #27 merged expected head `c9b7793cf125923585e27a1107c85938bbbdb09f` at `6be755b4bb952e349780f0c86e314b691d95f9b6`. Started `work/p04-baseline-release` from merged main. Baseline admission is DONE as a component; current-authority release and composition remain IN_PROGRESS.
+
+- P04 baseline result release (2026-09-27, IN REVIEW): baseline release authorization and single-use emission now share the verified receipt and disclosure ledger while rechecking current baseline credentials, active principal/run, policy identity, and service/role entitlement at both boundaries. Task closure, expiry, and cumulative task disclosure limits do not restrict baseline output. Lost authority withholds protected output, and a withheld emission consumes its grant. Focused tests use actual compiled policies, SQLite stores, and authenticated tool receipts. This is an internal release component; agent-facing baseline composition and collection support remain outstanding.

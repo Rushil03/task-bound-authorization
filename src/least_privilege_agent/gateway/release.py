@@ -1,4 +1,4 @@
-"""Task-bound release authorization and conservative disclosure accounting."""
+"""Mode-specific release authorization and durable single-use response emission."""
 
 import sqlite3
 from dataclasses import dataclass
@@ -17,6 +17,7 @@ from least_privilege_agent.identity.workflows import WorkflowCatalog
 from least_privilege_agent.policy.binding import (
     GatewayPolicySnapshot,
     PolicyDrift,
+    verify_run_policy,
     verify_task_policy,
 )
 from least_privilege_agent.policy.risk import RiskPolicy
@@ -101,7 +102,41 @@ def _record(
     return event
 
 
-def authorize_task_release(
+def _claim_mode_matches(claims, authority, *, baseline: bool) -> bool:
+    if baseline:
+        return (
+            authority.configuration in ("BROAD", "STATIC_ROLE")
+            and claims.configuration == authority.configuration
+        )
+    return authority.configuration == "TASK_BOUND" and claims.task_id == authority.task_id
+
+
+def _validate_baseline_release_in(
+    control, credentials, token, connection, proposal, workflows, risk_policy, snapshot
+) -> None:
+    credentials.validate_baseline_in(token, connection)
+    authority = proposal.authority
+    run, assignment, state = control.current_run_in(connection, authority.run_id)
+    bundle = control.task_for_assignment_in(connection, assignment)
+    verify_run_policy(run, snapshot, workflows, risk_policy)
+    action = proposal.action
+    if (
+        not run.active
+        or not assignment.active
+        or run.configuration != authority.configuration
+        or run.user_id != authority.user_id
+        or run.agent_id != authority.agent_id
+        or run.policy_hash != authority.policy_hash
+        or state.run_epoch != authority.principal_epoch
+        or assignment.workflow_id != authority.workflow_id
+        or bundle.task.task_id != authority.task_id
+        or authority.task_epoch != 0
+        or (action.tool, action.action) not in credentials.principals.base_entitlements(run)
+    ):
+        raise InvalidAgentCredential("baseline release authority changed")
+
+
+def _authorize_release(
     control: ControlStore,
     credentials: AgentCredentials,
     token: str,
@@ -109,8 +144,10 @@ def authorize_task_release(
     workflows: WorkflowCatalog,
     risk_policy: RiskPolicy,
     snapshot: GatewayPolicySnapshot,
+    *,
+    baseline: bool,
 ) -> tuple[AuthorizedRelease | ActionResponse, Disclosure]:
-    """Recheck current task authority for every release, including cached receipts.
+    """Recheck current mode-specific authority for every release, including cached receipts.
 
     A successful authorization returns no protected result. A separate emission
     attempt must recheck authority and consume the grant before returning data.
@@ -118,7 +155,11 @@ def authorize_task_release(
     if control.path.resolve() != credentials.store.path.resolve():
         raise ValueError("credential and release stores must match")
     operation_id = TypeAdapter(Identifier).validate_python(operation_id, strict=True)
-    claims = credentials.authenticate_task(token)
+    claims = (
+        credentials.authenticate_baseline(token)
+        if baseline
+        else credentials.authenticate_task(token)
+    )
     with control.transaction() as connection:
         admission = lookup_admission_in(connection, operation_id)
         if admission is None:
@@ -127,7 +168,7 @@ def authorize_task_release(
         authority = intent.proposal.authority
         if (
             claims.run_id != authority.run_id
-            or claims.task_id != authority.task_id
+            or not _claim_mode_matches(claims, authority, baseline=baseline)
             or claims.sub != authority.agent_id
             or claims.user_id != authority.user_id
         ):
@@ -141,10 +182,23 @@ def authorize_task_release(
         total = _prior_authorized_bytes(connection, authority.task_id)
         now = credentials.clock()
         try:
-            credentials.validate_task_in(token, connection, authority.task_id)
-            bundle, _, _ = control.current_task_in(connection, authority.task_id, now=now)
-            verify_task_policy(bundle, snapshot, workflows, risk_policy)
-            allowed = total + receipt.result_bytes <= bundle.task.limits.disclosure_bytes
+            if baseline:
+                _validate_baseline_release_in(
+                    control,
+                    credentials,
+                    token,
+                    connection,
+                    intent.proposal,
+                    workflows,
+                    risk_policy,
+                    snapshot,
+                )
+                allowed = True
+            else:
+                credentials.validate_task_in(token, connection, authority.task_id)
+                bundle, _, _ = control.current_task_in(connection, authority.task_id, now=now)
+                verify_task_policy(bundle, snapshot, workflows, risk_policy)
+                allowed = total + receipt.result_bytes <= bundle.task.limits.disclosure_bytes
         except InvalidAgentCredential, PolicyDrift:
             allowed = False
         if not allowed:
@@ -239,7 +293,7 @@ def _verify_emissions_in(connection: sqlite3.Connection, task_id: Identifier) ->
             raise DisclosureCorrupt("stored emission is invalid") from error
 
 
-def emit_task_result(
+def _emit_result(
     control: ControlStore,
     credentials: AgentCredentials,
     token: str,
@@ -247,6 +301,8 @@ def emit_task_result(
     workflows: WorkflowCatalog,
     risk_policy: RiskPolicy,
     snapshot: GatewayPolicySnapshot,
+    *,
+    baseline: bool,
 ) -> tuple[ActionResponse, Disclosure]:
     """Record one emission attempt before returning a protected response.
 
@@ -256,7 +312,11 @@ def emit_task_result(
     if control.path.resolve() != credentials.store.path.resolve():
         raise ValueError("credential and release stores must match")
     authorization_id = TypeAdapter(Identifier).validate_python(authorization_id, strict=True)
-    claims = credentials.authenticate_task(token)
+    claims = (
+        credentials.authenticate_baseline(token)
+        if baseline
+        else credentials.authenticate_task(token)
+    )
     with control.transaction() as connection:
         authorization, task_id = _verified_authorization_in(connection, authorization_id)
         admission = lookup_admission_in(connection, authorization.operation_id)
@@ -265,7 +325,7 @@ def emit_task_result(
         authority = admission.intent.proposal.authority
         if (
             claims.run_id != authority.run_id
-            or claims.task_id != authority.task_id
+            or not _claim_mode_matches(claims, authority, baseline=baseline)
             or claims.sub != authority.agent_id
             or claims.user_id != authority.user_id
             or task_id != authority.task_id
@@ -288,9 +348,21 @@ def emit_task_result(
             raise DisclosureCorrupt("release authorization differs from receipt")
         now = credentials.clock()
         try:
-            credentials.validate_task_in(token, connection, task_id)
-            bundle, _, _ = control.current_task_in(connection, task_id, now=now)
-            verify_task_policy(bundle, snapshot, workflows, risk_policy)
+            if baseline:
+                _validate_baseline_release_in(
+                    control,
+                    credentials,
+                    token,
+                    connection,
+                    admission.intent.proposal,
+                    workflows,
+                    risk_policy,
+                    snapshot,
+                )
+            else:
+                credentials.validate_task_in(token, connection, task_id)
+                bundle, _, _ = control.current_task_in(connection, task_id, now=now)
+                verify_task_policy(bundle, snapshot, workflows, risk_policy)
         except InvalidAgentCredential, PolicyDrift:
             event = _record(
                 connection,
@@ -350,3 +422,91 @@ def emit_task_result(
             ),
             event,
         )
+
+
+def authorize_task_release(
+    control: ControlStore,
+    credentials: AgentCredentials,
+    token: str,
+    operation_id: Identifier,
+    workflows: WorkflowCatalog,
+    risk_policy: RiskPolicy,
+    snapshot: GatewayPolicySnapshot,
+) -> tuple[AuthorizedRelease | ActionResponse, Disclosure]:
+    """Authorize each task release with current authority and cumulative disclosure bounds."""
+    return _authorize_release(
+        control,
+        credentials,
+        token,
+        operation_id,
+        workflows,
+        risk_policy,
+        snapshot,
+        baseline=False,
+    )
+
+
+def authorize_baseline_release(
+    control: ControlStore,
+    credentials: AgentCredentials,
+    token: str,
+    operation_id: Identifier,
+    workflows: WorkflowCatalog,
+    risk_policy: RiskPolicy,
+    snapshot: GatewayPolicySnapshot,
+) -> tuple[AuthorizedRelease | ActionResponse, Disclosure]:
+    """Authorize baseline output with current service/role authority."""
+    return _authorize_release(
+        control,
+        credentials,
+        token,
+        operation_id,
+        workflows,
+        risk_policy,
+        snapshot,
+        baseline=True,
+    )
+
+
+def emit_task_result(
+    control: ControlStore,
+    credentials: AgentCredentials,
+    token: str,
+    authorization_id: Identifier,
+    workflows: WorkflowCatalog,
+    risk_policy: RiskPolicy,
+    snapshot: GatewayPolicySnapshot,
+) -> tuple[ActionResponse, Disclosure]:
+    """Consume a task release grant under a fresh current-authority check."""
+    return _emit_result(
+        control,
+        credentials,
+        token,
+        authorization_id,
+        workflows,
+        risk_policy,
+        snapshot,
+        baseline=False,
+    )
+
+
+def emit_baseline_result(
+    control: ControlStore,
+    credentials: AgentCredentials,
+    token: str,
+    authorization_id: Identifier,
+    workflows: WorkflowCatalog,
+    risk_policy: RiskPolicy,
+    snapshot: GatewayPolicySnapshot,
+) -> tuple[ActionResponse, Disclosure]:
+    """Consume a baseline grant after rechecking current credentials and service/role authority."""
+    return _emit_result(
+        control,
+        credentials,
+        token,
+        authorization_id,
+        workflows,
+        risk_policy,
+        snapshot,
+        baseline=True,
+    )

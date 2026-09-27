@@ -83,6 +83,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=baseline-proposal
       - name: Verify P04 atomic baseline admission
         run: make verify-phase PHASE=P04 STAGE=baseline-admission
+      - name: Verify P04 baseline result release and emission
+        run: make verify-phase PHASE=P04 STAGE=baseline-release
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

@@ -41,12 +41,16 @@ pytestmark = pytest.mark.gate_case("P04-BASELINE-ADMISSION")
 
 @pytest.fixture(params=["BROAD", "STATIC_ROLE"])
 def baseline(setup, tmp_path, request):
+    return baseline_for(setup, tmp_path, request.param)
+
+
+def baseline_for(setup, tmp_path, mode):
     business, _, workflows = setup
     risk = load_risk_policy(Path(__file__).parents[2] / "config/risk_policy.yaml")
     snapshot = snapshot_policy(workflows, risk, operation_timeout_seconds=20)
     original = compile_example(setup, "support_resolution", "ticket:support-001")
     run = original.provenance.run.model_copy(
-        update={"policy_hash": snapshot.policy_hash, "configuration": request.param}
+        update={"policy_hash": snapshot.policy_hash, "configuration": mode}
     )
     bundle = compile_example(
         setup, "support_resolution", "ticket:support-001", changes={"run": run}
