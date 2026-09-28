@@ -16,6 +16,7 @@ from least_privilege_agent.contracts.protocol import (
     ResourceVersion,
 )
 from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
+from least_privilege_agent.gateway.collection_state import collection_state_in
 from least_privilege_agent.gateway.prepare import PreparedProposal, ProposalUnavailable
 from least_privilege_agent.gateway.proposals import ProposalConflict, lookup_in, record_in
 from least_privilege_agent.identity.credentials import AgentCredentials
@@ -50,8 +51,6 @@ def prepare_baseline_proposal(
     operation_id = TypeAdapter(Identifier).validate_python(operation_id, strict=True)
     max_result_bytes = TypeAdapter(PositiveCount).validate_python(max_result_bytes, strict=True)
     action = parse_wire(ACTION_ADAPTER, canonical_bytes(action))
-    if action.action in SEARCHES:
-        raise ProposalUnavailable("baseline collection snapshot is unavailable")
     with closing(control.connect()) as control_connection:
         control_connection.execute("BEGIN IMMEDIATE")
         try:
@@ -88,23 +87,39 @@ def prepare_baseline_proposal(
                     if (key.tool, key.action) not in credentials.principals.base_entitlements(run):
                         raise ProposalUnavailable("action exceeds baseline entitlement")
                     parameters = action.parameters
-                    resources = (action.resource,)
-                    for field in ("vendor", "request"):
-                        reference = getattr(parameters, field, None)
-                        if reference is not None:
-                            resources += (reference,)
-                    resources += getattr(parameters, "attachments", ())
-                    if len(resources) != len(set(resources)):
-                        raise ProposalUnavailable("duplicate referenced resource")
-                    metadata = business.metadata_in(
-                        business_connection,
-                        run.run_id,
-                        MetadataRequest(resources=resources),
-                    )
-                    if metadata.fixture_hash != run.fixture_hash:
-                        raise ProposalUnavailable("business fixture differs from run")
-                    projection = project_baseline_action(metadata, action)
-                    selected = {item.resource for item in projection.selections}
+                    if action.action in SEARCHES:
+                        collection, projection = collection_state_in(
+                            business, business_connection, run.run_id, action
+                        )
+                        if collection.fixture_hash != run.fixture_hash:
+                            raise ProposalUnavailable("business fixture differs from run")
+                        preconditions = (
+                            ResourceVersion(resource=action.resource, version=collection.version),
+                            *collection.members,
+                        )
+                    else:
+                        resources = (action.resource,)
+                        for field in ("vendor", "request"):
+                            reference = getattr(parameters, field, None)
+                            if reference is not None:
+                                resources += (reference,)
+                        resources += getattr(parameters, "attachments", ())
+                        if len(resources) != len(set(resources)):
+                            raise ProposalUnavailable("duplicate referenced resource")
+                        metadata = business.metadata_in(
+                            business_connection,
+                            run.run_id,
+                            MetadataRequest(resources=resources),
+                        )
+                        if metadata.fixture_hash != run.fixture_hash:
+                            raise ProposalUnavailable("business fixture differs from run")
+                        projection = project_baseline_action(metadata, action)
+                        selected = {item.resource for item in projection.selections}
+                        preconditions = tuple(
+                            ResourceVersion(resource=item.resource, version=item.version)
+                            for item in metadata.records
+                            if item.resource in selected
+                        )
                     now = credentials.clock()
                     destinations = ()
                     if hasattr(parameters, "recipient"):
@@ -125,11 +140,7 @@ def prepare_baseline_proposal(
                             principal_epoch=state.run_epoch,
                             task_epoch=0,
                         ),
-                        preconditions=tuple(
-                            ResourceVersion(resource=item.resource, version=item.version)
-                            for item in metadata.records
-                            if item.resource in selected
-                        ),
+                        preconditions=preconditions,
                         constraints=ExecutionConstraints(
                             resources=tuple(
                                 ResourceSelection(
