@@ -181,6 +181,19 @@ def start_dispatch_in(
     return _advance_in(connection, state, "IN_FLIGHT", now=now)
 
 
+def start_expired_seal_in(
+    connection: sqlite3.Connection, operation_id: Identifier, *, now: Epoch
+) -> OperationState:
+    """Mark an expired pending intent in flight for sealing, never for execution."""
+    state = lookup_state_in(connection, operation_id)
+    intent = _intent_in(connection, operation_id)
+    if state.status != "PENDING" or now < intent.execution_deadline:
+        raise RecoveryConflict("operation is not pending and expired")
+    if run_has_unresolved_in(connection, state.run_id):
+        raise RecoveryConflict("another operation in this run is unresolved")
+    return _advance_in(connection, state, "IN_FLIGHT", now=now)
+
+
 def mark_unknown_in(
     connection: sqlite3.Connection, operation_id: Identifier, *, now: Epoch
 ) -> OperationState:

@@ -23,25 +23,32 @@ from tests.identity.test_compile import setup as setup
 pytestmark = pytest.mark.gate_case("P04-TOOL-DISPATCH")
 
 
-def gateway(authority):
+def gateway(authority, *, clock=None):
     control, business, _, bundle, *_ = authority
     gateway_key = ServiceKey("gateway-key", b"g" * 32)
     service = create_app(
-        Engine(business, cursor_key=b"synthetic-test-only-cursor-key-32-bytes", clock=lambda: 102),
+        Engine(
+            business,
+            cursor_key=b"synthetic-test-only-cursor-key-32-bytes",
+            clock=clock or (lambda: 102),
+        ),
         Credentials(
             issuer="test-service-issuer",
             gateway=gateway_key,
             admin=ServiceKey("admin-key", b"a" * 32),
-            clock=lambda: 102,
+            clock=clock or (lambda: 102),
         ),
     )
 
     issuer = GatewayServiceIssuer(
-        issuer="test-service-issuer", subject="test-gateway", key=gateway_key, clock=lambda: 102
+        issuer="test-service-issuer",
+        subject="test-gateway",
+        key=gateway_key,
+        clock=clock or (lambda: 102),
     )
     client = TestClient(service)
     dispatcher = ToolDispatcher(
-        control, ToolClient(client, issuer.issue, timeout_seconds=2), clock=lambda: 103
+        control, ToolClient(client, issuer.issue, timeout_seconds=2), clock=clock or (lambda: 103)
     )
     return dispatcher, client, bundle
 

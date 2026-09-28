@@ -1,4 +1,4 @@
-"""Bounded authenticated HTTP surface for the composed TASK_BOUND action path."""
+"""Bounded authenticated HTTP surface for the composed mode-specific action paths."""
 
 from uuid import uuid4
 
@@ -11,6 +11,7 @@ from least_privilege_agent.contracts.actions import ACTION_ADAPTER
 from least_privilege_agent.contracts.base import MAX_WIRE_BYTES, Identifier, PositiveCount
 from least_privilege_agent.contracts.protocol import ActionResponse
 from least_privilege_agent.contracts.serialization import WireError, canonical_bytes, parse_wire
+from least_privilege_agent.gateway.baseline_action import BaselineActionOrchestrator
 from least_privilege_agent.gateway.task_action import TaskActionOrchestrator
 from least_privilege_agent.identity.credentials import InvalidAgentCredential
 
@@ -48,9 +49,11 @@ def _error(status: str) -> Response:
 
 
 def create_app(
-    orchestrator: TaskActionOrchestrator, *, per_operation_result_bytes: PositiveCount
+    orchestrator: TaskActionOrchestrator | BaselineActionOrchestrator,
+    *,
+    per_operation_result_bytes: PositiveCount,
 ) -> FastAPI:
-    """Expose the task action contract; runtime wiring supplies trusted policy and tool origin."""
+    """Expose the common action contract; runtime wiring supplies trusted policy and tool origin."""
     per_operation_result_bytes = TypeAdapter(PositiveCount).validate_python(
         per_operation_result_bytes, strict=True
     )
@@ -69,7 +72,7 @@ def create_app(
         token = parts[1]
         try:
             # Reject unauthenticated requests before reading action bytes or key metadata.
-            orchestrator.credentials.authenticate_task(token)
+            orchestrator.authenticate(token)
         except InvalidAgentCredential:
             return _error("invalid_credential")
         keys = request.headers.getlist("idempotency-key")

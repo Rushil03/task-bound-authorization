@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-22. Current branch: `work/p03-task-provenance`.
+Updated: 2026-09-27. Current branch: `work/p04-baseline-action`.
 
 ## Current milestone
 
-P01 is DONE and merged through PR #1 at `b807ec068632447fea021af01850bf765fb4d276`. The requested pre-merge review found no blocking defect within P01 scope; a fresh clean gate passed all 159 mandatory tests and exact-head CI was green. Earlier independent source-review findings were corrected and verified. P02 is DONE, merged through PR #2 at `dee5be308e4386afab39f76c294eb2b246a94c47` after independent security acceptance and verified clean local/CI evidence. P03 is IN_PROGRESS. This task owns the initial implementation work; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: TASK_BOUND action HTTP, baseline admission, and baseline result release are merged through PR #28. The current section connects baseline modes to the common action endpoint. Collection snapshots/cursors, approval challenges, complete fault coverage, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
-| P03 Identity and task registry | IN_PROGRESS | P03-01 strict principal catalog and section tests implemented; task registry/lifecycle/tokens next |
-| P04 Policy and gateway | NOT_STARTED | P02/P03 integration |
+| P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
+| P04 Policy and gateway | IN_PROGRESS | Components merged through baseline release; baseline action HTTP is in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -747,5 +747,27 @@ PR #28 adds current-authority baseline release and single-use emission at behavi
 | CI P04/baseline-release gate | 24 passed, 0 failed/skipped; gate SHA-256 `1b33838f4c063df7fbb59e48bc3164aa0466be8580ff0799c041e603758c438a` |
 | Retained archive | Artifact 10942342888; local `artifacts/ci/p04-baseline-release-evidence-5b18ce6.zip`; SHA-256 `c4212457b3d78b224434498070101c61372a5a2bfa04443f9a65b1380522de8e`; all 125 gate-recorded checksums verified |
 | Container test | 818 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-27): PR #28 merged expected head `5c189a8aad5314927e945455eb4f0e46e8ebadd3` at `2b7f9db21ca06e75522afb19e9af6f5b2721fb55`. Started `work/p04-baseline-action` from merged main. Baseline release is DONE as a component; composed action HTTP and full P04 remain IN_PROGRESS.
+
+- P04 composed baseline action HTTP (2026-09-27, IN REVIEW): trusted runtime wiring now selects TASK_BOUND or baseline credential/proposal/admission/release functions over one recovery pipeline and the same bounded action endpoint. Action bodies cannot select a mode. Both baseline modes have real HTTP/tool positive controls, wrong-task-target reachability, immutable write replay, unknown-operation barriers, current-authority release, task-lifetime independence, and input/authentication rejection cases. TASK_BOUND wrong-target denial remains a paired negative control. Collection actions remain unavailable pending complete snapshot/cursor support. Deployment wiring, approval challenges, full fault coverage, and full P04 remain outstanding.
+
+- Recovery gap found during composed baseline verification (2026-09-27): an intent that expired while still PENDING previously could not dispatch or reconcile. The shared dispatcher now marks it in flight for tool-side sealing only, preserving the original deadline. A real never-attempted operation obtains a FAILED_NO_EFFECT receipt; an unresolved durable tool attempt becomes UNKNOWN and retains the admission barrier. Tests cover both baselines and TASK_BOUND without fabricating no-effect evidence.
+
+## P04 composed baseline action checkpoint acceptance
+
+PR #29 adds mode-specific HTTP composition and expired-pending sealing at behavioral head `afbc654c96c3fd83b5c5c71478dd58e00cf7d65b`. The checked workflow uses PR test-merge source `bf93721d41c8e8c23e1e8b153edea52a63c7ecb5`. Thirty-one focused cases cover BROAD and STATIC_ROLE real HTTP reads/writes/retries, a paired TASK_BOUND wrong-target denial, run/task lifetime and entitlement changes, authentication and body parsing, unknown recovery, and expired pending tool seals. This accepts the bounded non-search composed path; collection snapshots/cursors, approval challenges, fault coverage, deployment integration, and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 881 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through baseline-action passed; no mandatory skips |
+| Local P04/baseline-action | `artifacts/verification/afbc654c96c3fd83b5c5c71478dd58e00cf7d65b/P04/20260927T223224-4d8f8f4e/gate.json` |
+| CI run | Phase verification #113: SUCCESS; twenty-nine gate records, topology declaration, container build/test |
+| CI P04/baseline-action gate | 31 passed, 0 failed/skipped; gate SHA-256 `3d7684373b1315d657a5a7913deb69f11c791670a4d8f8c85f792a41153ae5c1` |
+| Retained archive | Artifact 10943816452; local `artifacts/ci/p04-baseline-action-evidence-afbc654.zip`; SHA-256 `d7c3031cc3e3a68a6503947c0e9af305b64591fea7c9b284a54237a3c1a5faa9`; all 128 gate-recorded checksums verified |
+| Container test | 849 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
