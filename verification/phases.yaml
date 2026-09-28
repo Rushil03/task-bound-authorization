@@ -876,6 +876,19 @@ cases:
     - tests/gateway/test_collection_admit.py::test_nonmatching_query_still_executes_with_empty_bounded_result[STATIC_ROLE]
     - tests/gateway/test_collection_admit.py::test_role_entitlement_loss_denies_first_admission[BROAD]
     - tests/gateway/test_collection_admit.py::test_role_entitlement_loss_denies_first_admission[STATIC_ROLE]
+  P04-HIGH-CHALLENGE:
+    selectors:
+    - tests/gateway/test_high_challenge.py
+    expected_nodes:
+    - tests/gateway/test_high_challenge.py::test_high_challenge_binds_original_proposal_and_has_no_effect
+    - tests/gateway/test_high_challenge.py::test_same_key_retry_preserves_approval_and_decision_identity
+    - tests/gateway/test_high_challenge.py::test_http_returns_durable_approval_identity_without_tool_call
+    - tests/gateway/test_high_challenge.py::test_pending_capacity_blocks_ninth_distinct_challenge
+    - tests/gateway/test_high_challenge.py::test_expired_challenge_cannot_extend_on_same_key
+    - tests/gateway/test_high_challenge.py::test_revoked_task_and_invalid_token_cannot_create_challenge
+    - tests/gateway/test_high_challenge.py::test_corrupt_challenge_blocks_retry_and_new_pending_capacity_check
+    - tests/gateway/test_high_challenge.py::test_concurrent_same_operation_records_one_challenge
+    - tests/gateway/test_high_challenge.py::test_approval_policy_parameters_change_run_policy_hash
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1422,6 +1435,7 @@ phases:
       - P04-COLLECTION-PROJECTION
       - P04-COLLECTION-PROPOSAL
       - P04-COLLECTION-ADMISSION
+      - P04-HIGH-CHALLENGE
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1776,6 +1790,24 @@ phases:
         - src/least_privilege_agent/gateway/baseline_admit.py
         - src/least_privilege_agent/gateway/collection_state.py
         - tests/gateway/test_collection_admit.py
+      required_artifacts: []
+    high-challenge:
+      implemented: true
+      requires:
+      - P04:collection-admission
+      cases:
+      - P04-HIGH-CHALLENGE
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/challenges.py
+        - src/least_privilege_agent/gateway/admit.py
+        - src/least_privilege_agent/gateway/task_action.py
+        - src/least_privilege_agent/policy/binding.py
+        - src/least_privilege_agent/identity/store.py
+        - tests/gateway/test_high_challenge.py
       required_artifacts: []
   P05:
     full:

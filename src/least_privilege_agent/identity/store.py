@@ -127,6 +127,16 @@ class ControlStore:
                     payload_digest TEXT NOT NULL,
                     PRIMARY KEY(run_id, principal_id, idempotency_key)
                 );
+                CREATE TABLE IF NOT EXISTS approval_challenges (
+                    approval_id TEXT PRIMARY KEY,
+                    operation_id TEXT NOT NULL UNIQUE REFERENCES proposals(operation_id),
+                    task_id TEXT NOT NULL REFERENCES tasks(task_id),
+                    decision_id TEXT NOT NULL UNIQUE,
+                    approval_payload BLOB NOT NULL,
+                    approval_digest TEXT NOT NULL,
+                    decision_payload BLOB NOT NULL,
+                    decision_digest TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS budget_reservations (
                     operation_id TEXT PRIMARY KEY REFERENCES proposals(operation_id),
                     run_id TEXT NOT NULL REFERENCES runs(run_id),
@@ -197,6 +207,12 @@ class ControlStore:
                     BEGIN SELECT RAISE(ABORT, 'immutable proposal'); END;
                 CREATE TRIGGER IF NOT EXISTS proposals_no_delete BEFORE DELETE ON proposals
                     BEGIN SELECT RAISE(ABORT, 'immutable proposal'); END;
+                CREATE TRIGGER IF NOT EXISTS approval_challenges_no_update
+                    BEFORE UPDATE ON approval_challenges
+                    BEGIN SELECT RAISE(ABORT, 'immutable approval challenge'); END;
+                CREATE TRIGGER IF NOT EXISTS approval_challenges_no_delete
+                    BEFORE DELETE ON approval_challenges
+                    BEGIN SELECT RAISE(ABORT, 'immutable approval challenge'); END;
                 CREATE TRIGGER IF NOT EXISTS budget_reservations_no_update
                     BEFORE UPDATE ON budget_reservations
                     BEGIN SELECT RAISE(ABORT, 'immutable budget reservation'); END;

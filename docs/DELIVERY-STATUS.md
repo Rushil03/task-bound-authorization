@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-collection-execute`.
+Updated: 2026-09-28. Current branch: `work/p04-high-challenge`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, bounded collection membership, classified projection, and immutable search proposals are merged through PR #32. The current section adds locked search admission and real pagination. Approval challenges, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, and signed cursor pagination are merged through PR #33. The current section adds a durable pending HIGH-risk approval challenge. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Components merged through baseline release; baseline action HTTP is merged; bounded collection snapshot is merged; classified collection projection is merged; immutable collection proposals are merged; locked collection admission is in review |
+| P04 Policy and gateway | IN_PROGRESS | Locked collection admission and pagination are merged; durable pending HIGH-risk approval challenge is in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -849,5 +849,25 @@ PR #33 adds synchronized baseline collection admission and real pagination at be
 | CI P04/collection-admission gate | 24 passed, 0 failed/skipped; gate SHA-256 `97c59904578ea35fb40f116230cefd1db2f03d949428e6e0d9e4d79598ad9354` |
 | Retained archive | Artifact 10950030698; local `artifacts/ci/p04-collection-admission-evidence-e79db89.zip`; SHA-256 `38c5fc1b5902fc1224ccb53cc0b4480131c0b82179fe4b93c983aa54d41b5596`; all 140 gate-recorded checksums verified |
 | Container test | 910 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #33 merged expected head `62201528b9dbe221ab86a5834a0a52269f7898b6` at `15fdfe8c501663dda6fa1c746c477f1aa27112af`. Started `work/p04-high-challenge` from merged main. Locked collection admission and signed pagination are DONE as a component; HIGH approval challenges and full P04 remain IN_PROGRESS.
+
+- P04 durable HIGH approval challenge (2026-09-28, IN REVIEW): HIGH TASK_BOUND requests now persist one immutable, proposal-bound PENDING Approval and REQUIRE_APPROVAL Decision under the control lock. The HTTP response carries their stable IDs; same-key retries reuse the original records. The challenge expires by the earlier of task expiry and the policy-bound approval timeout; each task has a policy-bound pending limit. Invalid/revoked credentials, expired challenge replay, capacity exhaustion, and corrupt stored records fail closed. No budget reservation, executable admission, or tool call occurs. Approval resolution and one-use consumption remain P05 work; full P04 remains IN_PROGRESS.
+
+## P04 durable HIGH approval challenge checkpoint acceptance
+
+PR #34 adds one immutable PENDING challenge for each HIGH TASK_BOUND proposal at behavioral head `4b57207dd23110bf0a60fc0fbe66702495ae850a`. The checked workflow uses PR test-merge source `8854454aae3f733ae470252b63fa5394893d1443`. Nine focused cases cover proposal/decision binding, no effect, same-key replay, HTTP IDs, pending capacity, expiry, revocation, corruption, concurrency, and policy-hash parameters. This accepts safe HIGH pause only; approval resolution/consumption and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 951 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through high-challenge passed; no mandatory skips |
+| Local P04/high-challenge | `artifacts/verification/4b57207dd23110bf0a60fc0fbe66702495ae850a/P04/20260928T034627-4211d819/gate.json` |
+| CI run | Phase verification #128: SUCCESS; thirty-four gate records, topology declaration, container build/test |
+| CI P04/high-challenge gate | 9 passed, 0 failed/skipped; gate SHA-256 `070019547f171cac8ff7469d889923b073cccf65935b9c67d01411c545124b4f` |
+| Retained archive | Artifact 10950433808; local `artifacts/ci/p04-high-challenge-evidence-4b57207.zip`; SHA-256 `32d6dcaa7a80179d8f1b7e76ac7e653ae68d019c63de9f199ef0276c909c9664`; all 143 gate-recorded checksums verified |
+| Container test | 919 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.

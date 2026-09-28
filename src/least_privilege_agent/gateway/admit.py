@@ -9,6 +9,7 @@ from least_privilege_agent.contracts.base import Identifier
 from least_privilege_agent.contracts.metadata import MetadataRequest
 from least_privilege_agent.contracts.protocol import (
     ActionKey,
+    Approval,
     Decision,
     OperationIntent,
     Proposal,
@@ -21,6 +22,7 @@ from least_privilege_agent.gateway.admissions import (
     record_admission_in,
 )
 from least_privilege_agent.gateway.budgets import reserve_task_budget_in
+from least_privilege_agent.gateway.challenges import record_challenge_in
 from least_privilege_agent.gateway.proposals import lookup_in
 from least_privilege_agent.gateway.recovery_state import lookup_state_in, run_has_unresolved_in
 from least_privilege_agent.identity.credentials import AgentCredentials, InvalidAgentCredential
@@ -38,7 +40,12 @@ class AdmissionUnavailable(ValueError):
 
 
 class ApprovalRequired(AdmissionUnavailable):
-    """HIGH risk needs the later P05 approval path before admission."""
+    """A durable bound challenge exists; no executable intent was admitted."""
+
+    def __init__(self, approval: Approval, decision: Decision):
+        self.approval = approval
+        self.decision = decision
+        super().__init__("HIGH risk requires approval")
 
 
 @dataclass(frozen=True)
@@ -172,7 +179,27 @@ def admit_task_operation(
                         role_class=role_class,
                     )
                     if assessment.risk == "HIGH":
-                        raise ApprovalRequired("HIGH risk needs a bound approval challenge")
+                        challenge = record_challenge_in(
+                            control_connection,
+                            proposal,
+                            Decision(
+                                decision_id=decision_id,
+                                tool_attempt_id=tool_attempt_id,
+                                effect="REQUIRE_APPROVAL",
+                                reason_codes=("task_scope", *assessment.triggered_rules),
+                                policy_hash=task.policy_hash,
+                                risk="HIGH",
+                                risk_evaluated=True,
+                            ),
+                            snapshot,
+                            now=now,
+                            task_expires_at=task.expires_at,
+                        )
+                        if not now <= credentials.clock() < challenge.approval.expires_at:
+                            raise AdmissionUnavailable("challenge expired before commit")
+                        credentials.validate_task_in(token, control_connection, authority.task_id)
+                        control_connection.execute("COMMIT")
+                        raise ApprovalRequired(challenge.approval, challenge.decision)
                     if assessment.risk == "CRITICAL":
                         raise AdmissionUnavailable("CRITICAL risk is not admissible")
                     reservation = reserve_task_budget_in(
