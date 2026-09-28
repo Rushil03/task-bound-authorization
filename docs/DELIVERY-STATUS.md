@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-27. Current branch: `work/p04-collection-snapshot`.
+Updated: 2026-09-28. Current branch: `work/p04-collection-projection`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: TASK_BOUND action HTTP, baseline admission, and baseline result release are merged through PR #28. The current section connects baseline modes to the common action endpoint. Collection snapshots/cursors, approval challenges, complete fault coverage, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, and bounded collection membership are merged through PR #30. The current section adds classified search/list projection over complete collection snapshots. Immutable search proposals, cursor admission, approval challenges, complete fault coverage, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Components merged through baseline release; baseline action HTTP is merged; bounded collection snapshot is in review |
+| P04 Policy and gateway | IN_PROGRESS | Components merged through baseline release; baseline action HTTP is merged; bounded collection snapshot is merged; classified collection projection is in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -791,3 +791,7 @@ PR #30 adds the bounded, complete trusted membership read at behavioral head `a6
 | Container test | 858 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #30 merged expected head `8f66fca442526f15dba68339a44d6e7be8754708` at `aeffb57f0ecaa795ff3e7b0f9576a6a7f0a881a6`. Started `work/p04-collection-projection` from merged main. Complete bounded membership is DONE as a component; classified search projection, proposal/admission, cursor continuation, and full P04 remain IN_PROGRESS.
+
+- P04 classified collection projection (2026-09-28, IN REVIEW): a pure projector now selects the collection marker plus every live member from a complete, versioned snapshot and exact same-run/fixture metadata batches. It requires a complete one-to-one member/version match and field classification for all selected members, including those that may not match the query. All four search/list action kinds are covered; missing, stale, duplicate, extra, cross-run, and unclassified records deny projection. This does not yet create/admit search proposals or authorize continuation cursors.
