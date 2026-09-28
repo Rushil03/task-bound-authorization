@@ -815,3 +815,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-28): PR #31 merged expected head `de0cb2c19ed9bb34df79fc5f99eef3ed7fecc929` at `c4009bae35c5b644b9ea112313a94cec41aace0e`. Started `work/p04-collection-admission` from merged main. Complete classified collection projection is DONE as a component; immutable proposals, locked admission, cursor continuation, and full P04 remain IN_PROGRESS.
 
 - P04 immutable collection proposal construction (2026-09-28, IN REVIEW): authenticated BROAD and STATIC_ROLE search/list requests now freeze one collection marker, every member version, and the exact classified field selection under the same synchronized control/business locks as non-search proposals. All four collection actions are covered, including nonmatching queries and seventeen-member multi-batch metadata. Same-key retries keep the original selection/versions before any metadata refresh; changed content or output limit conflicts. New collection proposals remain explicitly non-executable until a separate admission gate rechecks the complete set and tool cursor binding.
+
+## P04 immutable collection proposal checkpoint acceptance
+
+PR #32 adds complete immutable baseline search/list proposals at behavioral head `3d267ba8736d6fa9b134618005da79591c49c8b6`. The checked workflow uses PR test-merge source `697206e163c245e0dc8c55b5624055e4e5bd2298`. Twenty focused cases cover both baseline modes and all four collection actions, nonmatching-query completeness, frozen same-key replay, changed-content/output-limit conflict, entitlement and run stop, seventeen-member selection, classification denial, and explicit non-executable admission. This accepts proposal construction only; locked collection admission, cursor validation, result delivery, and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 918 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through collection-proposal passed; no mandatory skips |
+| Local P04/collection-proposal | `artifacts/verification/3d267ba8736d6fa9b134618005da79591c49c8b6/P04/20260928T024837-91925ada/gate.json` |
+| CI run | Phase verification #122: SUCCESS; thirty-two gate records, topology declaration, container build/test |
+| CI P04/collection-proposal gate | 20 passed, 0 failed/skipped; gate SHA-256 `2743f07591ea458a948015bbfb2aa887baba15ae3a92ddefaba22b43fe8e589f` |
+| Retained archive | Artifact 10949580423; local `artifacts/ci/p04-collection-proposal-evidence-3d267ba.zip`; SHA-256 `f435110a79504115535a8a19185f1adff1fd8a751519a0da7ef4f87045781e39`; all 137 gate-recorded checksums verified |
+| Container test | 886 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
