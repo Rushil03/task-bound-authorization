@@ -795,3 +795,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-28): PR #30 merged expected head `8f66fca442526f15dba68339a44d6e7be8754708` at `aeffb57f0ecaa795ff3e7b0f9576a6a7f0a881a6`. Started `work/p04-collection-projection` from merged main. Complete bounded membership is DONE as a component; classified search projection, proposal/admission, cursor continuation, and full P04 remain IN_PROGRESS.
 
 - P04 classified collection projection (2026-09-28, IN REVIEW): a pure projector now selects the collection marker plus every live member from a complete, versioned snapshot and exact same-run/fixture metadata batches. It requires a complete one-to-one member/version match and field classification for all selected members, including those that may not match the query. All four search/list action kinds are covered; missing, stale, duplicate, extra, cross-run, and unclassified records deny projection. This does not yet create/admit search proposals or authorize continuation cursors.
+
+## P04 classified collection projection checkpoint acceptance
+
+PR #31 adds complete classified search/list projection at behavioral head `b8fe8a1f44dd3b05a70e976f335a49cb55ecf7b4`. The checked workflow uses PR test-merge source `218ad594dec50858c01c717ab4cc8da0a6f9a80f`. Eight focused cases cover all four collection actions, a seventeen-member multi-batch collection, exact membership/version and run/fixture binding, and classification failures. This accepts pure projection only; immutable search proposals, admission, cursor validation, result delivery, and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 898 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through collection-projection passed; no mandatory skips |
+| Local P04/collection-projection | `artifacts/verification/b8fe8a1f44dd3b05a70e976f335a49cb55ecf7b4/P04/20260928T023655-eafd5ded/gate.json` |
+| CI run | Phase verification #119: SUCCESS; thirty-one gate records, topology declaration, container build/test |
+| CI P04/collection-projection gate | 8 passed, 0 failed/skipped; gate SHA-256 `ded88a6f7fac897116318760766e7470225bdedfed64adba54d802f8f05d8517` |
+| Retained archive | Artifact 10948769418; local `artifacts/ci/p04-collection-projection-evidence-b8fe8a1.zip`; SHA-256 `05e8cc94ec3f6935aa69f5f59c3abae45ddd2169e2d301d7353c655a7793d138`; all 134 gate-recorded checksums verified |
+| Container test | 866 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
