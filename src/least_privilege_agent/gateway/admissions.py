@@ -134,6 +134,11 @@ def record_admission_in(
             ),
         )
     except sqlite3.IntegrityError as error:
+        if error.sqlite_errorcode not in (
+            sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY,
+            sqlite3.SQLITE_CONSTRAINT_UNIQUE,
+        ):
+            raise
         raise AdmissionConflict("operation, decision or attempt already recorded") from error
     initialize_pending_in(connection, intent)
     return lookup_admission_in(connection, proposal.operation_id)

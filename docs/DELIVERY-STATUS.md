@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-fault-matrix`.
+Updated: 2026-09-28. Current branch: `work/p04-audit-outage`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, and durable pending HIGH-risk approval challenges are merged through PR #34. The current section verifies recovery across durable action boundaries and post-effect withholding. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, and restart probes across durable action boundaries are merged through PR #35. The current section tests control-store outages at admission, dispatch, and settlement. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Durable pending HIGH-risk challenge is merged; fault-cut recovery and post-effect withholding are in review |
+| P04 Policy and gateway | IN_PROGRESS | Fault-cut recovery and post-effect withholding are merged; control-store outage barriers are in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -891,3 +891,7 @@ PR #35 adds restart probes across seven durable action boundaries and a post-eff
 | Container test | 927 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #35 merged expected head `9c0a54e7773f3f8ad4ffbec32f08a0c093eb0834` at `962882ad34c0bdbdd017ebe1e9111e167640be56`. Started `work/p04-audit-outage` from merged main. Durable fault-cut probes and post-effect withholding are DONE as a component; the full P04 outage/race matrix remains IN_PROGRESS.
+
+- P04 control-store outage barriers (2026-09-28, IN REVIEW): real SQLite abort triggers now interrupt admission evidence, in-flight progress, and terminal settlement. Admission and progress failures roll back reservation/state and never call the tool; admission errors are distinguished from true identity conflicts. A settlement failure after tool commit leaves the original operation IN_FLIGHT and blocks new admissions until the same receipt is recovered. The action boundary reports admission unavailability or outcome unknown without a protected result. This component does not close the full P04 crash/audit/race matrix.
