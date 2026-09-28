@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-audit-outage`.
+Updated: 2026-09-28. Current branch: `work/p04-admission-races`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, and restart probes across durable action boundaries are merged through PR #35. The current section tests control-store outages at admission, dispatch, and settlement. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, and control-store outage barriers are merged through PR #36. The current section tests admission races for distinct operations. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Fault-cut recovery and post-effect withholding are merged; control-store outage barriers are in review |
+| P04 Policy and gateway | IN_PROGRESS | Control-store outage barriers are merged; distinct-operation admission races are in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -911,3 +911,7 @@ PR #36 adds control-store write-outage barriers at behavioral head `0a414e155af1
 | Container test | 932 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #36 merged expected head `2f994b62f009c4597f6933d774d2e43c62752479` at `9681a6409dc483984a9fc2151726269cadfeea14`. Started `work/p04-admission-races` from merged main. Control-store outage barriers are DONE as a component; distinct-operation admission races and full P04 remain IN_PROGRESS.
+
+- P04 distinct-operation admission races (2026-09-28, IN REVIEW): concurrent different-key LOW requests now prove one cumulative byte-budget winner under the actual gateway locks, while a version change committed during the business-lock wait prevents admission. Concurrent different-key HIGH requests prove the policy-bound pending challenge capacity cannot be exceeded. These are integrated concurrency probes using the real control and business stores; broader P04 race acceptance remains IN_PROGRESS.

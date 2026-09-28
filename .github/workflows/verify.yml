@@ -101,6 +101,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=fault-cuts
       - name: Verify P04 control-store outage barriers
         run: make verify-phase PHASE=P04 STAGE=audit-outage
+      - name: Verify P04 distinct-operation admission races
+        run: make verify-phase PHASE=P04 STAGE=admission-races
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container
