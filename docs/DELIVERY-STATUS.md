@@ -915,3 +915,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-28): PR #36 merged expected head `2f994b62f009c4597f6933d774d2e43c62752479` at `9681a6409dc483984a9fc2151726269cadfeea14`. Started `work/p04-admission-races` from merged main. Control-store outage barriers are DONE as a component; distinct-operation admission races and full P04 remain IN_PROGRESS.
 
 - P04 distinct-operation admission races (2026-09-28, IN REVIEW): concurrent different-key LOW requests now prove one cumulative byte-budget winner under the actual gateway locks, while a version change committed during the business-lock wait prevents admission. Concurrent different-key HIGH requests prove the policy-bound pending challenge capacity cannot be exceeded. These are integrated concurrency probes using the real control and business stores; broader P04 race acceptance remains IN_PROGRESS.
+
+## P04 distinct-operation admission race checkpoint acceptance
+
+PR #37 adds integrated distinct-operation admission probes at behavioral head `1131d9f7604f1fb568354b5478263b61c3589798`. The checked workflow uses PR test-merge source `92bdd0761b9fff458e09b8d3a4b67a2473445683`. Three focused cases cover one cumulative byte-budget winner, version drift committed during a business-lock wait, and concurrent HIGH challenge capacity. This accepts a bounded concurrency component; full P04 race and phase acceptance remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 967 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through admission-races passed; no mandatory skips |
+| Local P04/admission-races | `artifacts/verification/1131d9f7604f1fb568354b5478263b61c3589798/P04/20260928T185703-9f6175ff/gate.json` |
+| CI run | Phase verification #137: SUCCESS; thirty-seven gate records, topology declaration, container build/test |
+| CI P04/admission-races gate | 3 passed, 0 failed/skipped; gate SHA-256 `5e64d96459da7874b806e4bb9cd3ef5a57bb45e1b22b0ca314b0b55723740727` |
+| Retained archive | Artifact 10991057223; local `artifacts/ci/p04-admission-races-evidence-1131d9f.zip`; SHA-256 `93a56c9413d6d7a5854c0f18e9b63ff936c87f90651d416dd1588fee3d4ef9f7`; all 152 gate-recorded checksums verified |
+| Container test | 935 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
