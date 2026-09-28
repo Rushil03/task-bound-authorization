@@ -889,6 +889,18 @@ cases:
     - tests/gateway/test_high_challenge.py::test_corrupt_challenge_blocks_retry_and_new_pending_capacity_check
     - tests/gateway/test_high_challenge.py::test_concurrent_same_operation_records_one_challenge
     - tests/gateway/test_high_challenge.py::test_approval_policy_parameters_change_run_policy_hash
+  P04-FAULT-CUTS:
+    selectors:
+    - tests/gateway/test_fault_cuts.py
+    expected_nodes:
+    - tests/gateway/test_fault_cuts.py::test_pre_intent_cut_retries_same_proposal_without_effect
+    - tests/gateway/test_fault_cuts.py::test_post_intent_cut_dispatches_original_operation_once
+    - tests/gateway/test_fault_cuts.py::test_post_in_flight_cut_seals_never_attempted_id
+    - tests/gateway/test_fault_cuts.py::test_post_tool_commit_cut_recovers_receipt_without_second_effect
+    - tests/gateway/test_fault_cuts.py::test_post_terminal_cut_releases_without_dispatch_again
+    - tests/gateway/test_fault_cuts.py::test_post_release_authorization_cut_requires_new_grant
+    - tests/gateway/test_fault_cuts.py::test_post_emission_cut_does_not_claim_client_delivery
+    - tests/gateway/test_fault_cuts.py::test_token_expiry_after_tool_commit_returns_result_withheld
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1436,6 +1448,7 @@ phases:
       - P04-COLLECTION-PROPOSAL
       - P04-COLLECTION-ADMISSION
       - P04-HIGH-CHALLENGE
+      - P04-FAULT-CUTS
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1808,6 +1821,21 @@ phases:
         - src/least_privilege_agent/policy/binding.py
         - src/least_privilege_agent/identity/store.py
         - tests/gateway/test_high_challenge.py
+      required_artifacts: []
+    fault-cuts:
+      implemented: true
+      requires:
+      - P04:high-challenge
+      cases:
+      - P04-FAULT-CUTS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/release.py
+        - src/least_privilege_agent/gateway/task_action.py
+        - tests/gateway/test_fault_cuts.py
       required_artifacts: []
   P05:
     full:

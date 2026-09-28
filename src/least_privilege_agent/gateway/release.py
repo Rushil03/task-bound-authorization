@@ -446,6 +446,29 @@ def authorize_task_release(
     )
 
 
+def record_unreleased_result(
+    control: ControlStore, operation_id: Identifier, *, now: int
+) -> ActionResponse:
+    """Record withholding after a committed effect when transport authority has ended."""
+    operation_id = TypeAdapter(Identifier).validate_python(operation_id, strict=True)
+    with control.transaction() as connection:
+        admission = lookup_admission_in(connection, operation_id)
+        if admission is None:
+            raise ReleaseUnavailable("operation has no admission")
+        state = lookup_state_in(connection, operation_id)
+        if state.receipt is None or state.receipt.outcome != "COMMITTED":
+            raise ReleaseUnavailable("operation has no committed result")
+        task_id = admission.intent.proposal.authority.task_id
+        _prior_authorized_bytes(connection, task_id)
+        _record(connection, operation_id, task_id, stage="RESULT_WITHHELD", now=now)
+        return ActionResponse(
+            status="result_withheld",
+            stage="result_release",
+            tool_attempt_id=admission.decision.tool_attempt_id,
+            do_not_retry_as_new_operation=True,
+        )
+
+
 def authorize_baseline_release(
     control: ControlStore,
     credentials: AgentCredentials,

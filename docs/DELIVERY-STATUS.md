@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-high-challenge`.
+Updated: 2026-09-28. Current branch: `work/p04-fault-matrix`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, and signed cursor pagination are merged through PR #33. The current section adds a durable pending HIGH-risk approval challenge. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, and durable pending HIGH-risk approval challenges are merged through PR #34. The current section verifies recovery across durable action boundaries and post-effect withholding. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Locked collection admission and pagination are merged; durable pending HIGH-risk approval challenge is in review |
+| P04 Policy and gateway | IN_PROGRESS | Durable pending HIGH-risk challenge is merged; fault-cut recovery and post-effect withholding are in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -871,3 +871,7 @@ PR #34 adds one immutable PENDING challenge for each HIGH TASK_BOUND proposal at
 | Container test | 919 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #34 merged expected head `6d104172b786056157aaaa72f0c487eab8397e38` at `d1c359e70a1c85e3ee066780cb2e6327fbad5b3d`. Started `work/p04-fault-matrix` from merged main. Durable pending HIGH-risk challenges are DONE as a component; approval resolution/consumption and full P04 remain IN_PROGRESS.
+
+- P04 durable fault-cut recovery (2026-09-28, IN REVIEW): restart probes now stop after proposal, intent, in-flight marking, tool commit, gateway terminal persistence, release authorization, and response emission. They verify one budget reservation and one tool effect, same-operation receipt recovery or terminal sealing, single-use release grants, and distinct disclosure accounting for each response attempt. A token expiring after tool commit now returns a result-withheld response with a durable withholding event, rather than a misleading admission credential error. This is a bounded fault-cut component; the full P04 crash, audit-outage, race, and deployment matrix remains IN_PROGRESS.

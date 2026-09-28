@@ -97,6 +97,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=collection-admission
       - name: Verify P04 durable HIGH approval challenge
         run: make verify-phase PHASE=P04 STAGE=high-challenge
+      - name: Verify P04 durable fault cuts and post-effect withholding
+        run: make verify-phase PHASE=P04 STAGE=fault-cuts
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

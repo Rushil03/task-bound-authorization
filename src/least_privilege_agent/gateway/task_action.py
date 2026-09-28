@@ -20,6 +20,7 @@ from least_privilege_agent.gateway.release import (
     AuthorizedRelease,
     authorize_task_release,
     emit_task_result,
+    record_unreleased_result,
 )
 from least_privilege_agent.gateway.tool_dispatch import ToolDispatcher
 from least_privilege_agent.identity.credentials import AgentCredentials, InvalidAgentCredential
@@ -187,8 +188,8 @@ class _ActionOrchestrator:
             )
             return response
         except InvalidAgentCredential:
-            return ActionResponse(
-                status="invalid_credential", stage="admission", tool_attempt_id=attempt_id
+            return record_unreleased_result(
+                self.control, operation_id, now=self.credentials.clock()
             )
 
 
