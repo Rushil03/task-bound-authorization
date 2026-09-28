@@ -895,3 +895,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-28): PR #35 merged expected head `9c0a54e7773f3f8ad4ffbec32f08a0c093eb0834` at `962882ad34c0bdbdd017ebe1e9111e167640be56`. Started `work/p04-audit-outage` from merged main. Durable fault-cut probes and post-effect withholding are DONE as a component; the full P04 outage/race matrix remains IN_PROGRESS.
 
 - P04 control-store outage barriers (2026-09-28, IN REVIEW): real SQLite abort triggers now interrupt admission evidence, in-flight progress, and terminal settlement. Admission and progress failures roll back reservation/state and never call the tool; admission errors are distinguished from true identity conflicts. A settlement failure after tool commit leaves the original operation IN_FLIGHT and blocks new admissions until the same receipt is recovered. The action boundary reports admission unavailability or outcome unknown without a protected result. This component does not close the full P04 crash/audit/race matrix.
+
+## P04 control-store outage checkpoint acceptance
+
+PR #36 adds control-store write-outage barriers at behavioral head `0a414e155af1c16269338a7b4ef6d6b070df544b`. The checked workflow uses PR test-merge source `edeabf6e73ba6d535c645e61bb748fe61a8bd1e1`. Five focused cases use SQLite abort triggers to show admission/progress rollback without tool access, settlement failure after a real tool commit leaving the run blocked, safe action responses, and recovery of the original receipt. This accepts a bounded outage component; full P04 crash/race/audit acceptance remains IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 964 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through audit-outage passed; no mandatory skips |
+| Local P04/audit-outage | `artifacts/verification/0a414e155af1c16269338a7b4ef6d6b070df544b/P04/20260928T184455-7e0861b2/gate.json` |
+| CI run | Phase verification #134: SUCCESS; thirty-six gate records, topology declaration, container build/test |
+| CI P04/audit-outage gate | 5 passed, 0 failed/skipped; gate SHA-256 `139873b8e77dc464c6a366d2d19197f30dfe8d27e1813d48813078a2c5b1bcbf` |
+| Retained archive | Artifact 10990395765; local `artifacts/ci/p04-audit-outage-evidence-0a414e1.zip`; SHA-256 `410efd7e668258083129f5dcd01a6975331f423e505aa27014aae4e6bf98d288`; all 149 gate-recorded checksums verified |
+| Container test | 932 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
