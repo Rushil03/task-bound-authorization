@@ -12,6 +12,7 @@ from least_privilege_agent.gateway.admit import (
     admit_task_operation,
 )
 from least_privilege_agent.gateway.budgets import BudgetExceeded, BudgetUnavailable
+from least_privilege_agent.gateway.challenges import ChallengeUnavailable
 from least_privilege_agent.gateway.prepare import ProposalUnavailable, prepare_task_proposal
 from least_privilege_agent.gateway.proposals import ProposalConflict
 from least_privilege_agent.gateway.recovery_state import RecoveryConflict, lookup_state_in
@@ -99,19 +100,22 @@ class _ActionOrchestrator:
             return ActionResponse(
                 status="conflict", stage="admission", tool_attempt_id=request_attempt
             )
-        except ApprovalRequired:
-            # P05 must create a durable approval ID before approval_required is valid.
+        except ApprovalRequired as challenge:
             return ActionResponse(
-                status="unavailable",
+                status="approval_required",
                 stage="admission",
-                tool_attempt_id=request_attempt,
-                reason_codes=("approval_path_unavailable",),
+                tool_attempt_id=challenge.decision.tool_attempt_id,
+                operation_id=challenge.approval.operation_id,
+                decision_id=challenge.decision.decision_id,
+                approval_id=challenge.approval.approval_id,
+                do_not_retry_as_new_operation=True,
             )
         except (
             ProposalUnavailable,
             AdmissionUnavailable,
             BudgetExceeded,
             BudgetUnavailable,
+            ChallengeUnavailable,
             ProjectionDenied,
             ScopeChanged,
         ):

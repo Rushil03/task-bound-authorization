@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-collection-execute`.
+Updated: 2026-09-28. Current branch: `work/p04-high-challenge`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, bounded collection membership, classified projection, and immutable search proposals are merged through PR #32. The current section adds locked search admission and real pagination. Approval challenges, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, and signed cursor pagination are merged through PR #33. The current section adds a durable pending HIGH-risk approval challenge. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Components merged through baseline release; baseline action HTTP is merged; bounded collection snapshot is merged; classified collection projection is merged; immutable collection proposals are merged; locked collection admission is in review |
+| P04 Policy and gateway | IN_PROGRESS | Locked collection admission and pagination are merged; durable pending HIGH-risk approval challenge is in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -851,3 +851,7 @@ PR #33 adds synchronized baseline collection admission and real pagination at be
 | Container test | 910 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #33 merged expected head `62201528b9dbe221ab86a5834a0a52269f7898b6` at `15fdfe8c501663dda6fa1c746c477f1aa27112af`. Started `work/p04-high-challenge` from merged main. Locked collection admission and signed pagination are DONE as a component; HIGH approval challenges and full P04 remain IN_PROGRESS.
+
+- P04 durable HIGH approval challenge (2026-09-28, IN REVIEW): HIGH TASK_BOUND requests now persist one immutable, proposal-bound PENDING Approval and REQUIRE_APPROVAL Decision under the control lock. The HTTP response carries their stable IDs; same-key retries reuse the original records. The challenge expires by the earlier of task expiry and the policy-bound approval timeout; each task has a policy-bound pending limit. Invalid/revoked credentials, expired challenge replay, capacity exhaustion, and corrupt stored records fail closed. No budget reservation, executable admission, or tool call occurs. Approval resolution and one-use consumption remain P05 work; full P04 remains IN_PROGRESS.

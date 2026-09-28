@@ -95,6 +95,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=collection-proposal
       - name: Verify P04 locked baseline collection admission and pagination
         run: make verify-phase PHASE=P04 STAGE=collection-admission
+      - name: Verify P04 durable HIGH approval challenge
+        run: make verify-phase PHASE=P04 STAGE=high-challenge
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

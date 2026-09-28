@@ -20,6 +20,8 @@ class GatewayPolicySnapshot(VersionedModel):
     workflow_catalog_hash: Digest
     risk_policy_hash: Digest
     operation_timeout_seconds: Annotated[int, Field(ge=1, le=300)]
+    approval_timeout_seconds: Annotated[int, Field(ge=1, le=3600)] = 300
+    max_pending_challenges: Annotated[int, Field(ge=1, le=32)] = 8
 
     @property
     def policy_hash(self) -> Digest:
@@ -27,7 +29,12 @@ class GatewayPolicySnapshot(VersionedModel):
 
 
 def snapshot_policy(
-    workflows: WorkflowCatalog, risk: RiskPolicy, *, operation_timeout_seconds: int
+    workflows: WorkflowCatalog,
+    risk: RiskPolicy,
+    *,
+    operation_timeout_seconds: int,
+    approval_timeout_seconds: int = 300,
+    max_pending_challenges: int = 8,
 ) -> GatewayPolicySnapshot:
     """Derive a stable run policy identity from validated authored inputs."""
     workflows = parse_wire(WorkflowCatalog, canonical_bytes(workflows))
@@ -36,6 +43,8 @@ def snapshot_policy(
         workflow_catalog_hash=workflows.catalog_hash,
         risk_policy_hash=risk.policy_hash,
         operation_timeout_seconds=operation_timeout_seconds,
+        approval_timeout_seconds=approval_timeout_seconds,
+        max_pending_challenges=max_pending_challenges,
     )
 
 
@@ -50,7 +59,11 @@ def verify_task_policy(
         bundle = parse_wire(CompiledTask, canonical_bytes(bundle))
         snapshot = parse_wire(GatewayPolicySnapshot, canonical_bytes(snapshot))
         current = snapshot_policy(
-            workflows, risk, operation_timeout_seconds=snapshot.operation_timeout_seconds
+            workflows,
+            risk,
+            operation_timeout_seconds=snapshot.operation_timeout_seconds,
+            approval_timeout_seconds=snapshot.approval_timeout_seconds,
+            max_pending_challenges=snapshot.max_pending_challenges,
         )
         if (
             current != snapshot
@@ -75,7 +88,11 @@ def verify_run_policy(
         run = parse_wire(RunRecord, canonical_bytes(run))
         snapshot = parse_wire(GatewayPolicySnapshot, canonical_bytes(snapshot))
         current = snapshot_policy(
-            workflows, risk, operation_timeout_seconds=snapshot.operation_timeout_seconds
+            workflows,
+            risk,
+            operation_timeout_seconds=snapshot.operation_timeout_seconds,
+            approval_timeout_seconds=snapshot.approval_timeout_seconds,
+            max_pending_challenges=snapshot.max_pending_challenges,
         )
         if current != snapshot or run.policy_hash != snapshot.policy_hash:
             raise PolicyDrift("run or current policy differs from snapshot")
