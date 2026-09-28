@@ -5,7 +5,6 @@ import pytest
 from least_privilege_agent.contracts.actions import ACTION_ADAPTER
 from least_privilege_agent.contracts.protocol import ActionKey
 from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
-from least_privilege_agent.gateway.admit import AdmissionUnavailable
 from least_privilege_agent.gateway.baseline_admit import admit_baseline_operation
 from least_privilege_agent.gateway.baseline_prepare import prepare_baseline_proposal
 from least_privilege_agent.gateway.prepare import ProposalUnavailable
@@ -179,18 +178,22 @@ def test_collection_proposals_remain_non_executable_until_admission_gate(baselin
     token = token_for(baseline)
     proposal = prepare(baseline, token).proposal
     control, business, credentials, _, workflows, risk, snapshot, _ = baseline
-    with pytest.raises(AdmissionUnavailable, match="collection admission"):
-        admit_baseline_operation(
-            control,
-            business,
-            credentials,
-            token,
-            proposal,
-            workflows,
-            risk,
-            snapshot,
-            decision_id="decision-search",
-            tool_attempt_id="attempt-search",
-        )
+    with business.connect() as connection:
+        assert connection.execute("SELECT count(*) FROM operations").fetchone()[0] == 0
+    admitted = admit_baseline_operation(
+        control,
+        business,
+        credentials,
+        token,
+        proposal,
+        workflows,
+        risk,
+        snapshot,
+        decision_id="decision-search",
+        tool_attempt_id="attempt-search",
+    )
+    assert admitted.record.decision.effect == "ALLOW"
     with control.transaction() as connection:
-        assert connection.execute("SELECT count(*) FROM admissions").fetchone()[0] == 0
+        assert connection.execute("SELECT count(*) FROM admissions").fetchone()[0] == 1
+    with business.connect() as connection:
+        assert connection.execute("SELECT count(*) FROM operations").fetchone()[0] == 0

@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-collection-admission`.
+Updated: 2026-09-28. Current branch: `work/p04-collection-execute`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, bounded collection membership, and classified collection projection are merged through PR #31. The current section binds complete search/list selections into immutable baseline proposals. Collection admission and cursor continuation, approval challenges, complete fault coverage, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, bounded collection membership, classified projection, and immutable search proposals are merged through PR #32. The current section adds locked search admission and real pagination. Approval challenges, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Components merged through baseline release; baseline action HTTP is merged; bounded collection snapshot is merged; classified collection projection is merged; immutable collection proposals are in review |
+| P04 Policy and gateway | IN_PROGRESS | Components merged through baseline release; baseline action HTTP is merged; bounded collection snapshot is merged; classified collection projection is merged; immutable collection proposals are merged; locked collection admission is in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -831,3 +831,7 @@ PR #32 adds complete immutable baseline search/list proposals at behavioral head
 | Container test | 886 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #32 merged expected head `728766ee105a7cca2ca8b5bd05705ef5bdec66d9` at `6e7c8e1459b827890c2d73432dd8f73b13b2b611`. Started `work/p04-collection-execute` from merged main. Immutable collection proposals are DONE as a component; synchronized collection admission, pagination, and full P04 remain IN_PROGRESS.
+
+- P04 locked baseline collection admission and pagination (2026-09-28, IN REVIEW): BROAD and STATIC_ROLE search/list proposals now re-read the complete collection and classified member metadata under the admission's synchronized control/business locks. Any member or marker version, membership, or field-selection drift prevents ALLOW before tool access. The common authenticated HTTP path executes and releases bounded results, signed cursors continue only under the same query/authority/selection/version binding, and tampered or stale cursors return no protected result. Same-key retries reuse the original committed receipt after version change. Task closure does not restrict baseline searches, while current role entitlement remains mode-specific. Full P04 still requires approval challenges, broader fault/audit and deployment validation.
