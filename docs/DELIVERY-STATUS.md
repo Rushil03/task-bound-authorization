@@ -835,3 +835,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-28): PR #32 merged expected head `728766ee105a7cca2ca8b5bd05705ef5bdec66d9` at `6e7c8e1459b827890c2d73432dd8f73b13b2b611`. Started `work/p04-collection-execute` from merged main. Immutable collection proposals are DONE as a component; synchronized collection admission, pagination, and full P04 remain IN_PROGRESS.
 
 - P04 locked baseline collection admission and pagination (2026-09-28, IN REVIEW): BROAD and STATIC_ROLE search/list proposals now re-read the complete collection and classified member metadata under the admission's synchronized control/business locks. Any member or marker version, membership, or field-selection drift prevents ALLOW before tool access. The common authenticated HTTP path executes and releases bounded results, signed cursors continue only under the same query/authority/selection/version binding, and tampered or stale cursors return no protected result. Same-key retries reuse the original committed receipt after version change. Task closure does not restrict baseline searches, while current role entitlement remains mode-specific. Full P04 still requires approval challenges, broader fault/audit and deployment validation.
+
+## P04 locked collection admission checkpoint acceptance
+
+PR #33 adds synchronized baseline collection admission and real pagination at behavioral head `e79db8911bf5b48ef1f03987a93c8eb7b04860a1`. The checked workflow uses PR test-merge source `d5b8f66ccc5ac405c7adb21097273b30e8df127e`. Twenty-four focused cases cover both baseline modes and all four collection actions via authenticated HTTP, signed two-page continuation, tampered and stale cursors, membership/version drift before admission, current role checks, task closure, nonmatching queries, and same-key replay. This accepts complete baseline search/list execution as a P04 component; approval challenges, wider crash/audit coverage, deployment wiring, and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 942 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through collection-admission passed; no mandatory skips |
+| Local P04/collection-admission | `artifacts/verification/e79db8911bf5b48ef1f03987a93c8eb7b04860a1/P04/20260928T030450-3dc6631a/gate.json` |
+| CI run | Phase verification #125: SUCCESS; thirty-three gate records, topology declaration, container build/test |
+| CI P04/collection-admission gate | 24 passed, 0 failed/skipped; gate SHA-256 `97c59904578ea35fb40f116230cefd1db2f03d949428e6e0d9e4d79598ad9354` |
+| Retained archive | Artifact 10950030698; local `artifacts/ci/p04-collection-admission-evidence-e79db89.zip`; SHA-256 `38c5fc1b5902fc1224ccb53cc0b4480131c0b82179fe4b93c983aa54d41b5596`; all 140 gate-recorded checksums verified |
+| Container test | 910 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
