@@ -8,12 +8,18 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from least_privilege_agent.contracts.base import MAX_WIRE_BYTES, Identifier
+from least_privilege_agent.contracts.collection import (
+    COLLECTION_KIND,
+    MAX_COLLECTION_MEMBERS,
+    CollectionSnapshot,
+)
 from least_privilege_agent.contracts.metadata import (
     MetadataRecord,
     MetadataRequest,
     MetadataResponse,
     ScopeFacts,
 )
+from least_privilege_agent.contracts.protocol import ResourceVersion
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 
 from .models import DOMAIN, Fixture
@@ -281,6 +287,48 @@ class Database:
                     (run_id,),
                 )
             }
+
+    def collection_members(self, run_id: str, collection: str) -> CollectionSnapshot:
+        """Read one complete bounded collection marker and member set."""
+        with self.transaction() as connection:
+            return self.collection_members_in(connection, run_id, collection)
+
+    @staticmethod
+    def collection_members_in(connection, run_id: str, collection: str) -> CollectionSnapshot:
+        """Fail closed on truncated membership; caller may hold a larger business transaction."""
+        if not connection.in_transaction:
+            raise StateConflict("collection snapshot requires an active business transaction")
+        ID_ADAPTER.validate_python(run_id, strict=True)
+        if collection not in COLLECTION_KIND:
+            raise StateConflict("unsupported collection")
+        run = Database.require_run(connection, run_id)
+        if run["status"] != "ACTIVE":
+            raise StateConflict("run is not active")
+        marker = connection.execute(
+            "SELECT kind,version,deleted FROM resources WHERE run_id=? AND resource=?",
+            (run_id, f"collection:{collection}"),
+        ).fetchone()
+        if marker is None or marker["deleted"] or marker["kind"] != "collection":
+            raise StateConflict("collection marker is unavailable")
+        rows = connection.execute(
+            "SELECT resource,version FROM resources WHERE run_id=? AND kind=? AND deleted=0 "
+            "ORDER BY resource LIMIT ?",
+            (run_id, COLLECTION_KIND[collection], MAX_COLLECTION_MEMBERS + 1),
+        ).fetchall()
+        if len(rows) > MAX_COLLECTION_MEMBERS:
+            raise StateConflict("collection exceeds complete-snapshot limit")
+        result = CollectionSnapshot(
+            run_id=run_id,
+            fixture_hash=run["fixture_hash"],
+            collection=collection,
+            version=marker["version"],
+            members=tuple(
+                ResourceVersion(resource=row["resource"], version=row["version"]) for row in rows
+            ),
+        )
+        if len(canonical_bytes(result)) > MAX_WIRE_BYTES:
+            raise StateConflict("collection snapshot exceeds wire limit")
+        return result
 
     def metadata(self, run_id: str, request: MetadataRequest) -> MetadataResponse:
         """Expose only selected scope facts to the authenticated gateway controller."""
