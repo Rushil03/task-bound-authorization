@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-09-27. Current branch: `work/p04-baseline-action`.
+Updated: 2026-09-27. Current branch: `work/p04-collection-snapshot`.
 
 ## Current milestone
 
@@ -11,7 +11,7 @@ P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: T
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Components merged through baseline release; baseline action HTTP is in review |
+| P04 Policy and gateway | IN_PROGRESS | Components merged through baseline release; baseline action HTTP is merged; bounded collection snapshot is in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -769,5 +769,25 @@ PR #29 adds mode-specific HTTP composition and expired-pending sealing at behavi
 | CI P04/baseline-action gate | 31 passed, 0 failed/skipped; gate SHA-256 `3d7684373b1315d657a5a7913deb69f11c791670a4d8f8c85f792a41153ae5c1` |
 | Retained archive | Artifact 10943816452; local `artifacts/ci/p04-baseline-action-evidence-afbc654.zip`; SHA-256 `d7c3031cc3e3a68a6503947c0e9af305b64591fea7c9b284a54237a3c1a5faa9`; all 128 gate-recorded checksums verified |
 | Container test | 849 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-27): PR #29 merged expected head `0429b81844f581d245825a5a5843bc2028d50d32` at `379b947e22cf42e81f4c955a6993f9313052411e`. Started `work/p04-collection-snapshot` from merged main. Non-search baseline HTTP action composition is DONE as a component; complete collection selection, cursor authorization, and full P04 remain IN_PROGRESS.
+
+- P04 complete collection membership primitive (2026-09-27, IN REVIEW): an in-transaction P02 business read now returns one collection marker version and the complete ordered set of current live member IDs/versions, bounded at 127 members so a future proposal can include the marker within the existing 128-selection limit. It refuses unsupported/deleted collection markers, stopped runs, and oversized member sets or wire payloads. This is gateway-trusted membership evidence only. It does not expose collection results to an agent, classify selected fields, construct search proposals, or authorize cursors; those remain separate work.
+
+## P04 complete collection snapshot checkpoint acceptance
+
+PR #30 adds the bounded, complete trusted membership read at behavioral head `a65d1330818a4caecf1eaf827dea5ebf7072018b`. The checked workflow uses PR test-merge source `19cebce37b22b3d34b15f1853195b3a8798ec883`. Nine focused cases cover all four collections, current versions, exact bound overflow, deleted member exclusion, marker/run validity, required transaction, and strict snapshot shape. This accepts membership evidence only; classified search projection, immutable search proposals, cursor continuation, and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 890 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through collection-snapshot passed; no mandatory skips |
+| Local P04/collection-snapshot | `artifacts/verification/a65d1330818a4caecf1eaf827dea5ebf7072018b/P04/20260928T021804-1059f998/gate.json` |
+| CI run | Phase verification #116: SUCCESS; thirty gate records, topology declaration, container build/test |
+| CI P04/collection-snapshot gate | 9 passed, 0 failed/skipped; gate SHA-256 `157f90ee2a2e2cf47636b990dd6cb7bea83f8ca772be1a9d3c2782eaaed75381` |
+| Retained archive | Artifact 10948603400; local `artifacts/ci/p04-collection-snapshot-evidence-a65d133.zip`; SHA-256 `7574bc762ad5b0b309015ae283784ec1bc52c38dfb98152867dc6da3f95ac1f7`; all 131 gate-recorded checksums verified |
+| Container test | 858 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.

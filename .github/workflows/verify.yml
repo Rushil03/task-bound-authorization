@@ -87,6 +87,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=baseline-release
       - name: Verify P04 composed baseline action HTTP boundary
         run: make verify-phase PHASE=P04 STAGE=baseline-action
+      - name: Verify P04 complete bounded collection snapshot
+        run: make verify-phase PHASE=P04 STAGE=collection-snapshot
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

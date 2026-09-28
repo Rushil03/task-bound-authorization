@@ -799,6 +799,19 @@ cases:
     - tests/gateway/test_baseline_action.py::test_expired_pending_tool_attempt_remains_unknown[BROAD]
     - tests/gateway/test_baseline_action.py::test_expired_pending_tool_attempt_remains_unknown[STATIC_ROLE]
     - tests/gateway/test_baseline_action.py::test_task_bound_expired_pending_intent_is_sealed
+  P04-COLLECTION-SNAPSHOT:
+    selectors:
+    - tests/tools/test_collection_snapshot.py
+    expected_nodes:
+    - tests/tools/test_collection_snapshot.py::test_complete_member_set_matches_current_business_rows[tickets]
+    - tests/tools/test_collection_snapshot.py::test_complete_member_set_matches_current_business_rows[customers]
+    - tests/tools/test_collection_snapshot.py::test_complete_member_set_matches_current_business_rows[employees]
+    - tests/tools/test_collection_snapshot.py::test_complete_member_set_matches_current_business_rows[files]
+    - tests/tools/test_collection_snapshot.py::test_member_and_marker_versions_are_read_in_one_transaction
+    - tests/tools/test_collection_snapshot.py::test_exact_member_limit_succeeds_and_next_member_rejects
+    - tests/tools/test_collection_snapshot.py::test_deleted_rows_are_excluded_and_run_and_marker_must_be_active
+    - tests/tools/test_collection_snapshot.py::test_transaction_and_collection_name_are_required
+    - tests/tools/test_collection_snapshot.py::test_contract_rejects_duplicates_wrong_kind_and_unordered_members
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1341,6 +1354,7 @@ phases:
       - P04-BASELINE-ADMISSION
       - P04-BASELINE-RELEASE
       - P04-BASELINE-ACTION
+      - P04-COLLECTION-SNAPSHOT
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1636,6 +1650,21 @@ phases:
         - check
         - src/least_privilege_agent/gateway
         - tests/gateway/test_baseline_action.py
+      required_artifacts: []
+    collection-snapshot:
+      implemented: true
+      requires:
+      - P04:baseline-action
+      cases:
+      - P04-COLLECTION-SNAPSHOT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/contracts/collection.py
+        - src/least_privilege_agent/tools/database.py
+        - tests/tools/test_collection_snapshot.py
       required_artifacts: []
   P05:
     full:
