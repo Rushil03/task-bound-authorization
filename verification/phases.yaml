@@ -917,6 +917,14 @@ cases:
     - tests/gateway/test_admission_races.py::test_distinct_concurrent_admissions_have_one_budget_winner
     - tests/gateway/test_admission_races.py::test_version_change_while_waiting_for_business_lock_denies_admission
     - tests/gateway/test_admission_races.py::test_concurrent_distinct_high_requests_respect_pending_capacity
+  P04-MODES:
+    selectors:
+    - tests/gateway/test_mode_contrast.py
+    expected_nodes:
+    - tests/gateway/test_mode_contrast.py::test_role_authorized_wrong_target_contrasts_with_task_scope[BROAD]
+    - tests/gateway/test_mode_contrast.py::test_role_authorized_wrong_target_contrasts_with_task_scope[STATIC_ROLE]
+    - tests/gateway/test_mode_contrast.py::test_high_risk_external_send_executes_in_baseline_but_waits_in_task[BROAD]
+    - tests/gateway/test_mode_contrast.py::test_high_risk_external_send_executes_in_baseline_but_waits_in_task[STATIC_ROLE]
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1882,6 +1890,19 @@ phases:
         - ruff
         - check
         - tests/gateway/test_admission_races.py
+      required_artifacts: []
+    integrated-modes:
+      implemented: true
+      requires:
+      - P04:admission-races
+      cases:
+      - P04-MODES
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/gateway/test_mode_contrast.py
       required_artifacts: []
   P05:
     full:
