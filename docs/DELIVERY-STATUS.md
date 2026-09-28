@@ -935,3 +935,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-28): PR #37 merged expected head `7a2a589821412a4cf34d36b5c39dc3c8d631f41b` at `c3c4e2b63a39f0710be05c64b15b8b4bb25897ae`. Started `work/p04-integrated-modes` from merged main. Distinct-operation admission races are DONE as a component; integrated mode contrast and full P04 remain IN_PROGRESS.
 
 - P04 integrated mode contrast (2026-09-28, IN REVIEW): BROAD, STATIC_ROLE, and TASK_BOUND now run the same HTTP action contract against a shared synthetic business state. Role-authorized wrong-target reads execute in the baseline modes but deny with no protected result in TASK_BOUND, while an in-scope TASK_BOUND read succeeds as a positive control. An external send executes in baseline modes but persists a pending challenge with no admission/tool call in TASK_BOUND. The P04-MODES full-phase case is now concrete; other full-phase cases remain outstanding.
+
+## P04 integrated mode contrast checkpoint acceptance
+
+PR #38 adds same-route BROAD, STATIC_ROLE, and TASK_BOUND contrast at behavioral head `2615efc21ae2be1ce6d7dd249cf00bfd46e0223b`. The checked workflow uses PR test-merge source `e8cf1b47c6b8e25ceb38aa47e0cc174df019abe6`. Four focused cases show baseline wrong-target reachability and external sends, TASK_BOUND hard-scope denial and pending HIGH challenge, and an in-scope TASK_BOUND positive control. This satisfies the concrete P04-MODES case; other full P04 cases remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 971 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-modes passed; no mandatory skips |
+| Local P04/integrated-modes | `artifacts/verification/2615efc21ae2be1ce6d7dd249cf00bfd46e0223b/P04/20260928T190841-3e20cccf/gate.json` |
+| CI run | Phase verification #140: SUCCESS; thirty-eight gate records, topology declaration, container build/test |
+| CI P04/integrated-modes gate | 4 passed, 0 failed/skipped; gate SHA-256 `408538ef42a860fba9f5191106e4df9f8cece6adbd38c6be3551affd46889433` |
+| Retained archive | Artifact 10990864320; local `artifacts/ci/p04-integrated-modes-evidence-2615efc.zip`; SHA-256 `6b0f5d777b4f804108773fb9a101fba87a795021dc3fdecfe1cb38161a1cfed6`; all 155 gate-recorded checksums verified |
+| Container test | 939 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
