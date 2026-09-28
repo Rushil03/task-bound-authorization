@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-admission-races`.
+Updated: 2026-09-28. Current branch: `work/p04-integrated-modes`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, and control-store outage barriers are merged through PR #36. The current section tests admission races for distinct operations. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, and distinct-operation admission races are merged through PR #37. The current section verifies the intended contrast among all three modes on the same HTTP action route. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Control-store outage barriers are merged; distinct-operation admission races are in review |
+| P04 Policy and gateway | IN_PROGRESS | Distinct-operation admission races are merged; integrated three-mode contrast is in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -931,3 +931,7 @@ PR #37 adds integrated distinct-operation admission probes at behavioral head `1
 | Container test | 935 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #37 merged expected head `7a2a589821412a4cf34d36b5c39dc3c8d631f41b` at `c3c4e2b63a39f0710be05c64b15b8b4bb25897ae`. Started `work/p04-integrated-modes` from merged main. Distinct-operation admission races are DONE as a component; integrated mode contrast and full P04 remain IN_PROGRESS.
+
+- P04 integrated mode contrast (2026-09-28, IN REVIEW): BROAD, STATIC_ROLE, and TASK_BOUND now run the same HTTP action contract against a shared synthetic business state. Role-authorized wrong-target reads execute in the baseline modes but deny with no protected result in TASK_BOUND, while an in-scope TASK_BOUND read succeeds as a positive control. An external send executes in baseline modes but persists a pending challenge with no admission/tool call in TASK_BOUND. The P04-MODES full-phase case is now concrete; other full-phase cases remain outstanding.
