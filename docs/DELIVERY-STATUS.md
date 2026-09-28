@@ -755,3 +755,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - P04 composed baseline action HTTP (2026-09-27, IN REVIEW): trusted runtime wiring now selects TASK_BOUND or baseline credential/proposal/admission/release functions over one recovery pipeline and the same bounded action endpoint. Action bodies cannot select a mode. Both baseline modes have real HTTP/tool positive controls, wrong-task-target reachability, immutable write replay, unknown-operation barriers, current-authority release, task-lifetime independence, and input/authentication rejection cases. TASK_BOUND wrong-target denial remains a paired negative control. Collection actions remain unavailable pending complete snapshot/cursor support. Deployment wiring, approval challenges, full fault coverage, and full P04 remain outstanding.
 
 - Recovery gap found during composed baseline verification (2026-09-27): an intent that expired while still PENDING previously could not dispatch or reconcile. The shared dispatcher now marks it in flight for tool-side sealing only, preserving the original deadline. A real never-attempted operation obtains a FAILED_NO_EFFECT receipt; an unresolved durable tool attempt becomes UNKNOWN and retains the admission barrier. Tests cover both baselines and TASK_BOUND without fabricating no-effect evidence.
+
+## P04 composed baseline action checkpoint acceptance
+
+PR #29 adds mode-specific HTTP composition and expired-pending sealing at behavioral head `afbc654c96c3fd83b5c5c71478dd58e00cf7d65b`. The checked workflow uses PR test-merge source `bf93721d41c8e8c23e1e8b153edea52a63c7ecb5`. Thirty-one focused cases cover BROAD and STATIC_ROLE real HTTP reads/writes/retries, a paired TASK_BOUND wrong-target denial, run/task lifetime and entitlement changes, authentication and body parsing, unknown recovery, and expired pending tool seals. This accepts the bounded non-search composed path; collection snapshots/cursors, approval challenges, fault coverage, deployment integration, and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 881 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through baseline-action passed; no mandatory skips |
+| Local P04/baseline-action | `artifacts/verification/afbc654c96c3fd83b5c5c71478dd58e00cf7d65b/P04/20260927T223224-4d8f8f4e/gate.json` |
+| CI run | Phase verification #113: SUCCESS; twenty-nine gate records, topology declaration, container build/test |
+| CI P04/baseline-action gate | 31 passed, 0 failed/skipped; gate SHA-256 `3d7684373b1315d657a5a7913deb69f11c791670a4d8f8c85f792a41153ae5c1` |
+| Retained archive | Artifact 10943816452; local `artifacts/ci/p04-baseline-action-evidence-afbc654.zip`; SHA-256 `d7c3031cc3e3a68a6503947c0e9af305b64591fea7c9b284a54237a3c1a5faa9`; all 128 gate-recorded checksums verified |
+| Container test | 849 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
