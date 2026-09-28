@@ -24,6 +24,7 @@ from least_privilege_agent.identity.workflows import WorkflowCatalog
 from least_privilege_agent.policy.baseline_projection import project_baseline_action
 from least_privilege_agent.policy.binding import GatewayPolicySnapshot, verify_run_policy
 from least_privilege_agent.policy.risk import RiskPolicy
+from least_privilege_agent.tools.actions import SEARCHES
 from least_privilege_agent.tools.database import Database
 
 
@@ -74,6 +75,8 @@ def admit_baseline_operation(
             )
             if stored != proposal:
                 raise AdmissionUnavailable("proposal is not the immutable recorded candidate")
+            if proposal.action.action in SEARCHES:
+                raise AdmissionUnavailable("collection admission is unavailable")
             prior = lookup_admission_in(connection, proposal.operation_id)
             if prior is not None:
                 if prior.intent.proposal != proposal:

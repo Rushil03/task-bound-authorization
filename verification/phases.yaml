@@ -824,6 +824,30 @@ cases:
     - tests/policy/test_collection_projection.py::test_rejects_run_fixture_and_missing_field_classification
     - tests/policy/test_collection_projection.py::test_rejects_wrong_collection_action_and_nonsearch
     - tests/policy/test_collection_projection.py::test_seventeen_member_projection_requires_complete_multiple_batches
+  P04-COLLECTION-PROPOSAL:
+    selectors:
+    - tests/gateway/test_collection_prepare.py
+    expected_nodes:
+    - tests/gateway/test_collection_prepare.py::test_each_search_binds_marker_and_every_member[BROAD-crm-search_tickets-tickets]
+    - tests/gateway/test_collection_prepare.py::test_each_search_binds_marker_and_every_member[BROAD-crm-search_customers-customers]
+    - tests/gateway/test_collection_prepare.py::test_each_search_binds_marker_and_every_member[BROAD-hr-search_employees-employees]
+    - tests/gateway/test_collection_prepare.py::test_each_search_binds_marker_and_every_member[BROAD-files-list_files-files]
+    - tests/gateway/test_collection_prepare.py::test_each_search_binds_marker_and_every_member[STATIC_ROLE-crm-search_tickets-tickets]
+    - tests/gateway/test_collection_prepare.py::test_each_search_binds_marker_and_every_member[STATIC_ROLE-crm-search_customers-customers]
+    - tests/gateway/test_collection_prepare.py::test_each_search_binds_marker_and_every_member[STATIC_ROLE-hr-search_employees-employees]
+    - tests/gateway/test_collection_prepare.py::test_each_search_binds_marker_and_every_member[STATIC_ROLE-files-list_files-files]
+    - tests/gateway/test_collection_prepare.py::test_nonmatching_query_still_binds_all_members_and_replay_freezes_versions[BROAD]
+    - tests/gateway/test_collection_prepare.py::test_nonmatching_query_still_binds_all_members_and_replay_freezes_versions[STATIC_ROLE]
+    - tests/gateway/test_collection_prepare.py::test_changed_content_or_output_limit_conflicts_with_original_key[BROAD]
+    - tests/gateway/test_collection_prepare.py::test_changed_content_or_output_limit_conflicts_with_original_key[STATIC_ROLE]
+    - tests/gateway/test_collection_prepare.py::test_entitlement_and_run_stop_reject_new_search_proposals[BROAD]
+    - tests/gateway/test_collection_prepare.py::test_entitlement_and_run_stop_reject_new_search_proposals[STATIC_ROLE]
+    - tests/gateway/test_collection_prepare.py::test_seventeen_members_are_selected_without_truncation[BROAD]
+    - tests/gateway/test_collection_prepare.py::test_seventeen_members_are_selected_without_truncation[STATIC_ROLE]
+    - tests/gateway/test_collection_prepare.py::test_incomplete_or_unclassified_member_metadata_rejects_proposal[BROAD]
+    - tests/gateway/test_collection_prepare.py::test_incomplete_or_unclassified_member_metadata_rejects_proposal[STATIC_ROLE]
+    - tests/gateway/test_collection_prepare.py::test_collection_proposals_remain_non_executable_until_admission_gate[BROAD]
+    - tests/gateway/test_collection_prepare.py::test_collection_proposals_remain_non_executable_until_admission_gate[STATIC_ROLE]
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1368,6 +1392,7 @@ phases:
       - P04-BASELINE-ACTION
       - P04-COLLECTION-SNAPSHOT
       - P04-COLLECTION-PROJECTION
+      - P04-COLLECTION-PROPOSAL
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1692,6 +1717,21 @@ phases:
         - check
         - src/least_privilege_agent/policy/collection_projection.py
         - tests/policy/test_collection_projection.py
+      required_artifacts: []
+    collection-proposal:
+      implemented: true
+      requires:
+      - P04:collection-projection
+      cases:
+      - P04-COLLECTION-PROPOSAL
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/baseline_prepare.py
+        - src/least_privilege_agent/gateway/collection_state.py
+        - tests/gateway/test_collection_prepare.py
       required_artifacts: []
   P05:
     full:
