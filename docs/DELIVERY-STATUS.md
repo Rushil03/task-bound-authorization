@@ -855,3 +855,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-28): PR #33 merged expected head `62201528b9dbe221ab86a5834a0a52269f7898b6` at `15fdfe8c501663dda6fa1c746c477f1aa27112af`. Started `work/p04-high-challenge` from merged main. Locked collection admission and signed pagination are DONE as a component; HIGH approval challenges and full P04 remain IN_PROGRESS.
 
 - P04 durable HIGH approval challenge (2026-09-28, IN REVIEW): HIGH TASK_BOUND requests now persist one immutable, proposal-bound PENDING Approval and REQUIRE_APPROVAL Decision under the control lock. The HTTP response carries their stable IDs; same-key retries reuse the original records. The challenge expires by the earlier of task expiry and the policy-bound approval timeout; each task has a policy-bound pending limit. Invalid/revoked credentials, expired challenge replay, capacity exhaustion, and corrupt stored records fail closed. No budget reservation, executable admission, or tool call occurs. Approval resolution and one-use consumption remain P05 work; full P04 remains IN_PROGRESS.
+
+## P04 durable HIGH approval challenge checkpoint acceptance
+
+PR #34 adds one immutable PENDING challenge for each HIGH TASK_BOUND proposal at behavioral head `4b57207dd23110bf0a60fc0fbe66702495ae850a`. The checked workflow uses PR test-merge source `8854454aae3f733ae470252b63fa5394893d1443`. Nine focused cases cover proposal/decision binding, no effect, same-key replay, HTTP IDs, pending capacity, expiry, revocation, corruption, concurrency, and policy-hash parameters. This accepts safe HIGH pause only; approval resolution/consumption and full P04 remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 951 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through high-challenge passed; no mandatory skips |
+| Local P04/high-challenge | `artifacts/verification/4b57207dd23110bf0a60fc0fbe66702495ae850a/P04/20260928T034627-4211d819/gate.json` |
+| CI run | Phase verification #128: SUCCESS; thirty-four gate records, topology declaration, container build/test |
+| CI P04/high-challenge gate | 9 passed, 0 failed/skipped; gate SHA-256 `070019547f171cac8ff7469d889923b073cccf65935b9c67d01411c545124b4f` |
+| Retained archive | Artifact 10950433808; local `artifacts/ci/p04-high-challenge-evidence-4b57207.zip`; SHA-256 `32d6dcaa7a80179d8f1b7e76ac7e653ae68d019c63de9f199ef0276c909c9664`; all 143 gate-recorded checksums verified |
+| Container test | 919 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
