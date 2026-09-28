@@ -901,6 +901,15 @@ cases:
     - tests/gateway/test_fault_cuts.py::test_post_release_authorization_cut_requires_new_grant
     - tests/gateway/test_fault_cuts.py::test_post_emission_cut_does_not_claim_client_delivery
     - tests/gateway/test_fault_cuts.py::test_token_expiry_after_tool_commit_returns_result_withheld
+  P04-AUDIT-OUTAGE-COMPONENT:
+    selectors:
+    - tests/gateway/test_audit_outage.py
+    expected_nodes:
+    - tests/gateway/test_audit_outage.py::test_admission_write_outage_never_dispatches_or_spends_budget
+    - tests/gateway/test_audit_outage.py::test_action_http_reports_admission_outage_without_tool_access
+    - tests/gateway/test_audit_outage.py::test_in_flight_transition_outage_does_not_call_tool
+    - tests/gateway/test_audit_outage.py::test_settlement_outage_keeps_barrier_until_original_receipt_recovered
+    - tests/gateway/test_audit_outage.py::test_action_http_reports_unknown_while_settlement_store_is_unavailable
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1449,6 +1458,7 @@ phases:
       - P04-COLLECTION-ADMISSION
       - P04-HIGH-CHALLENGE
       - P04-FAULT-CUTS
+      - P04-AUDIT-OUTAGE-COMPONENT
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1836,6 +1846,21 @@ phases:
         - src/least_privilege_agent/gateway/release.py
         - src/least_privilege_agent/gateway/task_action.py
         - tests/gateway/test_fault_cuts.py
+      required_artifacts: []
+    audit-outage:
+      implemented: true
+      requires:
+      - P04:fault-cuts
+      cases:
+      - P04-AUDIT-OUTAGE-COMPONENT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/admissions.py
+        - src/least_privilege_agent/gateway/task_action.py
+        - tests/gateway/test_audit_outage.py
       required_artifacts: []
   P05:
     full:

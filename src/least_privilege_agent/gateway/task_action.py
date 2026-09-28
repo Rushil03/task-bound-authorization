@@ -1,5 +1,6 @@
 """Compose mode-specific admission with common recovery and protected response gates."""
 
+import sqlite3
 from uuid import uuid4
 
 from least_privilege_agent.contracts.actions import Action
@@ -123,7 +124,7 @@ class _ActionOrchestrator:
             return ActionResponse(
                 status="denied", stage="admission", tool_attempt_id=request_attempt
             )
-        except PolicyDrift:
+        except PolicyDrift, sqlite3.Error:
             return ActionResponse(
                 status="unavailable", stage="admission", tool_attempt_id=request_attempt
             )
@@ -137,7 +138,7 @@ class _ActionOrchestrator:
                 state = self.dispatcher.dispatch(operation_id)
             elif state.status in ("IN_FLIGHT", "UNKNOWN"):
                 state = self.dispatcher.reconcile(operation_id)
-        except RecoveryConflict:
+        except RecoveryConflict, sqlite3.Error:
             return ActionResponse(
                 status="outcome_unknown",
                 stage="execution",
