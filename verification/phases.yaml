@@ -812,6 +812,18 @@ cases:
     - tests/tools/test_collection_snapshot.py::test_deleted_rows_are_excluded_and_run_and_marker_must_be_active
     - tests/tools/test_collection_snapshot.py::test_transaction_and_collection_name_are_required
     - tests/tools/test_collection_snapshot.py::test_contract_rejects_duplicates_wrong_kind_and_unordered_members
+  P04-COLLECTION-PROJECTION:
+    selectors:
+    - tests/policy/test_collection_projection.py
+    expected_nodes:
+    - tests/policy/test_collection_projection.py::test_projects_every_live_member_with_classified_fields[tickets-crm-search_tickets]
+    - tests/policy/test_collection_projection.py::test_projects_every_live_member_with_classified_fields[customers-crm-search_customers]
+    - tests/policy/test_collection_projection.py::test_projects_every_live_member_with_classified_fields[employees-hr-search_employees]
+    - tests/policy/test_collection_projection.py::test_projects_every_live_member_with_classified_fields[files-files-list_files]
+    - tests/policy/test_collection_projection.py::test_rejects_missing_duplicate_extra_and_stale_member_metadata
+    - tests/policy/test_collection_projection.py::test_rejects_run_fixture_and_missing_field_classification
+    - tests/policy/test_collection_projection.py::test_rejects_wrong_collection_action_and_nonsearch
+    - tests/policy/test_collection_projection.py::test_seventeen_member_projection_requires_complete_multiple_batches
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1355,6 +1367,7 @@ phases:
       - P04-BASELINE-RELEASE
       - P04-BASELINE-ACTION
       - P04-COLLECTION-SNAPSHOT
+      - P04-COLLECTION-PROJECTION
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1665,6 +1678,20 @@ phases:
         - src/least_privilege_agent/contracts/collection.py
         - src/least_privilege_agent/tools/database.py
         - tests/tools/test_collection_snapshot.py
+      required_artifacts: []
+    collection-projection:
+      implemented: true
+      requires:
+      - P04:collection-snapshot
+      cases:
+      - P04-COLLECTION-PROJECTION
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/policy/collection_projection.py
+        - tests/policy/test_collection_projection.py
       required_artifacts: []
   P05:
     full:
