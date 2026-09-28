@@ -848,6 +848,34 @@ cases:
     - tests/gateway/test_collection_prepare.py::test_incomplete_or_unclassified_member_metadata_rejects_proposal[STATIC_ROLE]
     - tests/gateway/test_collection_prepare.py::test_collection_proposals_remain_non_executable_until_admission_gate[BROAD]
     - tests/gateway/test_collection_prepare.py::test_collection_proposals_remain_non_executable_until_admission_gate[STATIC_ROLE]
+  P04-COLLECTION-ADMISSION:
+    selectors:
+    - tests/gateway/test_collection_admit.py
+    expected_nodes:
+    - tests/gateway/test_collection_admit.py::test_real_http_collection_search_and_replay[BROAD-crm-search_tickets-tickets]
+    - tests/gateway/test_collection_admit.py::test_real_http_collection_search_and_replay[BROAD-crm-search_customers-customers]
+    - tests/gateway/test_collection_admit.py::test_real_http_collection_search_and_replay[BROAD-hr-search_employees-employees]
+    - tests/gateway/test_collection_admit.py::test_real_http_collection_search_and_replay[BROAD-files-list_files-files]
+    - tests/gateway/test_collection_admit.py::test_real_http_collection_search_and_replay[STATIC_ROLE-crm-search_tickets-tickets]
+    - tests/gateway/test_collection_admit.py::test_real_http_collection_search_and_replay[STATIC_ROLE-crm-search_customers-customers]
+    - tests/gateway/test_collection_admit.py::test_real_http_collection_search_and_replay[STATIC_ROLE-hr-search_employees-employees]
+    - tests/gateway/test_collection_admit.py::test_real_http_collection_search_and_replay[STATIC_ROLE-files-list_files-files]
+    - tests/gateway/test_collection_admit.py::test_signed_cursor_paginates_without_repeating_a_member[BROAD]
+    - tests/gateway/test_collection_admit.py::test_signed_cursor_paginates_without_repeating_a_member[STATIC_ROLE]
+    - tests/gateway/test_collection_admit.py::test_tampered_cursor_has_no_protected_result_or_successful_effect[BROAD]
+    - tests/gateway/test_collection_admit.py::test_tampered_cursor_has_no_protected_result_or_successful_effect[STATIC_ROLE]
+    - tests/gateway/test_collection_admit.py::test_collection_version_change_invalidates_prior_cursor_binding[BROAD]
+    - tests/gateway/test_collection_admit.py::test_collection_version_change_invalidates_prior_cursor_binding[STATIC_ROLE]
+    - tests/gateway/test_collection_admit.py::test_stale_member_or_marker_denies_first_admission_without_effect[BROAD]
+    - tests/gateway/test_collection_admit.py::test_stale_member_or_marker_denies_first_admission_without_effect[STATIC_ROLE]
+    - tests/gateway/test_collection_admit.py::test_added_member_denies_original_complete_set[BROAD]
+    - tests/gateway/test_collection_admit.py::test_added_member_denies_original_complete_set[STATIC_ROLE]
+    - tests/gateway/test_collection_admit.py::test_task_closure_does_not_block_baseline_search[BROAD]
+    - tests/gateway/test_collection_admit.py::test_task_closure_does_not_block_baseline_search[STATIC_ROLE]
+    - tests/gateway/test_collection_admit.py::test_nonmatching_query_still_executes_with_empty_bounded_result[BROAD]
+    - tests/gateway/test_collection_admit.py::test_nonmatching_query_still_executes_with_empty_bounded_result[STATIC_ROLE]
+    - tests/gateway/test_collection_admit.py::test_role_entitlement_loss_denies_first_admission[BROAD]
+    - tests/gateway/test_collection_admit.py::test_role_entitlement_loss_denies_first_admission[STATIC_ROLE]
   P04-RISK:
     selectors:
     - tests/policy/test_risk.py
@@ -1393,6 +1421,7 @@ phases:
       - P04-COLLECTION-SNAPSHOT
       - P04-COLLECTION-PROJECTION
       - P04-COLLECTION-PROPOSAL
+      - P04-COLLECTION-ADMISSION
       - P04-STATE-LOCKS
       commands: []
       required_artifacts: []
@@ -1732,6 +1761,21 @@ phases:
         - src/least_privilege_agent/gateway/baseline_prepare.py
         - src/least_privilege_agent/gateway/collection_state.py
         - tests/gateway/test_collection_prepare.py
+      required_artifacts: []
+    collection-admission:
+      implemented: true
+      requires:
+      - P04:collection-proposal
+      cases:
+      - P04-COLLECTION-ADMISSION
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/baseline_admit.py
+        - src/least_privilege_agent/gateway/collection_state.py
+        - tests/gateway/test_collection_admit.py
       required_artifacts: []
   P05:
     full:

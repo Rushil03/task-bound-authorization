@@ -16,6 +16,7 @@ from least_privilege_agent.contracts.serialization import canonical_bytes, parse
 from least_privilege_agent.gateway.admissions import lookup_admission_in, record_admission_in
 from least_privilege_agent.gateway.admit import AdmissionUnavailable, AdmittedOperation
 from least_privilege_agent.gateway.budgets import record_baseline_reservation_in
+from least_privilege_agent.gateway.collection_state import collection_state_in
 from least_privilege_agent.gateway.proposals import lookup_in
 from least_privilege_agent.gateway.recovery_state import lookup_state_in, run_has_unresolved_in
 from least_privilege_agent.identity.credentials import AgentCredentials, InvalidAgentCredential
@@ -75,8 +76,6 @@ def admit_baseline_operation(
             )
             if stored != proposal:
                 raise AdmissionUnavailable("proposal is not the immutable recorded candidate")
-            if proposal.action.action in SEARCHES:
-                raise AdmissionUnavailable("collection admission is unavailable")
             prior = lookup_admission_in(connection, proposal.operation_id)
             if prior is not None:
                 if prior.intent.proposal != proposal:
@@ -114,21 +113,35 @@ def admit_baseline_operation(
                         run
                     ):
                         raise AdmissionUnavailable("action exceeds current baseline entitlement")
-                    parameters = action.parameters
-                    resources = [action.resource]
-                    for field in ("vendor", "request"):
-                        reference = getattr(parameters, field, None)
-                        if reference is not None:
-                            resources.append(reference)
-                    resources.extend(getattr(parameters, "attachments", ()))
-                    metadata = business.metadata_in(
-                        business_connection,
-                        run.run_id,
-                        MetadataRequest(resources=tuple(resources)),
-                    )
-                    if metadata.fixture_hash != run.fixture_hash:
+                    if action.action in SEARCHES:
+                        collection, projection = collection_state_in(
+                            business, business_connection, run.run_id, action
+                        )
+                        fixture_hash = collection.fixture_hash
+                        current_versions = {
+                            action.resource: collection.version,
+                            **{member.resource: member.version for member in collection.members},
+                        }
+                    else:
+                        parameters = action.parameters
+                        resources = [action.resource]
+                        for field in ("vendor", "request"):
+                            reference = getattr(parameters, field, None)
+                            if reference is not None:
+                                resources.append(reference)
+                        resources.extend(getattr(parameters, "attachments", ()))
+                        metadata = business.metadata_in(
+                            business_connection,
+                            run.run_id,
+                            MetadataRequest(resources=tuple(resources)),
+                        )
+                        fixture_hash = metadata.fixture_hash
+                        current_versions = {
+                            item.resource: item.version for item in metadata.records
+                        }
+                        projection = project_baseline_action(metadata, action)
+                    if fixture_hash != run.fixture_hash:
                         raise AdmissionUnavailable("business fixture differs from run")
-                    projection = project_baseline_action(metadata, action)
                     expected_resources = tuple(
                         ResourceSelection(
                             resource=item.resource,
@@ -137,9 +150,11 @@ def admit_baseline_operation(
                         )
                         for item in projection.selections
                     )
-                    if {item.resource: item.version for item in metadata.records} != {
-                        item.resource: item.version for item in proposal.preconditions
-                    } or expected_resources != proposal.constraints.resources:
+                    if (
+                        current_versions
+                        != {item.resource: item.version for item in proposal.preconditions}
+                        or expected_resources != proposal.constraints.resources
+                    ):
                         raise AdmissionUnavailable("proposal versions or fields are stale")
                     reservation = record_baseline_reservation_in(connection, proposal)
                     decision = Decision(
