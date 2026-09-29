@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-real-metadata`.
+Updated: 2026-09-28. Current branch: `work/p04-integrated-release`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, and authenticated hard-scope proof are merged through PR #39. The current section tests fresh P02 business metadata at the composed gateway boundary. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, and fresh P02 metadata integration are merged through PR #40. The current section tests release behavior through authenticated HTTP after a real business effect. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Authenticated hard-scope proof is merged; fresh metadata integration is in review |
+| P04 Policy and gateway | IN_PROGRESS | Fresh metadata integration is merged; post-effect release integration is in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -991,5 +991,25 @@ PR #40 validates the P02 business database's transaction-aware metadata implemen
 | CI P04/integrated-real-metadata gate | 2 passed, 0 failed/skipped; gate SHA-256 `24d1029deb6873e4b2573fe61b7bf80328cad7430cce0209978b5e45065212f9` |
 | Retained archive | Artifact 11011922304; local `artifacts/ci/p04-real-metadata-evidence-2846ff8.zip`; SHA-256 `025e59400748537bd0676fc19a823ba09459761f89a0747e0929219d80debda2`; all 161 gate-recorded checksums verified |
 | Container test | 946 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #40 merged expected head `9aef45f0a5bdae8cb94850183cef1e18caa60b7e` at `a85167b0e966f431bf9c9112bf54045315da43b6`. Started `work/p04-integrated-release` from merged main. Fresh P02 metadata integration is DONE as a component; integrated release and full P04 remain IN_PROGRESS.
+
+- P04 integrated HTTP release (2026-09-28, IN REVIEW): the full-phase P04-RELEASE case now checks that each TASK_BOUND replay gets a new release and emission record for the same committed operation. After task completion, the same key returns result_withheld without exposing the operation ID or protected result, while a new task key is rejected. BROAD and STATIC_ROLE cached and new reads still succeed after their business tasks close. These checks exercise the same authenticated HTTP contract and real tool store in all three modes.
+
+## P04 integrated release checkpoint acceptance
+
+PR #41 extends the full-phase P04-RELEASE case through authenticated HTTP at behavioral head `5af6ab071c0c26583eb05b58ad5f8b4424ae604a`. The checked workflow uses PR test-merge source `893273b656f5a1bbb3b52d8bad8c21c089bec0ce`. A TASK_BOUND cached response is freshly authorized and accounted for; after task completion it is withheld despite a committed business effect, with no replacement operation. BROAD and STATIC_ROLE cached and new reads continue after their business tasks close. Full P04 remains IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 982 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-release passed; no mandatory skips |
+| Local P04/integrated-release | `artifacts/verification/5af6ab071c0c26583eb05b58ad5f8b4424ae604a/P04/20260929T035504-3ab308f0/gate.json` |
+| CI run | Phase verification #150: SUCCESS; forty-one gate records, topology declaration, container build/test |
+| CI P04/integrated-release gate | 3 passed, 0 failed/skipped; gate SHA-256 `60da4a0dacd7da2b0b22de8bc9386228f936461f827aaae18a79b5d92eaba8ed` |
+| Retained archive | Artifact 11011594772; local `artifacts/ci/p04-release-evidence-5af6ab0.zip`; SHA-256 `baedc91cfeda685640e212d5e9f877e2e0b759947d74e33517f503400e5becfc`; all 164 gate-recorded checksums verified |
+| Container test | 949 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
