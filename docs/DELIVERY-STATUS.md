@@ -997,3 +997,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-28): PR #40 merged expected head `9aef45f0a5bdae8cb94850183cef1e18caa60b7e` at `a85167b0e966f431bf9c9112bf54045315da43b6`. Started `work/p04-integrated-release` from merged main. Fresh P02 metadata integration is DONE as a component; integrated release and full P04 remain IN_PROGRESS.
 
 - P04 integrated HTTP release (2026-09-28, IN REVIEW): the full-phase P04-RELEASE case now checks that each TASK_BOUND replay gets a new release and emission record for the same committed operation. After task completion, the same key returns result_withheld without exposing the operation ID or protected result, while a new task key is rejected. BROAD and STATIC_ROLE cached and new reads still succeed after their business tasks close. These checks exercise the same authenticated HTTP contract and real tool store in all three modes.
+
+## P04 integrated release checkpoint acceptance
+
+PR #41 extends the full-phase P04-RELEASE case through authenticated HTTP at behavioral head `5af6ab071c0c26583eb05b58ad5f8b4424ae604a`. The checked workflow uses PR test-merge source `893273b656f5a1bbb3b52d8bad8c21c089bec0ce`. A TASK_BOUND cached response is freshly authorized and accounted for; after task completion it is withheld despite a committed business effect, with no replacement operation. BROAD and STATIC_ROLE cached and new reads continue after their business tasks close. Full P04 remains IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 982 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-release passed; no mandatory skips |
+| Local P04/integrated-release | `artifacts/verification/5af6ab071c0c26583eb05b58ad5f8b4424ae604a/P04/20260929T035504-3ab308f0/gate.json` |
+| CI run | Phase verification #150: SUCCESS; forty-one gate records, topology declaration, container build/test |
+| CI P04/integrated-release gate | 3 passed, 0 failed/skipped; gate SHA-256 `60da4a0dacd7da2b0b22de8bc9386228f936461f827aaae18a79b5d92eaba8ed` |
+| Retained archive | Artifact 11011594772; local `artifacts/ci/p04-release-evidence-5af6ab0.zip`; SHA-256 `baedc91cfeda685640e212d5e9f877e2e0b759947d74e33517f503400e5becfc`; all 164 gate-recorded checksums verified |
+| Container test | 949 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
