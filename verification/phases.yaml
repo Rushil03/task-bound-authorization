@@ -1089,6 +1089,18 @@ cases:
     - tests/gateway/test_integrated_crash_http.py::test_http_restart_recovers_committed_tool_receipt_without_second_effect
     - tests/gateway/test_integrated_crash_http.py::test_http_restart_keeps_unresolved_attempt_and_admission_barrier
     - tests/gateway/test_integrated_crash_http.py::test_http_restart_after_emission_reauthorizes_same_operation
+  P04-AUDIT-OUTAGE:
+    selectors:
+    - tests/gateway/test_audit_outage.py
+    - tests/gateway/test_integrated_audit_http.py
+    expected_nodes:
+    - tests/gateway/test_audit_outage.py::test_admission_write_outage_never_dispatches_or_spends_budget
+    - tests/gateway/test_audit_outage.py::test_action_http_reports_admission_outage_without_tool_access
+    - tests/gateway/test_audit_outage.py::test_in_flight_transition_outage_does_not_call_tool
+    - tests/gateway/test_audit_outage.py::test_settlement_outage_keeps_barrier_until_original_receipt_recovered
+    - tests/gateway/test_audit_outage.py::test_action_http_reports_unknown_while_settlement_store_is_unavailable
+    - tests/gateway/test_integrated_audit_http.py::test_admission_store_outage_returns_503_then_original_key_can_execute
+    - tests/gateway/test_integrated_audit_http.py::test_settlement_store_outage_withholds_then_reconciles_original_effect
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2031,6 +2043,20 @@ phases:
         - check
         - tests/gateway/test_fault_cuts.py
         - tests/gateway/test_integrated_crash_http.py
+      required_artifacts: []
+    integrated-audit-outage:
+      implemented: true
+      requires:
+      - P04:integrated-crash-recovery
+      cases:
+      - P04-AUDIT-OUTAGE
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/gateway/test_audit_outage.py
+        - tests/gateway/test_integrated_audit_http.py
       required_artifacts: []
   P05:
     full:

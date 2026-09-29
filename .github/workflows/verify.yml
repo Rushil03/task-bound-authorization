@@ -117,6 +117,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=integrated-risk
       - name: Verify P04 integrated crash recovery
         run: make verify-phase PHASE=P04 STAGE=integrated-crash-recovery
+      - name: Verify P04 integrated audit outage
+        run: make verify-phase PHASE=P04 STAGE=integrated-audit-outage
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container
