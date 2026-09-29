@@ -94,6 +94,7 @@ def record_challenge_in(
     decision: Decision,
     snapshot: GatewayPolicySnapshot,
     *,
+    approver_role: str,
     now: int,
     task_expires_at: int,
 ) -> ChallengeRecord:
@@ -139,6 +140,7 @@ def record_challenge_in(
         decision_id=decision.decision_id,
         authority=authority,
         bound_digest=proposal.bound_digest,
+        approver_role=approver_role,
         status="PENDING",
         created_at=now,
         expires_at=expires_at,

@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p05-approval-resolution`.
+Updated: 2026-09-29. Current branch: `work/p05-approver-state`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: the current section adds task-scoped approval status, followed by authenticated resolution, one-use consumption, and complete workflows. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped approval status is merged through PR #49, and the current section binds explicit synthetic approver roles to pending challenges. Authenticated resolution, one-use consumption, and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | P04 merged; task-scoped status is in progress, then resolver and consumption |
+| P05 Approval | IN_PROGRESS | Task-scoped status merged; challenge role binding is in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1175,5 +1175,25 @@ PR #49 adds the task-only status endpoint at behavioral head `b04de762d38ce7051e
 | CI P05/agent-status gate | 3 passed, 0 failed/skipped; gate SHA-256 `7af8ed8d38990c81849cdc55785c6cd3550b90ea2823a16edcd2bcf641d44207` |
 | Retained archive | Artifact 11046519010; local `artifacts/ci/p05-status-evidence-b04de76.zip`; SHA-256 `0b36f0f06e148373e4e9e80a1b8aacf7af46c99b9f8385d006455949dbd78b95`; all 259 gate-recorded checksums verified |
 | Container test | 967 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-29): PR #49 merged expected head `97ecf574620c792b0cffbe5ef7898ef9d483560a` at `299e3e18ef558c30011040e24e23cb82cb6c8cf8` after final-head CI #177 succeeded. Started `work/p05-approver-state` from merged main. Agent status polling is DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 frozen approver-role binding (2026-09-29, IN PROGRESS): each synthetic workflow now has a required, versioned approver role. HIGH challenges freeze that role alongside their proposal, policy, and deadline. Invoice and access workflows reject a policy that assigns the initiating role as approver. These synthetic role names are development configuration, not verified enterprise roles. Authenticated approver identity and state transitions remain subsequent work.
+
+## P05 frozen approver-role checkpoint acceptance
+
+PR #50 freezes a synthetic approver role in every HIGH challenge at behavioral head `ba66243a3222b8af7afeead460af68528739e02d`. The checked workflow uses PR test-merge source `bcbd59ccffe0d625d7721880c848d61dc1e425cd`. The workflow catalog rejects missing roles and initiator-role reuse for invoice/access; the immutable challenge digest binds the selected role. These values are development configuration, not verified production identities. Resolution and consumption remain P05 work.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,005 passed; Ruff check and format passed |
+| Clean local gates | P01–P04/full, P05/agent-status, and P05/challenge-role passed; no mandatory skips |
+| Local P05/challenge-role | `artifacts/verification/ba66243a3222b8af7afeead460af68528739e02d/P05/20260929T232117-2e4cafea/gate.json` |
+| CI run | Phase verification #179: SUCCESS; 50 gate records, topology declaration, container build/test |
+| CI P05/challenge-role gate | 5 passed, 0 failed/skipped; gate SHA-256 `e1e859c5807334d001c0dda1e759d1766b0df6c63d79119826255401cafcfd16` |
+| Retained archive | Artifact 11068351766; local `artifacts/ci/p05-role-evidence-ba66243.zip`; SHA-256 `a072a870e8c4eddcb79c0cf9b872cd4335b21df69420ff761670a33629c7d1c4`; all 262 gate-recorded checksums verified |
+| Container test | 972 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.

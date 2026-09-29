@@ -1125,6 +1125,15 @@ cases:
     - tests/gateway/test_approval_status_http.py::test_agent_can_poll_own_pending_and_effectively_expired_challenge
     - tests/gateway/test_approval_status_http.py::test_status_rejects_invalid_credentials_and_hides_unknown_ids
     - tests/gateway/test_approval_status_http.py::test_valid_credential_for_another_task_cannot_poll_challenge
+  P05-APPROVER-BINDING:
+    selectors:
+    - tests/gateway/test_approver_binding.py
+    expected_nodes:
+    - tests/gateway/test_approver_binding.py::test_every_authored_workflow_has_an_explicit_approver_role
+    - tests/gateway/test_approver_binding.py::test_missing_workflow_approver_role_fails_policy_loading
+    - tests/gateway/test_approver_binding.py::test_sensitive_workflow_cannot_use_initiator_role_as_approver[invoice_review]
+    - tests/gateway/test_approver_binding.py::test_sensitive_workflow_cannot_use_initiator_role_as_approver[it_access_request]
+    - tests/gateway/test_approver_binding.py::test_high_challenge_binds_role_from_frozen_workflow_policy
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2129,6 +2138,7 @@ phases:
       - P04:full
       cases:
       - P05-AGENT-STATUS
+      - P05-APPROVER-BINDING
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2154,6 +2164,23 @@ phases:
         - src/least_privilege_agent/gateway/service.py
         - src/least_privilege_agent/gateway/task_action.py
         - tests/gateway/test_approval_status_http.py
+      required_artifacts: []
+    challenge-role:
+      implemented: true
+      requires:
+      - P05:agent-status
+      cases:
+      - P05-APPROVER-BINDING
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/contracts/protocol.py
+        - src/least_privilege_agent/gateway/admit.py
+        - src/least_privilege_agent/gateway/challenges.py
+        - src/least_privilege_agent/identity/workflows.py
+        - tests/gateway/test_approver_binding.py
       required_artifacts: []
   P06:
     full:

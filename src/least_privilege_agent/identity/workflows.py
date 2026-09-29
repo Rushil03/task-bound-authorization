@@ -85,6 +85,7 @@ class WorkflowPolicy(VersionedModel):
     workflow_id: Identifier
     version: PositiveCount
     allowed_start_roles: Annotated[tuple[Identifier, ...], Field(min_length=1, max_length=16)]
+    approver_role: Identifier
     ttl_seconds: Annotated[int, Field(ge=1, le=3600)]
     actions: Annotated[tuple[ActionScope, ...], Field(min_length=1, max_length=25)]
     recipient: RecipientPath
@@ -99,6 +100,11 @@ class WorkflowPolicy(VersionedModel):
             raise ValueError("unknown workflow")
         if len(set(self.allowed_start_roles)) != len(self.allowed_start_roles):
             raise ValueError("duplicate starting role")
+        if (
+            self.workflow_id in {"invoice_review", "it_access_request"}
+            and self.approver_role in self.allowed_start_roles
+        ):
+            raise ValueError("sensitive workflow approver role must differ from initiator role")
         if len({(r.action.tool, r.action.action) for r in self.actions}) != len(self.actions):
             raise ValueError("duplicate action binding")
         for rule in self.actions:
