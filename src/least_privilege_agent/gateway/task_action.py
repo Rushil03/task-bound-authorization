@@ -12,11 +12,9 @@ from least_privilege_agent.gateway.admit import (
     ApprovalRequired,
     admit_task_operation,
 )
+from least_privilege_agent.gateway.approval_state import current_approval_in
 from least_privilege_agent.gateway.budgets import BudgetExceeded, BudgetUnavailable
-from least_privilege_agent.gateway.challenges import (
-    ChallengeUnavailable,
-    lookup_challenge_by_id_in,
-)
+from least_privilege_agent.gateway.challenges import ChallengeUnavailable
 from least_privilege_agent.gateway.prepare import ProposalUnavailable, prepare_task_proposal
 from least_privilege_agent.gateway.proposals import ProposalConflict
 from least_privilege_agent.gateway.recovery_state import RecoveryConflict, lookup_state_in
@@ -212,9 +210,12 @@ class TaskActionOrchestrator(_ActionOrchestrator):
         claims = self.credentials.authenticate_task(token)
         with self.control.transaction() as connection:
             self.credentials.validate_task_in(token, connection, claims.task_id)
-            challenge = lookup_challenge_by_id_in(connection, approval_id)
-            if challenge is None or challenge.approval.authority.task_id != claims.task_id:
+            approval = current_approval_in(connection, approval_id)
+            if approval is None or approval.authority.task_id != claims.task_id:
                 return None
-            if self.credentials.clock() >= challenge.approval.expires_at:
+            if self.credentials.clock() >= approval.expires_at and approval.status in {
+                "PENDING",
+                "APPROVED",
+            }:
                 return "EXPIRED"
-            return challenge.approval.status
+            return approval.status
