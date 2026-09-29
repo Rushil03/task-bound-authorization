@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p05-approval-transitions`.
+Updated: 2026-09-29. Current branch: `work/p05-approver-api`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status and frozen synthetic approver roles are merged through PR #50. The current section implements durable internal approval transitions; separate approver authentication, one-use consumption, and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, and durable approval transitions are merged through PR #51. The current section implements a distinct approver control API; an operator interface, deployed listener isolation, one-use consumption, and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Status and role binding merged; durable transitions are in progress |
+| P05 Approval | IN_PROGRESS | Status, role binding, and durable transitions merged; independent approver API in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1217,3 +1217,7 @@ PR #51 adds an internal, append-only approval decision ledger at behavioral head
 | Container test | 978 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-29): PR #51 merged expected head `786639499ad5f0399b5d1a282bc8fdf11b3d6ae0` at `4f717eeb980ef0e09d32e55bb4cd4b575abdca83` after final-head CI #183 succeeded. Started `work/p05-approver-api` from merged main. Internal approval transitions are DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 independent approver API (2026-09-29, IN PROGRESS): a separate FastAPI app authenticates a dedicated approver JWT audience and key before parsing decision bodies. Every review and decision rechecks run binding, frozen approver role, initiator separation, active task, and an injected current eligibility predicate. Review returns the immutable proposal and decision as JSON. The eligibility predicate is a required runtime dependency; no production approver directory or credential issuer is configured or claimed. An operator interface, isolated deployment listener, and approval consumption remain subsequent sections.
