@@ -955,3 +955,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-28): PR #38 merged expected head `c024429eb515b348a701d9fcc9221ffda6c8b4f4` at `749ed7c1401785a932f09ce230bdaab53f10b497`. Started `work/p04-integrated-hard-scope` from merged main. Same-route three-mode contrast is DONE as a component; integrated hard-scope and full P04 remain IN_PROGRESS.
 
 - P04 authenticated hard-scope integration (2026-09-28, IN REVIEW): the full-phase P04-HARD-SCOPE case now includes HTTP probes for wrong target, restricted field, wrong recipient, and extra cc. Each denies before admission, challenge creation, or tool attempt. An exact in-scope read executes, while the correct external destination yields a durable pending approval challenge, establishing positive controls without approving or executing HIGH risk. Other full P04 cases remain outstanding.
+
+## P04 authenticated hard-scope checkpoint acceptance
+
+PR #39 extends the full-phase P04-HARD-SCOPE case through authenticated HTTP at behavioral head `b9e4ed254b9c7b42ac174bb50bdaacc773d3c700`. The checked workflow uses PR test-merge source `650b01d1121d6ca4746d6ac2167dedfee4c4db5e`. Seventeen case nodes combine pure projection with wrong-target, restricted-field, wrong-recipient, extra-cc, and positive in-scope service probes. Denials create no admission, challenge, or tool attempt. Other full P04 cases remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 976 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-hard-scope passed; no mandatory skips |
+| Local P04/integrated-hard-scope | `artifacts/verification/b9e4ed254b9c7b42ac174bb50bdaacc773d3c700/P04/20260928T191956-77d6d0bd/gate.json` |
+| CI run | Phase verification #143: SUCCESS; thirty-nine gate records, topology declaration, container build/test |
+| CI P04/integrated-hard-scope gate | 17 passed, 0 failed/skipped; gate SHA-256 `2b8c216f5f991f6a5d37118204795b8f26707e181365220d5cdf70fb94c1cf4e` |
+| Retained archive | Artifact 10992665480; local `artifacts/ci/p04-hard-scope-evidence-b9e4ed2.zip`; SHA-256 `df47599dc82fed730b202df1e4a955685e8f479103106d3bf91dfb0ba08ef31e`; all 158 gate-recorded checksums verified |
+| Container test | 944 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
