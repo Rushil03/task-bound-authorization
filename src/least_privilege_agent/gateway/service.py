@@ -12,6 +12,7 @@ from least_privilege_agent.contracts.actions import ACTION_ADAPTER
 from least_privilege_agent.contracts.base import MAX_WIRE_BYTES, Identifier, PositiveCount
 from least_privilege_agent.contracts.protocol import ActionResponse
 from least_privilege_agent.contracts.serialization import WireError, canonical_bytes, parse_wire
+from least_privilege_agent.gateway.approval_state import ApprovalStateCorrupt
 from least_privilege_agent.gateway.baseline_action import BaselineActionOrchestrator
 from least_privilege_agent.gateway.challenges import ChallengeCorrupt
 from least_privilege_agent.gateway.task_action import TaskActionOrchestrator
@@ -130,7 +131,7 @@ def create_app(
                 return Response(status_code=401, headers={"Cache-Control": "no-store"})
             except ValidationError:
                 return Response(status_code=404, headers={"Cache-Control": "no-store"})
-            except ChallengeCorrupt, sqlite3.Error:
+            except ApprovalStateCorrupt, ChallengeCorrupt, sqlite3.Error:
                 return Response(status_code=503, headers={"Cache-Control": "no-store"})
             if status is None:
                 return Response(status_code=404, headers={"Cache-Control": "no-store"})

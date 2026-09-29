@@ -1134,6 +1134,16 @@ cases:
     - tests/gateway/test_approver_binding.py::test_sensitive_workflow_cannot_use_initiator_role_as_approver[invoice_review]
     - tests/gateway/test_approver_binding.py::test_sensitive_workflow_cannot_use_initiator_role_as_approver[it_access_request]
     - tests/gateway/test_approver_binding.py::test_high_challenge_binds_role_from_frozen_workflow_policy
+  P05-APPROVAL-TRANSITIONS:
+    selectors:
+    - tests/gateway/test_approval_transitions.py
+    expected_nodes:
+    - tests/gateway/test_approval_transitions.py::test_approved_event_is_append_only_and_duplicate_command_reuses_it
+    - tests/gateway/test_approval_transitions.py::test_rejection_is_terminal_and_resolution_command_cannot_change
+    - tests/gateway/test_approval_transitions.py::test_wrong_role_initiator_and_expired_challenge_cannot_resolve
+    - tests/gateway/test_approval_transitions.py::test_concurrent_opposing_decisions_commit_at_most_one_event
+    - tests/gateway/test_approval_transitions.py::test_changed_event_digest_fails_closed
+    - tests/gateway/test_approval_transitions.py::test_agent_status_reflects_durable_resolution_without_exposing_payload
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2139,6 +2149,7 @@ phases:
       cases:
       - P05-AGENT-STATUS
       - P05-APPROVER-BINDING
+      - P05-APPROVAL-TRANSITIONS
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2181,6 +2192,23 @@ phases:
         - src/least_privilege_agent/gateway/challenges.py
         - src/least_privilege_agent/identity/workflows.py
         - tests/gateway/test_approver_binding.py
+      required_artifacts: []
+    approval-transitions:
+      implemented: true
+      requires:
+      - P05:challenge-role
+      cases:
+      - P05-APPROVAL-TRANSITIONS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/approval_state.py
+        - src/least_privilege_agent/gateway/service.py
+        - src/least_privilege_agent/gateway/task_action.py
+        - src/least_privilege_agent/identity/store.py
+        - tests/gateway/test_approval_transitions.py
       required_artifacts: []
   P06:
     full:

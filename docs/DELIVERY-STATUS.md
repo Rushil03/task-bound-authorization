@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p05-approver-state`.
+Updated: 2026-09-29. Current branch: `work/p05-approval-transitions`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped approval status is merged through PR #49, and the current section binds explicit synthetic approver roles to pending challenges. Authenticated resolution, one-use consumption, and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status and frozen synthetic approver roles are merged through PR #50. The current section implements durable internal approval transitions; separate approver authentication, one-use consumption, and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Task-scoped status merged; challenge role binding is in progress |
+| P05 Approval | IN_PROGRESS | Status and role binding merged; durable transitions are in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1195,5 +1195,25 @@ PR #50 freezes a synthetic approver role in every HIGH challenge at behavioral h
 | CI P05/challenge-role gate | 5 passed, 0 failed/skipped; gate SHA-256 `e1e859c5807334d001c0dda1e759d1766b0df6c63d79119826255401cafcfd16` |
 | Retained archive | Artifact 11068351766; local `artifacts/ci/p05-role-evidence-ba66243.zip`; SHA-256 `a072a870e8c4eddcb79c0cf9b872cd4335b21df69420ff761670a33629c7d1c4`; all 262 gate-recorded checksums verified |
 | Container test | 972 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-29): PR #50 merged expected head `5b996a1b9633ba5a3d87361f573289bf39adb50a` at `fb8a6c60f3c461c89cbecb569595bf70e84ca260` after final-head CI #180 succeeded. Started `work/p05-approval-transitions` from merged main. Frozen challenge roles are DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 append-only approval transitions (2026-09-29, IN PROGRESS): the control database now has immutable approval-event rows. Internal approve/reject records bind the pending challenge, prior digest, actor, role, command, and time. Duplicate commands reuse the original decision; conflicting and concurrent decisions, wrong role, initiator self-approval, expiry, and changed event digests fail closed. Agent status polling now reads the validated current state. This component accepts trusted identity inputs only from an internal caller; no public approver credential or resolver endpoint exists yet, and approval consumption remains pending.
+
+## P05 append-only approval transitions checkpoint acceptance
+
+PR #51 adds an internal, append-only approval decision ledger at behavioral head `3dcdd03738f687f1acd699c89b059778db168d4d`. The checked workflow uses PR test-merge source `f0352009a795e118fc5f19fcec907baf4d2cdea0`. Events bind the immutable challenge and prior digest, actor, role, command, timestamp, and resulting approval. Duplicate commands replay; conflicting and concurrent resolutions, wrong role, initiator self-approval, expiry, and corrupted events fail closed. The agent's own status endpoint reads the validated current state. No external approver credential or public resolver is exposed by this component.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,011 passed; Ruff check and format passed |
+| Clean local gates | P01–P04/full and P05 components through approval-transitions passed; no mandatory skips |
+| Local P05/approval-transitions | `artifacts/verification/3dcdd03738f687f1acd699c89b059778db168d4d/P05/20260929T233912-d30f6c2b/gate.json` |
+| CI run | Phase verification #182: SUCCESS; 51 gate records, topology declaration, container build/test |
+| CI P05/approval-transitions gate | 6 passed, 0 failed/skipped; gate SHA-256 `93fa6c23a5f743fb94cde67592d3ed566d9382373ad9b70b2650e5a66a181500` |
+| Retained archive | Artifact 11068004315; local `artifacts/ci/p05-transitions-evidence-3dcdd03.zip`; SHA-256 `8cf9254f71067c33e83053deb54746d85c5046a05c8877a3f527bef52913034f`; all 265 gate-recorded checksums verified |
+| Container test | 978 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
