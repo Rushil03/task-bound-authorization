@@ -16,7 +16,10 @@ from tests.gateway.test_admit import authority as authority
 from tests.gateway.test_tool_dispatch import gateway
 from tests.identity.test_compile import setup as setup
 
-pytestmark = pytest.mark.gate_case("P04-AUDIT-OUTAGE-COMPONENT")
+pytestmark = [
+    pytest.mark.gate_case("P04-AUDIT-OUTAGE-COMPONENT"),
+    pytest.mark.gate_case("P04-AUDIT-OUTAGE"),
+]
 
 
 def _token(authority):

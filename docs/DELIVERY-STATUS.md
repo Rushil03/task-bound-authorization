@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-integrated-crash-recovery`.
+Updated: 2026-09-29. Current branch: `work/p04-integrated-audit-outage`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, fresh P02 metadata integration, post-effect release integration, cumulative HTTP budgets, and integrated LOW/HIGH/CRITICAL outcomes are merged through PR #43. The current section tests crash recovery through fresh HTTP gateway instances. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, fresh P02 metadata integration, post-effect release integration, cumulative HTTP budgets, integrated LOW/HIGH/CRITICAL outcomes, and fresh-instance crash recovery are merged through PR #44. The current section tests control-store outages through authenticated HTTP. Approval resolution and one-use consumption, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Integrated risk outcomes are merged; crash recovery is in review |
+| P04 Policy and gateway | IN_PROGRESS | Crash recovery is merged; integrated audit outages are in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -1075,3 +1075,7 @@ PR #44 extends the full-phase P04-CRASH-RECOVERY case through fresh HTTP gateway
 | Container test | 957 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-29): PR #44 merged expected head `70f974d228f5fffee976f84dc39f18cba0794073` at `bcb68ffaeb6b61d55126364b3c13d075578245d7`. Started `work/p04-integrated-audit-outage` from merged main. Integrated crash recovery is DONE as a component; audit-outage integration and full P04 remain IN_PROGRESS.
+
+- P04 integrated audit outages (2026-09-29, IN REVIEW): the full-phase P04-AUDIT-OUTAGE case combines durable store-fault checks with actual authenticated HTTP requests. Admission-store failure returns unavailable before budget reservation or tool access; after restoring the store, the same key executes once. Settlement-store failure after a committed tool effect returns outcome_unknown, keeps the original run barrier, and blocks a replacement key; restoring the store reconciles the original receipt and emits one response without a second effect. SQLite abort triggers are test-only failure injection.
