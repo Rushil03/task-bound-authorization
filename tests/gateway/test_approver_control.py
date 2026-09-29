@@ -11,6 +11,7 @@ from least_privilege_agent.gateway.approver_control import (
     ApproverKey,
     create_approver_app,
 )
+from least_privilege_agent.identity.lifecycle import TaskTransition
 from tests.gateway.test_admit import admit, prepare
 from tests.gateway.test_admit import authority as authority
 from tests.identity.test_compile import setup as setup
@@ -187,3 +188,28 @@ def test_eligibility_lookup_failure_is_closed_without_decision(authority):
     assert result.status_code == 503
     with authority[0].transaction() as connection:
         assert connection.execute("SELECT count(*) FROM approval_events").fetchone()[0] == 0
+
+
+def test_committed_command_replays_after_task_revocation_without_new_authority(authority):
+    approval, _, _ = pending(authority)
+    client, _ = system(authority)
+    reviewer = token(run=approval.authority.run_id, role=approval.approver_role)
+    first = decide(client, approval.approval_id, reviewer)
+    assert first.status_code == 200
+    authority[0].transition(
+        TaskTransition(
+            command_id="revoke-after-decision",
+            task_id=approval.authority.task_id,
+            target="REVOKED",
+            expected_revision=1,
+            expected_epoch=0,
+        ),
+        actor="controller-1",
+        now=102,
+    )
+    replay = decide(client, approval.approval_id, reviewer)
+    different = decide(client, approval.approval_id, reviewer, command="new-decision")
+    assert replay.status_code == 200 and replay.json() == first.json()
+    assert different.status_code == 409
+    with authority[0].transaction() as connection:
+        assert connection.execute("SELECT count(*) FROM approval_events").fetchone()[0] == 1

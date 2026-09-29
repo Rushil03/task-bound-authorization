@@ -152,7 +152,12 @@ class ApproverControl:
         self.clock = clock or (lambda: int(time.time()))
 
     def _authorized_in(
-        self, connection: sqlite3.Connection, claims: ApproverClaims, approval_id: str
+        self,
+        connection: sqlite3.Connection,
+        claims: ApproverClaims,
+        approval_id: str,
+        *,
+        require_active: bool,
     ):
         challenge = lookup_challenge_by_id_in(connection, approval_id)
         if challenge is None:
@@ -167,21 +172,22 @@ class ApproverControl:
             or self.eligible(claims.sub, claims.role, authority.workflow_id) is not True
         ):
             return None
-        bundle, run, state = self.store.current_task_in(
-            connection, authority.task_id, now=self.clock()
-        )
-        if (
-            not run.active
-            or state.status != "ACTIVE"
-            or bundle.task.run_id != claims.run_id
-            or bundle.task.workflow_id != authority.workflow_id
-        ):
-            return None
+        if require_active:
+            bundle, run, state = self.store.current_task_in(
+                connection, authority.task_id, now=self.clock()
+            )
+            if (
+                not run.active
+                or state.status != "ACTIVE"
+                or bundle.task.run_id != claims.run_id
+                or bundle.task.workflow_id != authority.workflow_id
+            ):
+                return None
         return approval, challenge
 
     def review(self, claims: ApproverClaims, approval_id: str):
         with self.store.transaction() as connection:
-            authorized = self._authorized_in(connection, claims, approval_id)
+            authorized = self._authorized_in(connection, claims, approval_id, require_active=True)
             if authorized is None:
                 return None
             approval, challenge = authorized
@@ -200,9 +206,16 @@ class ApproverControl:
 
     def resolve(self, claims: ApproverClaims, approval_id: str, command: ApprovalDecisionCommand):
         with self.store.transaction() as connection:
-            authorized = self._authorized_in(connection, claims, approval_id)
+            authorized = self._authorized_in(connection, claims, approval_id, require_active=False)
             if authorized is None:
                 return None
+            approval, _ = authorized
+            if approval.status == "PENDING":
+                if (
+                    self._authorized_in(connection, claims, approval_id, require_active=True)
+                    is None
+                ):
+                    return None
             return record_resolution_in(
                 self.store,
                 connection,
@@ -293,12 +306,12 @@ def create_approver_app(control: ApproverControl, credentials: ApproverCredentia
             )
         except InvalidApproverCredential:
             return response({"status": "invalid_credential"}, 401)
-        except ValidationError, WireError, ValueError:
-            return response({"status": "invalid_request"}, 422)
         except ApprovalStateConflict:
             return response({"status": "conflict"}, 409)
         except ControlConflict, LifecycleDenied:
             return response({"status": "not_found"}, 404)
+        except ValidationError, WireError, ValueError:
+            return response({"status": "invalid_request"}, 422)
         except ApprovalStateCorrupt, ChallengeCorrupt, ControlCorrupt, sqlite3.Error:
             return response(
                 {"status": "control_unavailable", "do_not_retry_as_new_command": True}, 503

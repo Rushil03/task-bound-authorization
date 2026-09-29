@@ -1157,6 +1157,7 @@ cases:
     - tests/gateway/test_approver_control.py::test_current_directory_revocation_blocks_review_and_resolution
     - tests/gateway/test_approver_control.py::test_authentication_precedes_body_and_invalid_commands_do_not_append
     - tests/gateway/test_approver_control.py::test_eligibility_lookup_failure_is_closed_without_decision
+    - tests/gateway/test_approver_control.py::test_committed_command_replays_after_task_revocation_without_new_authority
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
