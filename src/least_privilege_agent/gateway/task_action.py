@@ -13,7 +13,10 @@ from least_privilege_agent.gateway.admit import (
     admit_task_operation,
 )
 from least_privilege_agent.gateway.budgets import BudgetExceeded, BudgetUnavailable
-from least_privilege_agent.gateway.challenges import ChallengeUnavailable
+from least_privilege_agent.gateway.challenges import (
+    ChallengeUnavailable,
+    lookup_challenge_by_id_in,
+)
 from least_privilege_agent.gateway.prepare import ProposalUnavailable, prepare_task_proposal
 from least_privilege_agent.gateway.proposals import ProposalConflict
 from least_privilege_agent.gateway.recovery_state import RecoveryConflict, lookup_state_in
@@ -204,3 +207,14 @@ class TaskActionOrchestrator(_ActionOrchestrator):
 
     def authenticate(self, token: str) -> None:
         self.credentials.authenticate_task(token)
+
+    def approval_status(self, token: str, approval_id: Identifier) -> str | None:
+        claims = self.credentials.authenticate_task(token)
+        with self.control.transaction() as connection:
+            self.credentials.validate_task_in(token, connection, claims.task_id)
+            challenge = lookup_challenge_by_id_in(connection, approval_id)
+            if challenge is None or challenge.approval.authority.task_id != claims.task_id:
+                return None
+            if self.credentials.clock() >= challenge.approval.expires_at:
+                return "EXPIRED"
+            return challenge.approval.status

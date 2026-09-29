@@ -77,6 +77,17 @@ def lookup_challenge_in(
     return _stored(connection, row) if row is not None else None
 
 
+def lookup_challenge_by_id_in(
+    connection: sqlite3.Connection, approval_id: str
+) -> ChallengeRecord | None:
+    if not connection.in_transaction:
+        raise ValueError("challenge lookup requires a control transaction")
+    row = connection.execute(
+        "SELECT * FROM approval_challenges WHERE approval_id=?", (approval_id,)
+    ).fetchone()
+    return _stored(connection, row) if row is not None else None
+
+
 def record_challenge_in(
     connection: sqlite3.Connection,
     proposal: Proposal,

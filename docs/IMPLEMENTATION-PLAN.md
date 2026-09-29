@@ -227,7 +227,7 @@ DONE means LOW/MEDIUM legitimate workflows pass through the real gateway/tool ro
 
 ### Verification and DONE
 
-Run `make verify-phase PHASE=P05`. Cases: `P05-VALID-HIGH`, `P05-SEPARATION`, `P05-TAMPER`, `P05-ONE-USE`, `P05-EXPIRY-REVOCATION`, `P05-VERSION-CHANGE`, `P05-APPROVER-PREDICATES`, and `P05-FULL-WORKFLOWS`.
+Run `make verify-phase PHASE=P05`. Cases: `P05-AGENT-STATUS`, `P05-VALID-HIGH`, `P05-SEPARATION`, `P05-TAMPER`, `P05-ONE-USE`, `P05-EXPIRY-REVOCATION`, `P05-VERSION-CHANGE`, `P05-APPROVER-PREDICATES`, and `P05-FULL-WORKFLOWS`. The bounded `P05/agent-status` component verifies only task-scoped polling of pending/effectively expired challenges; it does not implement approval resolution or consumption.
 
 DONE means every legitimate development workflow completes in all modes, TASK_BOUND HIGH effects have exactly one valid consumed approval per operation, negative approval cases have no new effect or protected release, and the approved payload is identical to the executed payload. All required approval and budget races pass. Human speed, judgment, and fatigue remain unmeasured.
 

@@ -1,5 +1,6 @@
 """Bounded authenticated HTTP surface for the composed mode-specific action paths."""
 
+import sqlite3
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -12,6 +13,7 @@ from least_privilege_agent.contracts.base import MAX_WIRE_BYTES, Identifier, Pos
 from least_privilege_agent.contracts.protocol import ActionResponse
 from least_privilege_agent.contracts.serialization import WireError, canonical_bytes, parse_wire
 from least_privilege_agent.gateway.baseline_action import BaselineActionOrchestrator
+from least_privilege_agent.gateway.challenges import ChallengeCorrupt
 from least_privilege_agent.gateway.task_action import TaskActionOrchestrator
 from least_privilege_agent.identity.credentials import InvalidAgentCredential
 
@@ -110,5 +112,32 @@ def create_app(
             max_result_bytes=per_operation_result_bytes,
         )
         return _response(result)
+
+    if isinstance(orchestrator, TaskActionOrchestrator):
+
+        @app.get("/v1/approvals/{approval_id}")
+        async def approval_status(request: Request, approval_id: str):
+            authorization = request.headers.getlist("authorization")
+            if len(authorization) != 1:
+                return Response(status_code=401, headers={"Cache-Control": "no-store"})
+            parts = authorization[0].split(" ")
+            if len(parts) != 2 or parts[0].lower() != "bearer":
+                return Response(status_code=401, headers={"Cache-Control": "no-store"})
+            try:
+                valid_id = TypeAdapter(Identifier).validate_python(approval_id, strict=True)
+                status = await run_in_threadpool(orchestrator.approval_status, parts[1], valid_id)
+            except InvalidAgentCredential:
+                return Response(status_code=401, headers={"Cache-Control": "no-store"})
+            except ValidationError:
+                return Response(status_code=404, headers={"Cache-Control": "no-store"})
+            except ChallengeCorrupt, sqlite3.Error:
+                return Response(status_code=503, headers={"Cache-Control": "no-store"})
+            if status is None:
+                return Response(status_code=404, headers={"Cache-Control": "no-store"})
+            return Response(
+                canonical_bytes({"schema_version": 1, "status": status}),
+                media_type="application/json",
+                headers={"Cache-Control": "no-store"},
+            )
 
     return app
