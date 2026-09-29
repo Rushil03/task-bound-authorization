@@ -1161,3 +1161,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Phase transition (2026-09-29): PR #48 merged expected head `1a539f0d35d0de847cdca89e9d4a2c59ca99031f` at `d8ba8fca64f92fac080f5c8e7f3737de7e1c92d3` after final-head CI #174 succeeded. P04 is DONE within its documented synthetic, provider-free boundary. Started `work/p05-approval-resolution` from merged main. P05 status, authenticated resolver, one-use consumption, and full workflows are outstanding.
 
 - P05 task-scoped approval status (2026-09-29, IN PROGRESS): the authenticated task gateway now exposes only `{schema_version,status}` for the current task's challenge. Unknown and other-task approval IDs share an empty 404 response; invalid credentials return an empty 401. The current task binding is rechecked under the control lock. Expiry is an effective read-only status derived from the frozen challenge deadline; durable resolver transitions and one-use consumption are not implemented by this section.
+
+## P05 task-scoped approval status checkpoint acceptance
+
+PR #49 adds the task-only status endpoint at behavioral head `b04de762d38ce7051eed7dfb8a3b952d181712a8`. The checked workflow uses PR test-merge source `2ef74a215c69e542f3e4f9df040871571eb23a5f`. A live task token reveals only its own approval status; an active second task, invalid token, unknown ID, and malformed ID do not disclose the challenge. Effective expiry is a read-only view; durable approval decisions and consumption remain unimplemented.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,000 passed; Ruff check and format passed |
+| Clean local gates | P01–P04/full and P05/agent-status passed; no mandatory skips |
+| Local P05/agent-status | `artifacts/verification/b04de762d38ce7051eed7dfb8a3b952d181712a8/P05/20260929T162653-b4ee7152/gate.json` |
+| CI run | Phase verification #176: SUCCESS; 49 gate records, topology declaration, container build/test |
+| CI P05/agent-status gate | 3 passed, 0 failed/skipped; gate SHA-256 `7af8ed8d38990c81849cdc55785c6cd3550b90ea2823a16edcd2bcf641d44207` |
+| Retained archive | Artifact 11046519010; local `artifacts/ci/p05-status-evidence-b04de76.zip`; SHA-256 `0b36f0f06e148373e4e9e80a1b8aacf7af46c99b9f8385d006455949dbd78b95`; all 259 gate-recorded checksums verified |
+| Container test | 967 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
