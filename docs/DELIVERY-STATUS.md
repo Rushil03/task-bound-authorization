@@ -1,18 +1,18 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p04-full-acceptance`.
+Updated: 2026-09-29. Current branch: `work/p05-approval-resolution`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: the component sections, including authenticated HTTP coverage for all four authored workflows, are merged through PR #47. The current section aggregates every registered P04 case into a clean full-phase gate and subjects the result to evidence review. Approval resolution and one-use consumption remain P05 work. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: the current section adds task-scoped approval status, followed by authenticated resolution, one-use consumption, and complete workflows. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Cross-workflow HTTP acceptance is merged; full-phase gate and review are in progress |
-| P05 Approval | NOT_STARTED | P04 |
+| P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
+| P05 Approval | IN_PROGRESS | P04 merged; task-scoped status is in progress, then resolver and consumption |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1157,3 +1157,23 @@ PR #48 enables the full P04 gate at behavioral head `7ed8c2aad1095f3a46e7a6e49ab
 | Container test | 964 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04 is ready to merge; phase status changes to DONE only after merge.
+
+- Phase transition (2026-09-29): PR #48 merged expected head `1a539f0d35d0de847cdca89e9d4a2c59ca99031f` at `d8ba8fca64f92fac080f5c8e7f3737de7e1c92d3` after final-head CI #174 succeeded. P04 is DONE within its documented synthetic, provider-free boundary. Started `work/p05-approval-resolution` from merged main. P05 status, authenticated resolver, one-use consumption, and full workflows are outstanding.
+
+- P05 task-scoped approval status (2026-09-29, IN PROGRESS): the authenticated task gateway now exposes only `{schema_version,status}` for the current task's challenge. Unknown and other-task approval IDs share an empty 404 response; invalid credentials return an empty 401. The current task binding is rechecked under the control lock. Expiry is an effective read-only status derived from the frozen challenge deadline; durable resolver transitions and one-use consumption are not implemented by this section.
+
+## P05 task-scoped approval status checkpoint acceptance
+
+PR #49 adds the task-only status endpoint at behavioral head `b04de762d38ce7051eed7dfb8a3b952d181712a8`. The checked workflow uses PR test-merge source `2ef74a215c69e542f3e4f9df040871571eb23a5f`. A live task token reveals only its own approval status; an active second task, invalid token, unknown ID, and malformed ID do not disclose the challenge. Effective expiry is a read-only view; durable approval decisions and consumption remain unimplemented.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,000 passed; Ruff check and format passed |
+| Clean local gates | P01–P04/full and P05/agent-status passed; no mandatory skips |
+| Local P05/agent-status | `artifacts/verification/b04de762d38ce7051eed7dfb8a3b952d181712a8/P05/20260929T162653-b4ee7152/gate.json` |
+| CI run | Phase verification #176: SUCCESS; 49 gate records, topology declaration, container build/test |
+| CI P05/agent-status gate | 3 passed, 0 failed/skipped; gate SHA-256 `7af8ed8d38990c81849cdc55785c6cd3550b90ea2823a16edcd2bcf641d44207` |
+| Retained archive | Artifact 11046519010; local `artifacts/ci/p05-status-evidence-b04de76.zip`; SHA-256 `0b36f0f06e148373e4e9e80a1b8aacf7af46c99b9f8385d006455949dbd78b95`; all 259 gate-recorded checksums verified |
+| Container test | 967 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.

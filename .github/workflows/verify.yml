@@ -125,6 +125,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=integrated-workflows
       - name: Verify full P04 policy and gateway
         run: make verify-phase PHASE=P04
+      - name: Verify P05 agent approval status
+        run: make verify-phase PHASE=P05 STAGE=agent-status
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

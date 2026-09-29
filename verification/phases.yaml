@@ -1118,6 +1118,13 @@ cases:
     - tests/gateway/test_integrated_workflows_http.py::test_each_workflow_reads_writes_and_rejects_wrong_target_over_http[onboarding]
     - tests/gateway/test_integrated_workflows_http.py::test_each_workflow_reads_writes_and_rejects_wrong_target_over_http[invoice]
     - tests/gateway/test_integrated_workflows_http.py::test_each_workflow_reads_writes_and_rejects_wrong_target_over_http[access]
+  P05-AGENT-STATUS:
+    selectors:
+    - tests/gateway/test_approval_status_http.py
+    expected_nodes:
+    - tests/gateway/test_approval_status_http.py::test_agent_can_poll_own_pending_and_effectively_expired_challenge
+    - tests/gateway/test_approval_status_http.py::test_status_rejects_invalid_credentials_and_hides_unknown_ids
+    - tests/gateway/test_approval_status_http.py::test_valid_credential_for_another_task_cannot_poll_challenge
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2121,6 +2128,7 @@ phases:
       requires:
       - P04:full
       cases:
+      - P05-AGENT-STATUS
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2130,6 +2138,22 @@ phases:
       - P05-VALID-HIGH
       - P05-VERSION-CHANGE
       commands: []
+      required_artifacts: []
+    agent-status:
+      implemented: true
+      requires:
+      - P04:full
+      cases:
+      - P05-AGENT-STATUS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/challenges.py
+        - src/least_privilege_agent/gateway/service.py
+        - src/least_privilege_agent/gateway/task_action.py
+        - tests/gateway/test_approval_status_http.py
       required_artifacts: []
   P06:
     full:
