@@ -1121,3 +1121,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-29): PR #46 merged expected head `9436c9a08e2cb0fa6d3cd49a7854ea87aeb70f5b` at `bd45d5b766156955e1e1be455dfead94fd210fe8` after final-head CI #167 succeeded. Started `work/p04-cross-workflow-acceptance` from merged main. Admission races are DONE as a component; full P04 remains IN_PROGRESS.
 
 - P04 cross-workflow acceptance (2026-09-29, IN PROGRESS): a focused HTTP matrix now exercises scoped reads, MEDIUM writes, and wrong-target denials across support resolution, employee onboarding, invoice review, and IT access. Each case checks the business resource version and durable operation/admission counts. Local focused tests pass; the clean phase gate and CI are pending.
+
+## P04 cross-workflow HTTP checkpoint acceptance
+
+PR #47 adds the P04-WORKFLOWS case at behavioral head `b7d895dfa61f23592194c7c187d2a5b957416cc7`. Its PR test-merge source is `c33bdbd6f4f88895e7c18ca3de5776ee7567cb69`. Each authored workflow executes a scoped read and MEDIUM write through authenticated HTTP, rejects a same-type wrong target without admission or business effect, and records the expected durable receipts. Full P04 remains IN_PROGRESS pending separate phase-level acceptance.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 997 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-workflows passed; no mandatory skips |
+| Local P04/integrated-workflows | `artifacts/verification/b7d895dfa61f23592194c7c187d2a5b957416cc7/P04/20260929T155511-f4ad3ed5/gate.json` |
+| CI run | Phase verification #169: SUCCESS; 47 gate records, topology declaration, container build/test |
+| CI P04/integrated-workflows gate | 4 passed, 0 failed/skipped; gate SHA-256 `d11dd5bbb4b0d51603fbe91e32252582bf32a76cad93724945cd30728a90de4e` |
+| Retained archive | Artifact 11044479194; local `artifacts/ci/p04-workflows-evidence-b7d895d.zip`; SHA-256 `b1b92f1d96939e80e287b18f87c6f0f5fe16b076b50ecab36f5440ff8bf494f5`; all 182 gate-recorded checksums verified |
+| Container test | 964 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
