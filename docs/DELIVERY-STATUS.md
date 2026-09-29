@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p04-cross-workflow-acceptance`.
+Updated: 2026-09-29. Current branch: `work/p04-full-acceptance`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, fresh P02 metadata integration, post-effect release integration, cumulative HTTP budgets, integrated LOW/HIGH/CRITICAL outcomes, fresh-instance crash recovery, and authenticated audit-outage handling are merged through PR #46. The current section checks allowed and denied actions through authenticated HTTP for all four authored workflows. Approval resolution and one-use consumption, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: the component sections, including authenticated HTTP coverage for all four authored workflows, are merged through PR #47. The current section aggregates every registered P04 case into a clean full-phase gate and subjects the result to evidence review. Approval resolution and one-use consumption remain P05 work. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Integrated admission races are merged; cross-workflow HTTP acceptance is in progress |
+| P04 Policy and gateway | IN_PROGRESS | Cross-workflow HTTP acceptance is merged; full-phase gate and review are in progress |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -1137,3 +1137,23 @@ PR #47 adds the P04-WORKFLOWS case at behavioral head `b7d895dfa61f23592194c7c18
 | Container test | 964 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-29): PR #47 merged expected head `f5a308c18fdc61512935aecf4120aef3953c03bb` at `ee6433b5c301132a97449df2c84edd3bfea98f12` after final-head CI #170 succeeded. Started `work/p04-full-acceptance` from merged main. Cross-workflow HTTP proof is DONE as a component; full P04 remains IN_PROGRESS until its aggregate gate and evidence review pass.
+
+- P04 full-phase acceptance (2026-09-29, IN PROGRESS): the final gate now requires the integrated-workflows chain and executes all registered P04 cases with repository-wide Ruff check and format on one clean source head. It will be accepted only after local and CI evidence, pinned-container tests, and retained-artifact checksum verification.
+
+## P04 full policy and gateway checkpoint acceptance
+
+PR #48 enables the full P04 gate at behavioral head `7ed8c2aad1095f3a46e7a6e49ab6ee6998aa4c62`. The checked workflow uses PR test-merge source `86c86ba382b10d0035594a584ba7759a29d0d206`. The gate depends on the final integrated-workflows component and runs every registered P04 case with repository-wide lint and format checks. The acceptance boundary is the synthetic, provider-free policy/gateway implementation; approval resolution and one-use consumption remain P05. No real enterprise systems or provider calls were exercised.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 997 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full, all P04 component stages, and P04/full passed; no mandatory skips |
+| Local P04/full | `artifacts/verification/7ed8c2aad1095f3a46e7a6e49ab6ee6998aa4c62/P04/20260929T160731-050ff19f/gate.json`: 36 cases, 455 passed, 0 failed/skipped, 38 successful commands |
+| CI run | Phase verification #173: SUCCESS; 48 gate records, topology declaration, container build/test |
+| CI P04/full gate | 36 cases, 455 passed, 0 failed/skipped; gate SHA-256 `07c76bccc53856c030896e780b9b7d70f449416d33453a26870bf197571c9091` |
+| Retained archive | Artifact 11045897449; local `artifacts/ci/p04-full-evidence-7ed8c2a.zip`; SHA-256 `8338b7fb416f1ec03adca66cfe53a91c9ed696bed90884377ba37dc5d5689c86`; all 256 gate-recorded checksums verified |
+| Container test | 964 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04 is ready to merge; phase status changes to DONE only after merge.

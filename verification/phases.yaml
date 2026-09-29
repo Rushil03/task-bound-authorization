@@ -189,7 +189,7 @@ cases:
       [*a]]'
     - 'tests/verification/test_gate_failures.py::test_registry_rejects_duplicate_alias_and_coerced_version[schema_version:
       true\ncases: {}\nphases: {}]'
-    - tests/verification/test_gate_failures.py::test_completed_identity_phase_and_future_phases
+    - tests/verification/test_gate_failures.py::test_completed_gateway_phase_and_future_phases
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[failure]
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[skip]
     - tests/verification/test_gate_failures.py::test_timeout_is_failure_and_records_attempted_command
@@ -1511,10 +1511,11 @@ phases:
       required_artifacts: []
   P04:
     full:
-      implemented: false
+      implemented: true
       requires:
       - P02:full
       - P03:full
+      - P04:integrated-workflows
       cases:
       - P04-ADMISSION-RACES
       - P04-AUDIT-OUTAGE
@@ -1552,7 +1553,18 @@ phases:
       - P04-AUDIT-OUTAGE-COMPONENT
       - P04-ADMISSION-RACES-COMPONENT
       - P04-STATE-LOCKS
-      commands: []
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
+      - - '{python}'
+        - -m
+        - ruff
+        - format
+        - --check
+        - .
       required_artifacts: []
     risk-catalog:
       implemented: true
