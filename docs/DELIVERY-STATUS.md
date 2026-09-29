@@ -977,3 +977,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - P04 real metadata integration (2026-09-28, IN REVIEW): the composed authenticated HTTP path now has positive and negative tests against the P02 business database's transaction-aware `metadata_in` implementation. A normal business write advances a real record version; a new key binds the fresh version while replay preserves the old operation. A changed customer contact fact is fetched fresh and blocks a new admission with no tool attempt. The gateway calls the P02 business database API under its business transaction; this checkpoint does not claim an HTTP hop to `/v1/metadata` or full P04 completion.
 
 - Verification correction (2026-09-28): the new gate exposed the verifier's fixed 32-link transitive prerequisite limit. The limit is now 128 while cycle detection and transitive hashes remain mandatory; a 40-link fixture proves that a growing phase chain remains verifiable. The first local gate run stopped at the new stage solely on this prerequisite-depth limit; it must be rerun from a clean commit.
+
+## P04 real metadata checkpoint acceptance
+
+PR #40 validates the P02 business database's transaction-aware metadata implementation through the composed authenticated gateway at behavioral head `2846ff8a6bfe3fd0909cdb0a9a392b1f2b263d38`. The checked workflow uses PR test-merge source `22900b69c8104e9fdb14844447ce796a1f0f09b5`. A normal write advances the trusted ticket version, which a new proposal binds, while a replay retains the original operation. Changing a customer contact fact causes a fresh proposal to deny without admission or tool access. The gateway's current integration is an in-process P02 database call, not an HTTP hop to `/v1/metadata`.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 979 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-real-metadata passed; no mandatory skips |
+| Local P04/integrated-real-metadata | `artifacts/verification/2846ff8a6bfe3fd0909cdb0a9a392b1f2b263d38/P04/20260929T034348-98371938/gate.json` |
+| CI run | Phase verification #147: SUCCESS; forty gate records, topology declaration, container build/test |
+| CI P04/integrated-real-metadata gate | 2 passed, 0 failed/skipped; gate SHA-256 `24d1029deb6873e4b2573fe61b7bf80328cad7430cce0209978b5e45065212f9` |
+| Retained archive | Artifact 11011922304; local `artifacts/ci/p04-real-metadata-evidence-2846ff8.zip`; SHA-256 `025e59400748537bd0676fc19a823ba09459761f89a0747e0929219d80debda2`; all 161 gate-recorded checksums verified |
+| Container test | 946 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
