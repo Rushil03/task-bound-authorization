@@ -123,6 +123,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=integrated-admission-races
       - name: Verify P04 integrated authored workflows
         run: make verify-phase PHASE=P04 STAGE=integrated-workflows
+      - name: Verify full P04 policy and gateway
+        run: make verify-phase PHASE=P04
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

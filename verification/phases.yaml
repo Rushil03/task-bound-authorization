@@ -1511,10 +1511,11 @@ phases:
       required_artifacts: []
   P04:
     full:
-      implemented: false
+      implemented: true
       requires:
       - P02:full
       - P03:full
+      - P04:integrated-workflows
       cases:
       - P04-ADMISSION-RACES
       - P04-AUDIT-OUTAGE
@@ -1552,7 +1553,18 @@ phases:
       - P04-AUDIT-OUTAGE-COMPONENT
       - P04-ADMISSION-RACES-COMPONENT
       - P04-STATE-LOCKS
-      commands: []
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
+      - - '{python}'
+        - -m
+        - ruff
+        - format
+        - --check
+        - .
       required_artifacts: []
     risk-catalog:
       implemented: true
