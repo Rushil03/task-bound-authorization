@@ -1101,6 +1101,15 @@ cases:
     - tests/gateway/test_audit_outage.py::test_action_http_reports_unknown_while_settlement_store_is_unavailable
     - tests/gateway/test_integrated_audit_http.py::test_admission_store_outage_returns_503_then_original_key_can_execute
     - tests/gateway/test_integrated_audit_http.py::test_settlement_store_outage_withholds_then_reconciles_original_effect
+  P04-ADMISSION-RACES:
+    selectors:
+    - tests/gateway/test_admission_races.py
+    - tests/gateway/test_integrated_admission_races_http.py
+    expected_nodes:
+    - tests/gateway/test_admission_races.py::test_distinct_concurrent_admissions_have_one_budget_winner
+    - tests/gateway/test_admission_races.py::test_version_change_while_waiting_for_business_lock_denies_admission
+    - tests/gateway/test_admission_races.py::test_concurrent_distinct_high_requests_respect_pending_capacity
+    - tests/gateway/test_integrated_admission_races_http.py::test_distinct_concurrent_http_keys_have_one_large_budget_winner
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2057,6 +2066,20 @@ phases:
         - check
         - tests/gateway/test_audit_outage.py
         - tests/gateway/test_integrated_audit_http.py
+      required_artifacts: []
+    integrated-admission-races:
+      implemented: true
+      requires:
+      - P04:integrated-audit-outage
+      cases:
+      - P04-ADMISSION-RACES
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/gateway/test_admission_races.py
+        - tests/gateway/test_integrated_admission_races_http.py
       required_artifacts: []
   P05:
     full:

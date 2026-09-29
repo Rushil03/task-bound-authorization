@@ -12,7 +12,10 @@ from tests.gateway.test_admit import admit, counts, prepare
 from tests.gateway.test_admit import authority as authority
 from tests.identity.test_compile import setup as setup
 
-pytestmark = pytest.mark.gate_case("P04-ADMISSION-RACES-COMPONENT")
+pytestmark = [
+    pytest.mark.gate_case("P04-ADMISSION-RACES-COMPONENT"),
+    pytest.mark.gate_case("P04-ADMISSION-RACES"),
+]
 
 
 def _token(authority):
