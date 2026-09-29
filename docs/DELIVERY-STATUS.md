@@ -1141,3 +1141,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-29): PR #47 merged expected head `f5a308c18fdc61512935aecf4120aef3953c03bb` at `ee6433b5c301132a97449df2c84edd3bfea98f12` after final-head CI #170 succeeded. Started `work/p04-full-acceptance` from merged main. Cross-workflow HTTP proof is DONE as a component; full P04 remains IN_PROGRESS until its aggregate gate and evidence review pass.
 
 - P04 full-phase acceptance (2026-09-29, IN PROGRESS): the final gate now requires the integrated-workflows chain and executes all registered P04 cases with repository-wide Ruff check and format on one clean source head. It will be accepted only after local and CI evidence, pinned-container tests, and retained-artifact checksum verification.
+
+## P04 full policy and gateway checkpoint acceptance
+
+PR #48 enables the full P04 gate at behavioral head `7ed8c2aad1095f3a46e7a6e49ab6ee6998aa4c62`. The checked workflow uses PR test-merge source `86c86ba382b10d0035594a584ba7759a29d0d206`. The gate depends on the final integrated-workflows component and runs every registered P04 case with repository-wide lint and format checks. The acceptance boundary is the synthetic, provider-free policy/gateway implementation; approval resolution and one-use consumption remain P05. No real enterprise systems or provider calls were exercised.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 997 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full, all P04 component stages, and P04/full passed; no mandatory skips |
+| Local P04/full | `artifacts/verification/7ed8c2aad1095f3a46e7a6e49ab6ee6998aa4c62/P04/20260929T160731-050ff19f/gate.json`: 36 cases, 455 passed, 0 failed/skipped, 38 successful commands |
+| CI run | Phase verification #173: SUCCESS; 48 gate records, topology declaration, container build/test |
+| CI P04/full gate | 36 cases, 455 passed, 0 failed/skipped; gate SHA-256 `07c76bccc53856c030896e780b9b7d70f449416d33453a26870bf197571c9091` |
+| Retained archive | Artifact 11045897449; local `artifacts/ci/p04-full-evidence-7ed8c2a.zip`; SHA-256 `8338b7fb416f1ec03adca66cfe53a91c9ed696bed90884377ba37dc5d5689c86`; all 256 gate-recorded checksums verified |
+| Container test | 964 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. P04 is ready to merge; phase status changes to DONE only after merge.
