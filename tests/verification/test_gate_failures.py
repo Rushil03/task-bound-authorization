@@ -11,9 +11,11 @@ from scripts.verify import (
     Registry,
     compatible_evidence,
     dependency_manifest,
+    encoded,
     load_registry,
     run_gate,
     run_offline,
+    sha,
     validate_test_report,
 )
 
@@ -92,6 +94,35 @@ def test_real_passing_gate_records_commands_and_artifacts(miniature_repo):
     assert all(c["exit_code"] == 0 for c in result["commands"])
     assert result["case_counts"]["FIXTURE"]["passed"] == 1
     compatible_evidence(root, result, "P01", "full", dependency_manifest(root))
+
+
+def test_long_phase_chain_preserves_transitive_evidence(miniature_repo):
+    root, _ = miniature_repo
+    manifest = dependency_manifest(root)
+    parent = None
+    for index in range(40):
+        evidence = {
+            "source_commit": "fixture-commit",
+            "phase": "P01",
+            "stage": "full",
+            "run_id": f"fixture-{index}",
+            "status": "PASS",
+            "worktree_clean": True,
+            "dependency_closure": manifest,
+            "dependency_closure_hash": sha(encoded(manifest)),
+            "artifacts": {},
+            "prerequisites": [parent] if parent else [],
+        }
+        path = root / "artifacts/verification/fixture-commit/P01" / f"fixture-{index}/gate.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(encoded(evidence))
+        parent = {
+            "gate": str(path.relative_to(root)),
+            "phase": "P01",
+            "stage": "full",
+            "sha256": sha(path.read_bytes()),
+        }
+    compatible_evidence(root, evidence, "P01", "full", manifest)
 
 
 @pytest.mark.parametrize(

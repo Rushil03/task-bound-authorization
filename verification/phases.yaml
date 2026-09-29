@@ -162,6 +162,7 @@ cases:
     - tests/verification/test_gate_failures.py
     expected_nodes:
     - tests/verification/test_gate_failures.py::test_real_passing_gate_records_commands_and_artifacts
+    - tests/verification/test_gate_failures.py::test_long_phase_chain_preserves_transitive_evidence
     - tests/verification/test_gate_failures.py::test_broken_phase_cannot_pass[unimplemented]
     - tests/verification/test_gate_failures.py::test_broken_phase_cannot_pass[missing_case]
     - tests/verification/test_gate_failures.py::test_broken_phase_cannot_pass[empty_cases]
