@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-integrated-budgets`.
+Updated: 2026-09-28. Current branch: `work/p04-integrated-risk`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, fresh P02 metadata integration, and post-effect release integration are merged through PR #41. The current section tests cumulative task budgets through authenticated HTTP. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, fresh P02 metadata integration, post-effect release integration, and cumulative HTTP budgets are merged through PR #42. The current section tests LOW, HIGH, and CRITICAL risk outcomes through authenticated HTTP. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Post-effect release integration is merged; cumulative HTTP budgets are in review |
+| P04 Policy and gateway | IN_PROGRESS | Cumulative HTTP budgets are merged; integrated risk outcomes are in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -1031,5 +1031,25 @@ PR #42 extends the full-phase P04-BUDGETS case through authenticated HTTP at beh
 | CI P04/integrated-budgets gate | 3 passed, 0 failed/skipped; gate SHA-256 `c822ff535c84769824aac8964f3b4a26fbe750ffdb39efe7b6c17cf0cabca128` |
 | Retained archive | Artifact 11012970562; local `artifacts/ci/p04-budget-evidence-943cbb0.zip`; SHA-256 `a0ebe05927ff4468e6fa007c303c2a828db129399d2996a82293dc5046ccf30e`; all 167 gate-recorded checksums verified |
 | Container test | 952 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #42 merged expected head `89044d1cb399793d21eee1c15d19fff08ca3d48f` at `3ad49a8dcacf342054c803e78373f24021783c1d`. Started `work/p04-integrated-risk` from merged main. Cumulative HTTP budgets are DONE as a component; integrated risk and full P04 remain IN_PROGRESS.
+
+- P04 integrated risk outcomes (2026-09-28, IN REVIEW): the full-phase P04-RISK case now adds authenticated HTTP controls to the complete policy truth table. An in-scope LOW read executes; an in-scope HIGH external send persists a pending approval without tool effect; a deliberately RESTRICTED synthetic invoice produces an in-scope CRITICAL approval action that denies after proposal construction without admission, challenge, or tool effect. The restricted classification is test-only business state, not a change to the authored fixture or production assumptions.
+
+## P04 integrated risk checkpoint acceptance
+
+PR #43 extends the full-phase P04-RISK case through authenticated HTTP at behavioral head `d9d68c42a91f6840b6a00a0dd16f1cc793a98abe`. The checked workflow uses PR test-merge source `849348fc0d163800b4779c75f530880e5c97ddaf`. An in-scope LOW read executes; HIGH produces a pending challenge without tool effect; an in-scope CRITICAL action on test-only restricted synthetic invoice state denies after proposal construction without admission, challenge, or tool access. The authored fixture is unchanged. Full P04 remains IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 987 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-risk passed; no mandatory skips |
+| Local P04/integrated-risk | `artifacts/verification/d9d68c42a91f6840b6a00a0dd16f1cc793a98abe/P04/20260929T041754-482859c2/gate.json` |
+| CI run | Phase verification #156: SUCCESS; forty-three gate records, topology declaration, container build/test |
+| CI P04/integrated-risk gate | 115 passed, 0 failed/skipped; gate SHA-256 `120262fcbec1b8b10e1ccaaef36564680fce663a759346c7267cb756c8180fb6` |
+| Retained archive | Artifact 11013291224; local `artifacts/ci/p04-risk-evidence-d9d68c4.zip`; SHA-256 `dbac1c5732e03c4c21ffc6e746f67cdec3cfca76e56908a0edd778cf2b3bfa04`; all 170 gate-recorded checksums verified |
+| Container test | 954 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.

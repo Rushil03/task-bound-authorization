@@ -956,6 +956,7 @@ cases:
     selectors:
     - tests/policy/test_risk.py
     - tests/identity/test_risk_workflows.py
+    - tests/gateway/test_integrated_risk_http.py
     expected_nodes:
     - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-crm-read_customer]
     - tests/policy/test_risk.py::test_complete_truth_table[PUBLIC-crm-read_ticket]
@@ -1070,6 +1071,8 @@ cases:
     - tests/identity/test_risk_workflows.py::test_unchanged_fixture_workflow_risk_sequence[employee_onboarding-employee:001-expected1]
     - tests/identity/test_risk_workflows.py::test_unchanged_fixture_workflow_risk_sequence[invoice_review-invoice:001-expected2]
     - tests/identity/test_risk_workflows.py::test_unchanged_fixture_workflow_risk_sequence[it_access_request-ticket:access-002-expected3]
+    - tests/gateway/test_integrated_risk_http.py::test_low_executes_and_high_persists_pending_approval_without_effect
+    - tests/gateway/test_integrated_risk_http.py::test_restricted_invoice_critical_action_denies_without_admission_or_tool
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -1983,6 +1986,21 @@ phases:
         - ruff
         - check
         - tests/gateway/test_integrated_budgets_http.py
+      required_artifacts: []
+    integrated-risk:
+      implemented: true
+      requires:
+      - P04:integrated-budgets
+      cases:
+      - P04-RISK
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/policy/test_risk.py
+        - tests/identity/test_risk_workflows.py
+        - tests/gateway/test_integrated_risk_http.py
       required_artifacts: []
   P05:
     full:

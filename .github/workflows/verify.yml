@@ -113,6 +113,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=integrated-release
       - name: Verify P04 integrated cumulative budgets
         run: make verify-phase PHASE=P04 STAGE=integrated-budgets
+      - name: Verify P04 integrated risk outcomes
+        run: make verify-phase PHASE=P04 STAGE=integrated-risk
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container
