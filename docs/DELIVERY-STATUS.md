@@ -1079,3 +1079,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-29): PR #44 merged expected head `70f974d228f5fffee976f84dc39f18cba0794073` at `bcb68ffaeb6b61d55126364b3c13d075578245d7`. Started `work/p04-integrated-audit-outage` from merged main. Integrated crash recovery is DONE as a component; audit-outage integration and full P04 remain IN_PROGRESS.
 
 - P04 integrated audit outages (2026-09-29, IN REVIEW): the full-phase P04-AUDIT-OUTAGE case combines durable store-fault checks with actual authenticated HTTP requests. Admission-store failure returns unavailable before budget reservation or tool access; after restoring the store, the same key executes once. Settlement-store failure after a committed tool effect returns outcome_unknown, keeps the original run barrier, and blocks a replacement key; restoring the store reconciles the original receipt and emits one response without a second effect. SQLite abort triggers are test-only failure injection.
+
+## P04 integrated audit outage checkpoint acceptance
+
+PR #45 extends the full-phase P04-AUDIT-OUTAGE case through authenticated HTTP at behavioral head `44269b8631bf8869ddc0b5f8181377acbdc7aec8`. The checked workflow uses PR test-merge source `03b3447cfa17194f788cfb5910a8124b838d8ba2`. Admission failure returns unavailable with no reservation or tool attempt, then recovers on the original key. Post-effect settlement failure returns outcome_unknown, retains the run barrier, blocks replacement admission, and later releases the original committed effect without duplication. SQLite abort triggers are test-only fault injection. Full P04 remains IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 992 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-audit-outage passed; no mandatory skips |
+| Local P04/integrated-audit-outage | `artifacts/verification/44269b8631bf8869ddc0b5f8181377acbdc7aec8/P04/20260929T152941-8158ee61/gate.json` |
+| CI run | Phase verification #163: SUCCESS; forty-five gate records, topology declaration, container build/test |
+| CI P04/integrated-audit-outage gate | 7 passed, 0 failed/skipped; gate SHA-256 `c926d6e9ea72a881d751acf5bddfa2dc5380d9de60c00b72a3c67573cd829c01` |
+| Retained archive | Artifact 11043813861; local `artifacts/ci/p04-audit-evidence-44269b8.zip`; SHA-256 `1984ef82de2424ff57dbf74440b08d25f6ecacdd8fe0913b89cb3035e6dc9b13`; all 176 gate-recorded checksums verified |
+| Container test | 959 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
