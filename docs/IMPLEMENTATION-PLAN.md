@@ -207,7 +207,7 @@ The P04-01 risk catalog is a bounded, independently mergeable component verified
 
 ### Verification and DONE
 
-Run `make verify-phase PHASE=P04`. Cases: `P04-MODES`, `P04-HARD-SCOPE`, `P04-RISK`, `P04-BUDGETS`, `P04-ADMISSION-RACES`, `P04-CRASH-RECOVERY`, `P04-AUDIT-OUTAGE`, `P04-RELEASE`, and `P04-REAL-METADATA`.
+Run `make verify-phase PHASE=P04`. Cases: `P04-MODES`, `P04-HARD-SCOPE`, `P04-RISK`, `P04-BUDGETS`, `P04-ADMISSION-RACES`, `P04-CRASH-RECOVERY`, `P04-AUDIT-OUTAGE`, `P04-RELEASE`, `P04-REAL-METADATA`, and `P04-WORKFLOWS`. The workflow case exercises one scoped read, one MEDIUM write, and one wrong-target denial through authenticated HTTP for each of the four authored workflows, checking durable admission and business receipts.
 
 DONE means LOW/MEDIUM legitimate workflows pass through the real gateway/tool route; hard-scope/CRITICAL requests deny with no business invocation; HIGH stops for approval with no effect; and cumulative/cursor/parameter probes cannot bypass TASK_BOUND. Every crash must produce either verifiable terminal evidence or durable UNKNOWN with admissions stopped, reservations retained, and the run quarantined. No crash may produce duplicate effects, erase uncertainty, or invent no-effect proof. Approval-dependent completion is deliberately deferred to P05. Every mandatory negative check has a positive control so a deny-all gateway cannot pass.
 

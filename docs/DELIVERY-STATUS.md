@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p04-integrated-admission-races`.
+Updated: 2026-09-29. Current branch: `work/p04-cross-workflow-acceptance`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, fresh P02 metadata integration, post-effect release integration, cumulative HTTP budgets, integrated LOW/HIGH/CRITICAL outcomes, fresh-instance crash recovery, and authenticated audit-outage handling are merged through PR #45. The current section tests concurrent admissions through authenticated HTTP. Approval resolution and one-use consumption, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, fresh P02 metadata integration, post-effect release integration, cumulative HTTP budgets, integrated LOW/HIGH/CRITICAL outcomes, fresh-instance crash recovery, and authenticated audit-outage handling are merged through PR #46. The current section checks allowed and denied actions through authenticated HTTP for all four authored workflows. Approval resolution and one-use consumption, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Integrated audit outages are merged; HTTP admission races are in review |
+| P04 Policy and gateway | IN_PROGRESS | Integrated admission races are merged; cross-workflow HTTP acceptance is in progress |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -670,6 +670,8 @@ PR #24 adds a locked run/assignment/lifecycle lookup and baseline credential rec
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
 
+
+
 - Section transition (2026-09-24): PR #24 merged expected head `3d40db7c469c9de08768f3764ff62fc0a8099315` at `f3f57dcc54ad2cf06922174d388ca6f067a9af8c`. Started `work/p04-baseline-projection` from merged main. Baseline credential locking is DONE as a prerequisite; baseline action projection, admission, release, and full P04 remain IN_PROGRESS.
 
 - P04 baseline action projection (2026-09-24, IN REVIEW): a mode-specific projector now selects current classified business records and exact fields for every non-search action in the shared 25-action catalog. It permits an otherwise valid wrong-task target in a baseline projection, requires current metadata for referenced resources, and rejects missing field classifications. Search/list projection remains deliberately unavailable until the gateway can prove a complete bounded collection snapshot. This is a pure projection component, not baseline business-action admission.
@@ -1115,3 +1117,7 @@ PR #46 extends the full-phase P04-ADMISSION-RACES case through concurrent authen
 | Container test | 960 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-29): PR #46 merged expected head `9436c9a08e2cb0fa6d3cd49a7854ea87aeb70f5b` at `bd45d5b766156955e1e1be455dfead94fd210fe8` after final-head CI #167 succeeded. Started `work/p04-cross-workflow-acceptance` from merged main. Admission races are DONE as a component; full P04 remains IN_PROGRESS.
+
+- P04 cross-workflow acceptance (2026-09-29, IN PROGRESS): a focused HTTP matrix now exercises scoped reads, MEDIUM writes, and wrong-target denials across support resolution, employee onboarding, invoice review, and IT access. Each case checks the business resource version and durable operation/admission counts. Local focused tests pass; the clean phase gate and CI are pending.
