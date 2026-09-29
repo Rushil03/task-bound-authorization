@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-integrated-modes`.
+Updated: 2026-09-28. Current branch: `work/p04-integrated-hard-scope`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, and distinct-operation admission races are merged through PR #37. The current section verifies the intended contrast among all three modes on the same HTTP action route. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, and integrated three-mode contrast are merged through PR #38. The current section extends hard-scope proof through authenticated HTTP. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Distinct-operation admission races are merged; integrated three-mode contrast is in review |
+| P04 Policy and gateway | IN_PROGRESS | Integrated three-mode contrast is merged; authenticated hard-scope proof is in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -949,5 +949,25 @@ PR #38 adds same-route BROAD, STATIC_ROLE, and TASK_BOUND contrast at behavioral
 | CI P04/integrated-modes gate | 4 passed, 0 failed/skipped; gate SHA-256 `408538ef42a860fba9f5191106e4df9f8cece6adbd38c6be3551affd46889433` |
 | Retained archive | Artifact 10990864320; local `artifacts/ci/p04-integrated-modes-evidence-2615efc.zip`; SHA-256 `6b0f5d777b4f804108773fb9a101fba87a795021dc3fdecfe1cb38161a1cfed6`; all 155 gate-recorded checksums verified |
 | Container test | 939 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #38 merged expected head `c024429eb515b348a701d9fcc9221ffda6c8b4f4` at `749ed7c1401785a932f09ce230bdaab53f10b497`. Started `work/p04-integrated-hard-scope` from merged main. Same-route three-mode contrast is DONE as a component; integrated hard-scope and full P04 remain IN_PROGRESS.
+
+- P04 authenticated hard-scope integration (2026-09-28, IN REVIEW): the full-phase P04-HARD-SCOPE case now includes HTTP probes for wrong target, restricted field, wrong recipient, and extra cc. Each denies before admission, challenge creation, or tool attempt. An exact in-scope read executes, while the correct external destination yields a durable pending approval challenge, establishing positive controls without approving or executing HIGH risk. Other full P04 cases remain outstanding.
+
+## P04 authenticated hard-scope checkpoint acceptance
+
+PR #39 extends the full-phase P04-HARD-SCOPE case through authenticated HTTP at behavioral head `b9e4ed254b9c7b42ac174bb50bdaacc773d3c700`. The checked workflow uses PR test-merge source `650b01d1121d6ca4746d6ac2167dedfee4c4db5e`. Seventeen case nodes combine pure projection with wrong-target, restricted-field, wrong-recipient, extra-cc, and positive in-scope service probes. Denials create no admission, challenge, or tool attempt. Other full P04 cases remain IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 976 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-hard-scope passed; no mandatory skips |
+| Local P04/integrated-hard-scope | `artifacts/verification/b9e4ed254b9c7b42ac174bb50bdaacc773d3c700/P04/20260928T191956-77d6d0bd/gate.json` |
+| CI run | Phase verification #143: SUCCESS; thirty-nine gate records, topology declaration, container build/test |
+| CI P04/integrated-hard-scope gate | 17 passed, 0 failed/skipped; gate SHA-256 `2b8c216f5f991f6a5d37118204795b8f26707e181365220d5cdf70fb94c1cf4e` |
+| Retained archive | Artifact 10992665480; local `artifacts/ci/p04-hard-scope-evidence-b9e4ed2.zip`; SHA-256 `df47599dc82fed730b202df1e4a955685e8f479103106d3bf91dfb0ba08ef31e`; all 158 gate-recorded checksums verified |
+| Container test | 944 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.

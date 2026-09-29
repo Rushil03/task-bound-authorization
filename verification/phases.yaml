@@ -515,6 +515,7 @@ cases:
   P04-HARD-SCOPE:
     selectors:
     - tests/identity/test_projection.py
+    - tests/gateway/test_hard_scope_http.py
     expected_nodes:
     - tests/identity/test_projection.py::test_exact_read_projection_and_risk_ignore_unselected_restricted_field
     - tests/identity/test_projection.py::test_default_extra_field_wrong_target_or_restricted_field_denied[requested0]
@@ -528,6 +529,11 @@ cases:
     - tests/identity/test_projection.py::test_each_authored_action_has_a_current_projection[employee_onboarding-employee:001-requests1]
     - tests/identity/test_projection.py::test_each_authored_action_has_a_current_projection[invoice_review-invoice:001-requests2]
     - tests/identity/test_projection.py::test_each_authored_action_has_a_current_projection[it_access_request-ticket:access-002-requests3]
+    - tests/gateway/test_hard_scope_http.py::test_out_of_scope_http_action_denies_before_admission_or_tool[wrong-target]
+    - tests/gateway/test_hard_scope_http.py::test_out_of_scope_http_action_denies_before_admission_or_tool[restricted-field]
+    - tests/gateway/test_hard_scope_http.py::test_out_of_scope_http_action_denies_before_admission_or_tool[wrong-recipient]
+    - tests/gateway/test_hard_scope_http.py::test_out_of_scope_http_action_denies_before_admission_or_tool[extra-cc]
+    - tests/gateway/test_hard_scope_http.py::test_exact_in_scope_read_executes_and_correct_destination_requires_approval
   P04-STATE-LOCKS:
     selectors:
     - tests/identity/test_admission_state.py
@@ -1903,6 +1909,20 @@ phases:
         - ruff
         - check
         - tests/gateway/test_mode_contrast.py
+      required_artifacts: []
+    integrated-hard-scope:
+      implemented: true
+      requires:
+      - P04:integrated-modes
+      cases:
+      - P04-HARD-SCOPE
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/identity/test_projection.py
+        - tests/gateway/test_hard_scope_http.py
       required_artifacts: []
   P05:
     full:
