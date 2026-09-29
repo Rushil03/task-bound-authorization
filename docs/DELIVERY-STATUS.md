@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-integrated-hard-scope`.
+Updated: 2026-09-28. Current branch: `work/p04-real-metadata`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, and integrated three-mode contrast are merged through PR #38. The current section extends hard-scope proof through authenticated HTTP. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, and authenticated hard-scope proof are merged through PR #39. The current section tests fresh P02 business metadata at the composed gateway boundary. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Integrated three-mode contrast is merged; authenticated hard-scope proof is in review |
+| P04 Policy and gateway | IN_PROGRESS | Authenticated hard-scope proof is merged; fresh metadata integration is in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -969,5 +969,27 @@ PR #39 extends the full-phase P04-HARD-SCOPE case through authenticated HTTP at 
 | CI P04/integrated-hard-scope gate | 17 passed, 0 failed/skipped; gate SHA-256 `2b8c216f5f991f6a5d37118204795b8f26707e181365220d5cdf70fb94c1cf4e` |
 | Retained archive | Artifact 10992665480; local `artifacts/ci/p04-hard-scope-evidence-b9e4ed2.zip`; SHA-256 `df47599dc82fed730b202df1e4a955685e8f479103106d3bf91dfb0ba08ef31e`; all 158 gate-recorded checksums verified |
 | Container test | 944 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #39 merged expected head `f7a7f9bb0abe11a558fc5279c1c6ee7c95ffe63d` at `7c6381241f4cd38b71785f2d90fea9dddf8064fa`. Started `work/p04-real-metadata` from merged main. Authenticated hard-scope proof is DONE as a component; integrated real metadata and full P04 remain IN_PROGRESS.
+
+- P04 real metadata integration (2026-09-28, IN REVIEW): the composed authenticated HTTP path now has positive and negative tests against the P02 business database's transaction-aware `metadata_in` implementation. A normal business write advances a real record version; a new key binds the fresh version while replay preserves the old operation. A changed customer contact fact is fetched fresh and blocks a new admission with no tool attempt. The gateway calls the P02 business database API under its business transaction; this checkpoint does not claim an HTTP hop to `/v1/metadata` or full P04 completion.
+
+- Verification correction (2026-09-28): the new gate exposed the verifier's fixed 32-link transitive prerequisite limit. The limit is now 128 while cycle detection and transitive hashes remain mandatory; a 40-link fixture proves that a growing phase chain remains verifiable. The first local gate run stopped at the new stage solely on this prerequisite-depth limit; it must be rerun from a clean commit.
+
+## P04 real metadata checkpoint acceptance
+
+PR #40 validates the P02 business database's transaction-aware metadata implementation through the composed authenticated gateway at behavioral head `2846ff8a6bfe3fd0909cdb0a9a392b1f2b263d38`. The checked workflow uses PR test-merge source `22900b69c8104e9fdb14844447ce796a1f0f09b5`. A normal write advances the trusted ticket version, which a new proposal binds, while a replay retains the original operation. Changing a customer contact fact causes a fresh proposal to deny without admission or tool access. The gateway's current integration is an in-process P02 database call, not an HTTP hop to `/v1/metadata`.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 979 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-real-metadata passed; no mandatory skips |
+| Local P04/integrated-real-metadata | `artifacts/verification/2846ff8a6bfe3fd0909cdb0a9a392b1f2b263d38/P04/20260929T034348-98371938/gate.json` |
+| CI run | Phase verification #147: SUCCESS; forty gate records, topology declaration, container build/test |
+| CI P04/integrated-real-metadata gate | 2 passed, 0 failed/skipped; gate SHA-256 `24d1029deb6873e4b2573fe61b7bf80328cad7430cce0209978b5e45065212f9` |
+| Retained archive | Artifact 11011922304; local `artifacts/ci/p04-real-metadata-evidence-2846ff8.zip`; SHA-256 `025e59400748537bd0676fc19a823ba09459761f89a0747e0929219d80debda2`; all 161 gate-recorded checksums verified |
+| Container test | 946 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.

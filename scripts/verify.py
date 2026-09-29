@@ -132,10 +132,13 @@ def verify_artifacts(root, evidence):
             raise GateError(f"missing or changed evidence artifact: {name}")
 
 
+MAX_PREREQUISITE_DEPTH = 128
+
+
 def compatible_evidence(root, evidence, phase, stage, manifest, seen=None):
     seen = set() if seen is None else set(seen)
     identity = (evidence["source_commit"], evidence["phase"], evidence["stage"], evidence["run_id"])
-    if identity in seen or len(seen) >= 32:
+    if identity in seen or len(seen) >= MAX_PREREQUISITE_DEPTH:
         raise GateError("cyclic or excessive prerequisite evidence")
     seen.add(identity)
     if evidence["phase"] != phase or evidence["stage"] != stage or evidence["status"] != "PASS":

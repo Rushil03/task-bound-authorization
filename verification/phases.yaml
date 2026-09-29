@@ -162,6 +162,7 @@ cases:
     - tests/verification/test_gate_failures.py
     expected_nodes:
     - tests/verification/test_gate_failures.py::test_real_passing_gate_records_commands_and_artifacts
+    - tests/verification/test_gate_failures.py::test_long_phase_chain_preserves_transitive_evidence
     - tests/verification/test_gate_failures.py::test_broken_phase_cannot_pass[unimplemented]
     - tests/verification/test_gate_failures.py::test_broken_phase_cannot_pass[missing_case]
     - tests/verification/test_gate_failures.py::test_broken_phase_cannot_pass[empty_cases]
@@ -534,6 +535,12 @@ cases:
     - tests/gateway/test_hard_scope_http.py::test_out_of_scope_http_action_denies_before_admission_or_tool[wrong-recipient]
     - tests/gateway/test_hard_scope_http.py::test_out_of_scope_http_action_denies_before_admission_or_tool[extra-cc]
     - tests/gateway/test_hard_scope_http.py::test_exact_in_scope_read_executes_and_correct_destination_requires_approval
+  P04-REAL-METADATA:
+    selectors:
+    - tests/gateway/test_real_metadata_http.py
+    expected_nodes:
+    - tests/gateway/test_real_metadata_http.py::test_new_http_proposal_uses_real_metadata_after_business_write
+    - tests/gateway/test_real_metadata_http.py::test_changed_real_metadata_blocks_new_http_admission
   P04-STATE-LOCKS:
     selectors:
     - tests/identity/test_admission_state.py
@@ -1923,6 +1930,19 @@ phases:
         - check
         - tests/identity/test_projection.py
         - tests/gateway/test_hard_scope_http.py
+      required_artifacts: []
+    integrated-real-metadata:
+      implemented: true
+      requires:
+      - P04:integrated-hard-scope
+      cases:
+      - P04-REAL-METADATA
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/gateway/test_real_metadata_http.py
       required_artifacts: []
   P05:
     full:
