@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p04-integrated-audit-outage`.
+Updated: 2026-09-29. Current branch: `work/p04-integrated-admission-races`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, fresh P02 metadata integration, post-effect release integration, cumulative HTTP budgets, integrated LOW/HIGH/CRITICAL outcomes, and fresh-instance crash recovery are merged through PR #44. The current section tests control-store outages through authenticated HTTP. Approval resolution and one-use consumption, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, fresh P02 metadata integration, post-effect release integration, cumulative HTTP budgets, integrated LOW/HIGH/CRITICAL outcomes, fresh-instance crash recovery, and authenticated audit-outage handling are merged through PR #45. The current section tests concurrent admissions through authenticated HTTP. Approval resolution and one-use consumption, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Crash recovery is merged; integrated audit outages are in review |
+| P04 Policy and gateway | IN_PROGRESS | Integrated audit outages are merged; HTTP admission races are in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -1093,5 +1093,25 @@ PR #45 extends the full-phase P04-AUDIT-OUTAGE case through authenticated HTTP a
 | CI P04/integrated-audit-outage gate | 7 passed, 0 failed/skipped; gate SHA-256 `c926d6e9ea72a881d751acf5bddfa2dc5380d9de60c00b72a3c67573cd829c01` |
 | Retained archive | Artifact 11043813861; local `artifacts/ci/p04-audit-evidence-44269b8.zip`; SHA-256 `1984ef82de2424ff57dbf74440b08d25f6ecacdd8fe0913b89cb3035e6dc9b13`; all 176 gate-recorded checksums verified |
 | Container test | 959 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-29): PR #45 merged expected head `ced1d25b1164a1909b1cdcab4ffd1a616cd3dab1` at `6e24bdc8f88997b2e7ed36b3d5f380b277676cd3`. Started `work/p04-integrated-admission-races` from merged main. Integrated audit-outage handling is DONE as a component; admission races and full P04 remain IN_PROGRESS.
+
+- P04 integrated admission races (2026-09-29, IN REVIEW): the full-phase P04-ADMISSION-RACES case now adds concurrent authenticated HTTP requests for two distinct, prebound 40,000-byte keys. Exactly one admits and executes within the shared TASK_BOUND budget; the other denies with no extra reservation or tool effect. A smaller follow-up request succeeds, and the existing component probes cover version drift while waiting for the business lock and concurrent HIGH challenge capacity. The HTTP race passed ten repeated local runs before the full suite.
+
+## P04 integrated admission races checkpoint acceptance
+
+PR #46 extends the full-phase P04-ADMISSION-RACES case through concurrent authenticated HTTP at behavioral head `b9c41d831ffba77ef2768cd0a1d6234ae5aa782f`. The checked workflow uses PR test-merge source `b25feceeb1903b3eff828a302a4fdc6e46a710a9`. Two distinct prebound large keys race for one remaining task budget: one admits and executes, the other denies without another reservation or effect, and a smaller follow-up succeeds. The case also retains version-drift and HIGH challenge-capacity races. Full P04 remains IN_PROGRESS pending phase-level acceptance.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 993 passed; Ruff check and format passed; concurrent HTTP case passed ten repeated runs |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-admission-races passed; no mandatory skips |
+| Local P04/integrated-admission-races | `artifacts/verification/b9c41d831ffba77ef2768cd0a1d6234ae5aa782f/P04/20260929T154214-e1196df8/gate.json` |
+| CI run | Phase verification #166: SUCCESS; forty-six gate records, topology declaration, container build/test |
+| CI P04/integrated-admission-races gate | 4 passed, 0 failed/skipped; gate SHA-256 `39fdccb723b36c83e78b5316faf7e73f6e76a2a63010e82b7bee2d39ab8541a7` |
+| Retained archive | Artifact 11043929322; local `artifacts/ci/p04-races-evidence-b9c41d8.zip`; SHA-256 `f4527e1ef1d23c50ec47f93bd409b9a19e1a890d82bec736cefcb51eb655d4b6`; all 179 gate-recorded checksums verified |
+| Container test | 960 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
