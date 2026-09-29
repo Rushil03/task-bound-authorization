@@ -1073,6 +1073,22 @@ cases:
     - tests/identity/test_risk_workflows.py::test_unchanged_fixture_workflow_risk_sequence[it_access_request-ticket:access-002-expected3]
     - tests/gateway/test_integrated_risk_http.py::test_low_executes_and_high_persists_pending_approval_without_effect
     - tests/gateway/test_integrated_risk_http.py::test_restricted_invoice_critical_action_denies_without_admission_or_tool
+  P04-CRASH-RECOVERY:
+    selectors:
+    - tests/gateway/test_fault_cuts.py
+    - tests/gateway/test_integrated_crash_http.py
+    expected_nodes:
+    - tests/gateway/test_fault_cuts.py::test_pre_intent_cut_retries_same_proposal_without_effect
+    - tests/gateway/test_fault_cuts.py::test_post_intent_cut_dispatches_original_operation_once
+    - tests/gateway/test_fault_cuts.py::test_post_in_flight_cut_seals_never_attempted_id
+    - tests/gateway/test_fault_cuts.py::test_post_tool_commit_cut_recovers_receipt_without_second_effect
+    - tests/gateway/test_fault_cuts.py::test_post_terminal_cut_releases_without_dispatch_again
+    - tests/gateway/test_fault_cuts.py::test_post_release_authorization_cut_requires_new_grant
+    - tests/gateway/test_fault_cuts.py::test_post_emission_cut_does_not_claim_client_delivery
+    - tests/gateway/test_fault_cuts.py::test_token_expiry_after_tool_commit_returns_result_withheld
+    - tests/gateway/test_integrated_crash_http.py::test_http_restart_recovers_committed_tool_receipt_without_second_effect
+    - tests/gateway/test_integrated_crash_http.py::test_http_restart_keeps_unresolved_attempt_and_admission_barrier
+    - tests/gateway/test_integrated_crash_http.py::test_http_restart_after_emission_reauthorizes_same_operation
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2001,6 +2017,20 @@ phases:
         - tests/policy/test_risk.py
         - tests/identity/test_risk_workflows.py
         - tests/gateway/test_integrated_risk_http.py
+      required_artifacts: []
+    integrated-crash-recovery:
+      implemented: true
+      requires:
+      - P04:integrated-risk
+      cases:
+      - P04-CRASH-RECOVERY
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/gateway/test_fault_cuts.py
+        - tests/gateway/test_integrated_crash_http.py
       required_artifacts: []
   P05:
     full:

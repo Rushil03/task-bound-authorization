@@ -18,7 +18,10 @@ from tests.gateway.test_admit import authority as authority
 from tests.gateway.test_tool_dispatch import gateway
 from tests.identity.test_compile import setup as setup
 
-pytestmark = pytest.mark.gate_case("P04-FAULT-CUTS")
+pytestmark = [
+    pytest.mark.gate_case("P04-FAULT-CUTS"),
+    pytest.mark.gate_case("P04-CRASH-RECOVERY"),
+]
 
 
 def _runtime(authority):

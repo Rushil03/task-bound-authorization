@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-integrated-risk`.
+Updated: 2026-09-28. Current branch: `work/p04-integrated-crash-recovery`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, fresh P02 metadata integration, post-effect release integration, and cumulative HTTP budgets are merged through PR #42. The current section tests LOW, HIGH, and CRITICAL risk outcomes through authenticated HTTP. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, fresh P02 metadata integration, post-effect release integration, cumulative HTTP budgets, and integrated LOW/HIGH/CRITICAL outcomes are merged through PR #43. The current section tests crash recovery through fresh HTTP gateway instances. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Cumulative HTTP budgets are merged; integrated risk outcomes are in review |
+| P04 Policy and gateway | IN_PROGRESS | Integrated risk outcomes are merged; crash recovery is in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -1051,5 +1051,27 @@ PR #43 extends the full-phase P04-RISK case through authenticated HTTP at behavi
 | CI P04/integrated-risk gate | 115 passed, 0 failed/skipped; gate SHA-256 `120262fcbec1b8b10e1ccaaef36564680fce663a759346c7267cb756c8180fb6` |
 | Retained archive | Artifact 11013291224; local `artifacts/ci/p04-risk-evidence-d9d68c4.zip`; SHA-256 `dbac1c5732e03c4c21ffc6e746f67cdec3cfca76e56908a0edd778cf2b3bfa04`; all 170 gate-recorded checksums verified |
 | Container test | 954 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #43 merged expected head `8b4697a6693a5385c6388de367fd3a5125d5fcd6` at `4f983758f9711947e61f86b819c64edfc5b397d4`. Started `work/p04-integrated-crash-recovery` from merged main. Integrated risk is DONE as a component; crash recovery and full P04 remain IN_PROGRESS.
+
+- P04 integrated crash recovery (2026-09-28, IN REVIEW): the full-phase P04-CRASH-RECOVERY case combines the durable cut matrix with fresh HTTP gateway instances. A committed tool receipt left IN_FLIGHT is reconciled and emitted under the original key without a second effect; an unresolved durable attempt remains UNKNOWN across instances and blocks replacement admission; a post-emission replay reauthorizes the same operation without repeating the tool effect. This is deterministic restart simulation over persisted stores, not a deployed-process kill test.
+
+- Verification correction (2026-09-28): the first clean full crash gate stopped at collection because its reused durable-cut tests had only the P04-FAULT-CUTS component marker. They now carry both component and full-case markers; their behavior and assertions are unchanged. The complete gate chain must be rerun from the corrected committed head.
+
+## P04 integrated crash recovery checkpoint acceptance
+
+PR #44 extends the full-phase P04-CRASH-RECOVERY case through fresh HTTP gateway instances at behavioral head `ba4772f11c88c9c0435c1bee226c0a2b206b9a40`. The checked workflow uses PR test-merge source `611d94b450d2d8dda4b0f01e27f1c39fc12bb92f`. Eleven case nodes cover durable cuts and HTTP restart behavior: terminal receipt recovery reuses the same effect, an unresolved attempt retains UNKNOWN and the admission barrier, and post-emission replay reauthorizes without redispatch. This is persisted-store restart simulation, not a deployed-process kill test. Full P04 remains IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 990 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-crash-recovery passed; no mandatory skips |
+| Local P04/integrated-crash-recovery | `artifacts/verification/ba4772f11c88c9c0435c1bee226c0a2b206b9a40/P04/20260929T043209-58d75b97/gate.json` |
+| CI run | Phase verification #160: SUCCESS; forty-four gate records, topology declaration, container build/test |
+| CI P04/integrated-crash-recovery gate | 11 passed, 0 failed/skipped; gate SHA-256 `a606dd2a87fba19dc137477d515d82acf80f178bef0a2caa8cb50d56eba38718` |
+| Retained archive | Artifact 11013133617; local `artifacts/ci/p04-crash-evidence-ba4772f.zip`; SHA-256 `cdd217645fc3e37880280791d21d2d6d4cb0976a38506b4c76d4de6963a077ad`; all 173 gate-recorded checksums verified |
+| Container test | 957 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
