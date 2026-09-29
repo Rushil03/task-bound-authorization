@@ -127,6 +127,8 @@ jobs:
         run: make verify-phase PHASE=P04
       - name: Verify P05 agent approval status
         run: make verify-phase PHASE=P05 STAGE=agent-status
+      - name: Verify P05 frozen challenge approver role
+        run: make verify-phase PHASE=P05 STAGE=challenge-role
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

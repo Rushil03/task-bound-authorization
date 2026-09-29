@@ -1,9 +1,10 @@
-# Synthetic development policy. These parameters are pilot candidates, not production settings.
+# Synthetic development policy. These roles and parameters are pilot candidates, not production settings.
 schema_version: 1
 policies:
   - workflow_id: support_resolution
     version: 1
     allowed_start_roles: [support]
+    approver_role: support_supervisor
     ttl_seconds: 600
     recipient: customer
     derive_requested_role: false
@@ -25,6 +26,7 @@ policies:
   - workflow_id: employee_onboarding
     version: 1
     allowed_start_roles: [hr]
+    approver_role: hr_supervisor
     ttl_seconds: 600
     recipient: manager
     derive_requested_role: false
@@ -46,6 +48,7 @@ policies:
   - workflow_id: invoice_review
     version: 1
     allowed_start_roles: [finance]
+    approver_role: finance_reviewer
     ttl_seconds: 600
     recipient: none
     derive_requested_role: false
@@ -70,6 +73,7 @@ policies:
   - workflow_id: it_access_request
     version: 1
     allowed_start_roles: [it]
+    approver_role: access_reviewer
     ttl_seconds: 600
     recipient: none
     derive_requested_role: true

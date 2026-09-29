@@ -192,6 +192,7 @@ def admit_task_operation(
                                 risk_evaluated=True,
                             ),
                             snapshot,
+                            approver_role=workflows.policy(task.workflow_id).approver_role,
                             now=now,
                             task_expires_at=task.expires_at,
                         )

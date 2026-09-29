@@ -256,6 +256,7 @@ class Approval(VersionedModel):
     decision_id: Identifier
     authority: AuthorityBinding
     bound_digest: Digest
+    approver_role: Identifier
     status: ApprovalStatus
     created_at: Epoch
     expires_at: Epoch

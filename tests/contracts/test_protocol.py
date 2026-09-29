@@ -127,6 +127,7 @@ def test_approval_cannot_be_consumed_after_expiry_or_without_approver():
         decision_id="decision-1",
         authority=proposal_data()["authority"],
         bound_digest="a" * 64,
+        approver_role="finance_reviewer",
         status="CONSUMED",
         created_at=100,
         expires_at=120,
