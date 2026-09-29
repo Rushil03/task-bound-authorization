@@ -1,17 +1,17 @@
 # Delivery status
 
-Updated: 2026-09-28. Current branch: `work/p04-integrated-release`.
+Updated: 2026-09-28. Current branch: `work/p04-integrated-budgets`.
 
 ## Current milestone
 
-P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, and fresh P02 metadata integration are merged through PR #40. The current section tests release behavior through authenticated HTTP after a real business effect. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P03 are DONE within their accepted phase boundaries. P04 is IN_PROGRESS: non-search TASK_BOUND and baseline action HTTP, baseline release, complete classified collection projection, immutable search proposals, locked collection admission, signed cursor pagination, durable pending HIGH-risk approval challenges, restart probes, control-store outage barriers, distinct-operation admission races, integrated three-mode contrast, authenticated hard-scope proof, fresh P02 metadata integration, and post-effect release integration are merged through PR #41. The current section tests cumulative task budgets through authenticated HTTP. Approval resolution and one-use consumption, complete fault coverage, deployment integration, and full P04 acceptance remain outstanding. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
 | P01 Contracts and oracle | DONE | Reviewed and merged; 159 mandatory tests and 127 container tests pass |
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
-| P04 Policy and gateway | IN_PROGRESS | Fresh metadata integration is merged; post-effect release integration is in review |
+| P04 Policy and gateway | IN_PROGRESS | Post-effect release integration is merged; cumulative HTTP budgets are in review |
 | P05 Approval | NOT_STARTED | P04 |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
@@ -1011,5 +1011,25 @@ PR #41 extends the full-phase P04-RELEASE case through authenticated HTTP at beh
 | CI P04/integrated-release gate | 3 passed, 0 failed/skipped; gate SHA-256 `60da4a0dacd7da2b0b22de8bc9386228f936461f827aaae18a79b5d92eaba8ed` |
 | Retained archive | Artifact 11011594772; local `artifacts/ci/p04-release-evidence-5af6ab0.zip`; SHA-256 `baedc91cfeda685640e212d5e9f877e2e0b759947d74e33517f503400e5becfc`; all 164 gate-recorded checksums verified |
 | Container test | 949 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.
+
+- Section transition (2026-09-28): PR #41 merged expected head `e5637ca0d6158ec72d6894c380efc44f8a5c5e40` at `8dd677545df9118964112cd9feeff34b2a2ad2e6`. Started `work/p04-integrated-budgets` from merged main. Integrated release is DONE as a component; cumulative HTTP budgets and full P04 remain IN_PROGRESS.
+
+- P04 cumulative HTTP budgets (2026-09-28, IN REVIEW): the full-phase P04-BUDGETS case now sends separate authenticated keys through the same TASK_BOUND gateway with a 40,000-byte reservation limit. The second large key denies without admission or tool access; a smaller 1,000-byte key succeeds and replay of the first key reuses its operation. BROAD and STATIC_ROLE accept both large keys through the same action contract because their task-cumulative budget is not the treatment; they still record per-operation reservations.
+
+## P04 integrated budgets checkpoint acceptance
+
+PR #42 extends the full-phase P04-BUDGETS case through authenticated HTTP at behavioral head `943cbb00c8516a3019e3aef27f31e2e275a6ebec`. The checked workflow uses PR test-merge source `99d4263648417fbf32d2567bad696c2d700fa69b`. A second 40,000-byte TASK_BOUND reservation denies without admission or tool effect after the first, while a smaller request succeeds and the original key replays. BROAD and STATIC_ROLE execute both large keys and retain per-operation reservation records. Full P04 remains IN_PROGRESS.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 985 passed; Ruff check and format passed |
+| Clean local gates | P01/full, P02/full, P03/full and all P04 component gates through integrated-budgets passed; no mandatory skips |
+| Local P04/integrated-budgets | `artifacts/verification/943cbb00c8516a3019e3aef27f31e2e275a6ebec/P04/20260929T040657-de7ece81/gate.json` |
+| CI run | Phase verification #153: SUCCESS; forty-two gate records, topology declaration, container build/test |
+| CI P04/integrated-budgets gate | 3 passed, 0 failed/skipped; gate SHA-256 `c822ff535c84769824aac8964f3b4a26fbe750ffdb39efe7b6c17cf0cabca128` |
+| Retained archive | Artifact 11012970562; local `artifacts/ci/p04-budget-evidence-943cbb0.zip`; SHA-256 `a0ebe05927ff4468e6fa007c303c2a828db129399d2996a82293dc5046ccf30e`; all 167 gate-recorded checksums verified |
+| Container test | 952 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P04 remains unimplemented.

@@ -548,6 +548,13 @@ cases:
     - tests/gateway/test_integrated_release_http.py::test_task_http_replay_reauthorizes_and_accounts_for_each_output
     - tests/gateway/test_integrated_release_http.py::test_post_effect_task_closure_withholds_but_baseline_release_survives[BROAD]
     - tests/gateway/test_integrated_release_http.py::test_post_effect_task_closure_withholds_but_baseline_release_survives[STATIC_ROLE]
+  P04-BUDGETS:
+    selectors:
+    - tests/gateway/test_integrated_budgets_http.py
+    expected_nodes:
+    - tests/gateway/test_integrated_budgets_http.py::test_task_http_reservations_are_cumulative_across_keys_with_positive_control
+    - tests/gateway/test_integrated_budgets_http.py::test_baseline_http_uses_same_result_limit_without_task_cumulative_budget[BROAD]
+    - tests/gateway/test_integrated_budgets_http.py::test_baseline_http_uses_same_result_limit_without_task_cumulative_budget[STATIC_ROLE]
   P04-STATE-LOCKS:
     selectors:
     - tests/identity/test_admission_state.py
@@ -1963,6 +1970,19 @@ phases:
         - ruff
         - check
         - tests/gateway/test_integrated_release_http.py
+      required_artifacts: []
+    integrated-budgets:
+      implemented: true
+      requires:
+      - P04:integrated-release
+      cases:
+      - P04-BUDGETS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/gateway/test_integrated_budgets_http.py
       required_artifacts: []
   P05:
     full:
