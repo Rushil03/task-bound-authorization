@@ -541,6 +541,13 @@ cases:
     expected_nodes:
     - tests/gateway/test_real_metadata_http.py::test_new_http_proposal_uses_real_metadata_after_business_write
     - tests/gateway/test_real_metadata_http.py::test_changed_real_metadata_blocks_new_http_admission
+  P04-RELEASE:
+    selectors:
+    - tests/gateway/test_integrated_release_http.py
+    expected_nodes:
+    - tests/gateway/test_integrated_release_http.py::test_task_http_replay_reauthorizes_and_accounts_for_each_output
+    - tests/gateway/test_integrated_release_http.py::test_post_effect_task_closure_withholds_but_baseline_release_survives[BROAD]
+    - tests/gateway/test_integrated_release_http.py::test_post_effect_task_closure_withholds_but_baseline_release_survives[STATIC_ROLE]
   P04-STATE-LOCKS:
     selectors:
     - tests/identity/test_admission_state.py
@@ -1943,6 +1950,19 @@ phases:
         - ruff
         - check
         - tests/gateway/test_real_metadata_http.py
+      required_artifacts: []
+    integrated-release:
+      implemented: true
+      requires:
+      - P04:integrated-real-metadata
+      cases:
+      - P04-RELEASE
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/gateway/test_integrated_release_http.py
       required_artifacts: []
   P05:
     full:

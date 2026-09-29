@@ -109,6 +109,8 @@ jobs:
         run: make verify-phase PHASE=P04 STAGE=integrated-hard-scope
       - name: Verify P04 integrated real metadata
         run: make verify-phase PHASE=P04 STAGE=integrated-real-metadata
+      - name: Verify P04 integrated release
+        run: make verify-phase PHASE=P04 STAGE=integrated-release
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container
