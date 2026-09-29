@@ -1201,3 +1201,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-29): PR #50 merged expected head `5b996a1b9633ba5a3d87361f573289bf39adb50a` at `fb8a6c60f3c461c89cbecb569595bf70e84ca260` after final-head CI #180 succeeded. Started `work/p05-approval-transitions` from merged main. Frozen challenge roles are DONE as a component; full P05 remains IN_PROGRESS.
 
 - P05 append-only approval transitions (2026-09-29, IN PROGRESS): the control database now has immutable approval-event rows. Internal approve/reject records bind the pending challenge, prior digest, actor, role, command, and time. Duplicate commands reuse the original decision; conflicting and concurrent decisions, wrong role, initiator self-approval, expiry, and changed event digests fail closed. Agent status polling now reads the validated current state. This component accepts trusted identity inputs only from an internal caller; no public approver credential or resolver endpoint exists yet, and approval consumption remains pending.
+
+## P05 append-only approval transitions checkpoint acceptance
+
+PR #51 adds an internal, append-only approval decision ledger at behavioral head `3dcdd03738f687f1acd699c89b059778db168d4d`. The checked workflow uses PR test-merge source `f0352009a795e118fc5f19fcec907baf4d2cdea0`. Events bind the immutable challenge and prior digest, actor, role, command, timestamp, and resulting approval. Duplicate commands replay; conflicting and concurrent resolutions, wrong role, initiator self-approval, expiry, and corrupted events fail closed. The agent's own status endpoint reads the validated current state. No external approver credential or public resolver is exposed by this component.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,011 passed; Ruff check and format passed |
+| Clean local gates | P01–P04/full and P05 components through approval-transitions passed; no mandatory skips |
+| Local P05/approval-transitions | `artifacts/verification/3dcdd03738f687f1acd699c89b059778db168d4d/P05/20260929T233912-d30f6c2b/gate.json` |
+| CI run | Phase verification #182: SUCCESS; 51 gate records, topology declaration, container build/test |
+| CI P05/approval-transitions gate | 6 passed, 0 failed/skipped; gate SHA-256 `93fa6c23a5f743fb94cde67592d3ed566d9382373ad9b70b2650e5a66a181500` |
+| Retained archive | Artifact 11068004315; local `artifacts/ci/p05-transitions-evidence-3dcdd03.zip`; SHA-256 `8cf9254f71067c33e83053deb54746d85c5046a05c8877a3f527bef52913034f`; all 265 gate-recorded checksums verified |
+| Container test | 978 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
