@@ -189,7 +189,7 @@ cases:
       [*a]]'
     - 'tests/verification/test_gate_failures.py::test_registry_rejects_duplicate_alias_and_coerced_version[schema_version:
       true\ncases: {}\nphases: {}]'
-    - tests/verification/test_gate_failures.py::test_completed_identity_phase_and_future_phases
+    - tests/verification/test_gate_failures.py::test_completed_gateway_phase_and_future_phases
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[failure]
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[skip]
     - tests/verification/test_gate_failures.py::test_timeout_is_failure_and_records_attempted_command
