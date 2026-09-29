@@ -1110,6 +1110,14 @@ cases:
     - tests/gateway/test_admission_races.py::test_version_change_while_waiting_for_business_lock_denies_admission
     - tests/gateway/test_admission_races.py::test_concurrent_distinct_high_requests_respect_pending_capacity
     - tests/gateway/test_integrated_admission_races_http.py::test_distinct_concurrent_http_keys_have_one_large_budget_winner
+  P04-WORKFLOWS:
+    selectors:
+    - tests/gateway/test_integrated_workflows_http.py
+    expected_nodes:
+    - tests/gateway/test_integrated_workflows_http.py::test_each_workflow_reads_writes_and_rejects_wrong_target_over_http[support]
+    - tests/gateway/test_integrated_workflows_http.py::test_each_workflow_reads_writes_and_rejects_wrong_target_over_http[onboarding]
+    - tests/gateway/test_integrated_workflows_http.py::test_each_workflow_reads_writes_and_rejects_wrong_target_over_http[invoice]
+    - tests/gateway/test_integrated_workflows_http.py::test_each_workflow_reads_writes_and_rejects_wrong_target_over_http[access]
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -1517,6 +1525,7 @@ phases:
       - P04-REAL-METADATA
       - P04-RELEASE
       - P04-RISK
+      - P04-WORKFLOWS
       - P04-LOCKED-CREDENTIALS
       - P04-PROPOSAL-LEDGER
       - P04-PROPOSAL-CONSTRUCTION
@@ -2080,6 +2089,19 @@ phases:
         - check
         - tests/gateway/test_admission_races.py
         - tests/gateway/test_integrated_admission_races_http.py
+      required_artifacts: []
+    integrated-workflows:
+      implemented: true
+      requires:
+      - P04:integrated-admission-races
+      cases:
+      - P04-WORKFLOWS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/gateway/test_integrated_workflows_http.py
       required_artifacts: []
   P05:
     full:
