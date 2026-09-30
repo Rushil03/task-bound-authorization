@@ -1175,6 +1175,28 @@ cases:
     - tests/gateway/test_operator_cli.py::test_operator_requires_bare_https_origin[https://user@approver.test]
     - tests/gateway/test_operator_cli.py::test_operator_requires_bare_https_origin[https://approver.test/x]
     - tests/gateway/test_operator_cli.py::test_operator_requires_bare_https_origin[https://approver.test:99999]
+  P05-CONSUMPTION-LEDGER:
+    selectors:
+    - tests/gateway/test_approval_consumption.py
+    expected_nodes:
+    - tests/gateway/test_approval_consumption.py::test_approved_event_consumes_once_and_exact_command_replays
+    - tests/gateway/test_approval_consumption.py::test_pending_expired_or_changed_binding_cannot_consume
+    - tests/gateway/test_approval_consumption.py::test_rejected_approval_cannot_consume
+    - tests/gateway/test_approval_consumption.py::test_consumption_rolls_back_with_failed_admission_transaction
+    - tests/gateway/test_approval_consumption.py::test_concurrent_consumers_record_one_event
+    - tests/gateway/test_approval_consumption.py::test_changed_consumption_event_fails_closed
+  P05-HIGH-ADMISSION:
+    selectors:
+    - tests/gateway/test_high_approval_admission.py
+    expected_nodes:
+    - tests/gateway/test_high_approval_admission.py::test_high_admission_consumes_approval_and_replay_reuses_original_intent
+    - tests/gateway/test_high_approval_admission.py::test_rejected_approval_cannot_admit_or_reserve
+    - tests/gateway/test_high_approval_admission.py::test_stale_version_after_approval_does_not_consume_or_reserve
+    - tests/gateway/test_high_approval_admission.py::test_admission_insert_failure_rolls_back_consumption_and_reservation
+    - tests/gateway/test_high_approval_admission.py::test_concurrent_duplicate_admissions_consume_one_approval
+    - tests/gateway/test_high_approval_admission.py::test_http_high_action_has_no_effect_until_approval_then_executes_once
+    - tests/gateway/test_high_approval_admission.py::test_changed_content_cannot_use_an_approved_operation
+    - tests/gateway/test_high_approval_admission.py::test_corrupt_approval_event_withholds_admission_and_effect
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2183,6 +2205,8 @@ phases:
       - P05-APPROVAL-TRANSITIONS
       - P05-APPROVER-CONTROL
       - P05-OPERATOR-INTERFACE
+      - P05-CONSUMPTION-LEDGER
+      - P05-HIGH-ADMISSION
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2270,6 +2294,36 @@ phases:
         - check
         - src/least_privilege_agent/gateway/operator_cli.py
         - tests/gateway/test_operator_cli.py
+      required_artifacts: []
+    consumption-ledger:
+      implemented: true
+      requires:
+      - P05:operator-interface
+      cases:
+      - P05-CONSUMPTION-LEDGER
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/approval_state.py
+        - tests/gateway/test_approval_consumption.py
+      required_artifacts: []
+    high-admission:
+      implemented: true
+      requires:
+      - P05:consumption-ledger
+      cases:
+      - P05-HIGH-ADMISSION
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/admit.py
+        - src/least_privilege_agent/gateway/admissions.py
+        - src/least_privilege_agent/gateway/task_action.py
+        - tests/gateway/test_high_approval_admission.py
       required_artifacts: []
   P06:
     full:

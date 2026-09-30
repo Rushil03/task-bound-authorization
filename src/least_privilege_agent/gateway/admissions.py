@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 from least_privilege_agent.contracts.base import Identifier
 from least_privilege_agent.contracts.protocol import Decision, OperationIntent, Reservation
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
+from least_privilege_agent.gateway.approval_state import current_approval_in
 from least_privilege_agent.gateway.budgets import reservation_for
 from least_privilege_agent.gateway.proposals import lookup_in
 from least_privilege_agent.gateway.recovery_state import initialize_pending_in
@@ -29,8 +30,10 @@ class AdmissionRecord:
 
 def _mode_risk_matches(decision: Decision, intent: OperationIntent) -> bool:
     if intent.proposal.authority.configuration == "TASK_BOUND":
-        return decision.risk in ("LOW", "MEDIUM") and decision.risk_evaluated
-    return decision.risk is None and not decision.risk_evaluated
+        if intent.approval_id is None:
+            return decision.risk in ("LOW", "MEDIUM") and decision.risk_evaluated
+        return decision.risk == "HIGH" and decision.risk_evaluated
+    return intent.approval_id is None and decision.risk is None and not decision.risk_evaluated
 
 
 def _stored(connection: sqlite3.Connection, row: sqlite3.Row) -> AdmissionRecord:
@@ -50,9 +53,19 @@ def _stored(connection: sqlite3.Connection, row: sqlite3.Row) -> AdmissionRecord
             or decision.policy_hash != proposal.authority.policy_hash
             or decision.effect != "ALLOW"
             or not _mode_risk_matches(decision, intent)
-            or intent.approval_id is not None
         ):
             raise AdmissionCorrupt("admission digest or association mismatch")
+        if intent.approval_id is not None:
+            approval = current_approval_in(connection, intent.approval_id)
+            if (
+                approval is None
+                or approval.status != "CONSUMED"
+                or approval.operation_id != proposal.operation_id
+                or approval.authority != proposal.authority
+                or approval.bound_digest != proposal.bound_digest
+                or approval.consumed_at != intent.admitted_at
+            ):
+                raise AdmissionCorrupt("HIGH admission lacks its consumed approval")
         recorded = lookup_in(
             connection,
             proposal.authority.run_id,
@@ -110,7 +123,6 @@ def record_admission_in(
         or not _mode_risk_matches(decision, intent)
         or decision.decision_id != intent.decision_id
         or decision.policy_hash != proposal.authority.policy_hash
-        or intent.approval_id is not None
     ):
         raise AdmissionConflict("decision and unapproved intent do not agree")
     prior = lookup_admission_in(connection, proposal.operation_id)
