@@ -133,6 +133,8 @@ jobs:
         run: make verify-phase PHASE=P05 STAGE=approval-transitions
       - name: Verify P05 independent approver control API
         run: make verify-phase PHASE=P05 STAGE=approver-control
+      - name: Verify P05 manual operator interface
+        run: make verify-phase PHASE=P05 STAGE=operator-interface
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

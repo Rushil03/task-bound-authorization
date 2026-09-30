@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p05-approver-api`.
+Updated: 2026-09-29. Current branch: `work/p05-operator-interface`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, and durable approval transitions are merged through PR #51. The current section implements a distinct approver control API; an operator interface, deployed listener isolation, one-use consumption, and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, and an independent approver API are merged through PR #52. The current section implements a manual operator interface; deployed listener isolation, one-use consumption, and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Status, role binding, and durable transitions merged; independent approver API in progress |
+| P05 Approval | IN_PROGRESS | Independent approver API merged; manual interface in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1237,3 +1237,7 @@ PR #52 adds the separate review/decision HTTP surface at behavioral head `a9e9d6
 | Container test | 988 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-29): PR #52 merged expected head `4369f9773614655b8c7ff09be653b3c44e9d2ab9` at `d70ed2f6cd212f26487b8cd31b8b7f7fe86d6a03` after final-head CI #187 succeeded. Started `work/p05-operator-interface` from merged main. The approver API is DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 manual operator interface (2026-09-29, IN PROGRESS): a terminal client displays the exact frozen review as escaped JSON, requires the operator to type the approval ID and bound digest, and reads a separate approver credential from an owner-only file. It uses a bare HTTPS origin and no redirects. Uncertain response retry reuses the original command ID; a resolved approval cannot mint a new command through the CLI. The interface is exercised against the real synthetic ASGI app, not a production approver directory or deployed listener.
