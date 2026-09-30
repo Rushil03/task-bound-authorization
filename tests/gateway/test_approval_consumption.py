@@ -15,7 +15,7 @@ from tests.gateway.test_admit import authority as authority
 from tests.gateway.test_approval_transitions import _pending, _resolve
 from tests.identity.test_compile import setup as setup
 
-pytestmark = pytest.mark.gate_case("P05-APPROVAL-CONSUMPTION-LEDGER")
+pytestmark = pytest.mark.gate_case("P05-CONSUMPTION-LEDGER")
 
 
 def consume(authority, approval, command="consume-1", *, now=103, operation=None, bound=None):
