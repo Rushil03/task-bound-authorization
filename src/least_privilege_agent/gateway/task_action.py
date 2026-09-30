@@ -74,6 +74,7 @@ class _ActionOrchestrator:
     ) -> ActionResponse:
         """Return only a result that passed a fresh release and emission check."""
         request_attempt = _new_id()
+        prepared = None
         try:
             prepared = self._prepare(
                 self.control,
@@ -127,7 +128,19 @@ class _ActionOrchestrator:
             return ActionResponse(
                 status="denied", stage="admission", tool_attempt_id=request_attempt
             )
-        except AdmissionCorrupt, ApprovalStateCorrupt, ChallengeCorrupt, PolicyDrift, sqlite3.Error:
+        except AdmissionCorrupt, ApprovalStateCorrupt:
+            if prepared is None:
+                return ActionResponse(
+                    status="unavailable", stage="admission", tool_attempt_id=request_attempt
+                )
+            return ActionResponse(
+                status="outcome_unknown",
+                stage="admission",
+                tool_attempt_id=request_attempt,
+                operation_id=prepared.proposal.operation_id,
+                do_not_retry_as_new_operation=True,
+            )
+        except ChallengeCorrupt, PolicyDrift, sqlite3.Error:
             return ActionResponse(
                 status="unavailable", stage="admission", tool_attempt_id=request_attempt
             )

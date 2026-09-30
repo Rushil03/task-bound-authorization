@@ -1205,7 +1205,7 @@ cases:
     - tests/gateway/test_post_admission_integrity.py::test_corrupt_post_admission_evidence_never_dispatches_again_or_releases[approval-after_dispatch]
     - tests/gateway/test_post_admission_integrity.py::test_corrupt_post_admission_evidence_never_dispatches_again_or_releases[admission-before_dispatch]
     - tests/gateway/test_post_admission_integrity.py::test_corrupt_post_admission_evidence_never_dispatches_again_or_releases[admission-after_dispatch]
-    - tests/gateway/test_post_admission_integrity.py::test_corrupt_cached_admission_returns_unavailable_without_second_effect
+    - tests/gateway/test_post_admission_integrity.py::test_corrupt_cached_admission_preserves_original_operation_without_second_effect
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority

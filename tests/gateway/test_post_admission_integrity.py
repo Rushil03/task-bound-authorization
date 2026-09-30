@@ -63,7 +63,7 @@ def test_corrupt_post_admission_evidence_never_dispatches_again_or_releases(
         )
 
 
-def test_corrupt_cached_admission_returns_unavailable_without_second_effect(authority):
+def test_corrupt_cached_admission_preserves_original_operation_without_second_effect(authority):
     approval, proposal, agent = pending(authority)
     _resolve(authority, approval.approval_id, "approve-integrity", "APPROVED")
     authority[7][0] = 102
@@ -77,6 +77,7 @@ def test_corrupt_cached_admission_returns_unavailable_without_second_effect(auth
             ("0" * 64, proposal.operation_id),
         )
     retry = orchestrator.execute(agent, "key-1", action("send_external"), max_result_bytes=1000)
-    assert retry.status == "unavailable" and retry.result is None
+    assert retry.status == "outcome_unknown" and retry.result is None
+    assert retry.operation_id == proposal.operation_id and retry.do_not_retry_as_new_operation
     with authority[1].connect() as connection:
         assert connection.execute("SELECT count(*) FROM operations").fetchone()[0] == 1
