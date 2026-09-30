@@ -1261,3 +1261,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-29): PR #53 merged expected head `5b71f79870b1a67ba851b190c1f60e9f00ae7ee5` at `a32b105be24e7f5dfc5ed4b26eb6753ba2827fe4` after final-head CI #190 succeeded. Started `work/p05-approval-consumption` from merged main. Manual operator review is DONE as a component; full P05 remains IN_PROGRESS.
 
 - P05 approval consumption (2026-09-29, IN PROGRESS): the internal state machine records a digest-chained, one-use APPROVED→CONSUMED event inside a caller-held control transaction. The gateway now consumes it in the same transaction as cumulative reservation, HIGH ALLOW decision, immutable intent, and pending recovery state. The original action can execute through the synthetic HTTP services only after approval; same-operation retries reuse the admission without a second consumption. Version drift, changed content, rejection, event tampering, admission insertion failure, and concurrent duplicates fail closed. Broader expiry/revocation and full-workflow acceptance remain.
+
+## P05 atomic HIGH admission checkpoint acceptance
+
+PR #54 adds the one-use ledger and gateway consumption path at behavioral head `a13b3f5a3119931d2a256399935a26c1920c18c2`. The checked workflow uses PR test-merge source `7c8756ae28ecd995cf84c122d783f12007fb600f`. An approved HIGH action now commits one consumption event, reservation, ALLOW decision, immutable intent, and pending recovery state together before tool dispatch. The same operation reuses that admission on retry; changed content, stale versions, rejection, pre-admission tampering, an admission insert failure, and concurrent duplicate requests do not gain a second effect. This is not full P05 acceptance: broader expiry/revocation races, controlled approver predicates, and every legitimate workflow remain to be verified.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,048 passed; Ruff check and format passed |
+| Clean local gates | P01–P04/full and P05 components through high-admission passed; 55 gates, no mandatory skips |
+| Local P05/high-admission | `artifacts/verification/a13b3f5a3119931d2a256399935a26c1920c18c2/P05/20260930T070523-f0a29e17/gate.json`; SHA-256 `e477201d251938895b112eec4496f194e2d35f0804aa8ed9710d60c50b28bd44` |
+| CI run | Phase verification #193: SUCCESS; 55 gate records, topology declaration, container build/test |
+| CI P05 gates | Consumption-ledger 6 passed and HIGH-admission 8 passed, 0 failed/skipped; HIGH-admission gate SHA-256 `df1a1828cc3ea93983658f80bbfff613f7ade7fe40114540cff2eb372e6c4ee7` |
+| Retained archive | Artifact 11082152087; local `artifacts/ci/p05-consumption-evidence-a13b3f5.zip`; SHA-256 `60f74ce7923e3276de1a5ec11130360582da651bad90616d61102b99b588e95c`; all 277 gate-recorded checksums verified |
+| Container test | 1,015 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
