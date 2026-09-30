@@ -1144,6 +1144,20 @@ cases:
     - tests/gateway/test_approval_transitions.py::test_concurrent_opposing_decisions_commit_at_most_one_event
     - tests/gateway/test_approval_transitions.py::test_changed_event_digest_fails_closed
     - tests/gateway/test_approval_transitions.py::test_agent_status_reflects_durable_resolution_without_exposing_payload
+  P05-APPROVER-CONTROL:
+    selectors:
+    - tests/gateway/test_approver_control.py
+    expected_nodes:
+    - tests/gateway/test_approver_control.py::test_review_exposes_exact_frozen_proposal_and_approval_then_resolves
+    - tests/gateway/test_approver_control.py::test_other_credentials_and_out_of_scope_resolvers_cannot_decide[agent]
+    - tests/gateway/test_approver_control.py::test_other_credentials_and_out_of_scope_resolvers_cannot_decide[controller]
+    - tests/gateway/test_approver_control.py::test_other_credentials_and_out_of_scope_resolvers_cannot_decide[wrong_role]
+    - tests/gateway/test_approver_control.py::test_other_credentials_and_out_of_scope_resolvers_cannot_decide[wrong_run]
+    - tests/gateway/test_approver_control.py::test_other_credentials_and_out_of_scope_resolvers_cannot_decide[initiator]
+    - tests/gateway/test_approver_control.py::test_current_directory_revocation_blocks_review_and_resolution
+    - tests/gateway/test_approver_control.py::test_authentication_precedes_body_and_invalid_commands_do_not_append
+    - tests/gateway/test_approver_control.py::test_eligibility_lookup_failure_is_closed_without_decision
+    - tests/gateway/test_approver_control.py::test_committed_command_replays_after_task_revocation_without_new_authority
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2150,6 +2164,7 @@ phases:
       - P05-AGENT-STATUS
       - P05-APPROVER-BINDING
       - P05-APPROVAL-TRANSITIONS
+      - P05-APPROVER-CONTROL
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2209,6 +2224,20 @@ phases:
         - src/least_privilege_agent/gateway/task_action.py
         - src/least_privilege_agent/identity/store.py
         - tests/gateway/test_approval_transitions.py
+      required_artifacts: []
+    approver-control:
+      implemented: true
+      requires:
+      - P05:approval-transitions
+      cases:
+      - P05-APPROVER-CONTROL
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/approver_control.py
+        - tests/gateway/test_approver_control.py
       required_artifacts: []
   P06:
     full:

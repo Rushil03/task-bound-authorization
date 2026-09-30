@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p05-approval-transitions`.
+Updated: 2026-09-29. Current branch: `work/p05-approver-api`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status and frozen synthetic approver roles are merged through PR #50. The current section implements durable internal approval transitions; separate approver authentication, one-use consumption, and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, and durable approval transitions are merged through PR #51. The current section implements a distinct approver control API; an operator interface, deployed listener isolation, one-use consumption, and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Status and role binding merged; durable transitions are in progress |
+| P05 Approval | IN_PROGRESS | Status, role binding, and durable transitions merged; independent approver API in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1215,5 +1215,25 @@ PR #51 adds an internal, append-only approval decision ledger at behavioral head
 | CI P05/approval-transitions gate | 6 passed, 0 failed/skipped; gate SHA-256 `93fa6c23a5f743fb94cde67592d3ed566d9382373ad9b70b2650e5a66a181500` |
 | Retained archive | Artifact 11068004315; local `artifacts/ci/p05-transitions-evidence-3dcdd03.zip`; SHA-256 `8cf9254f71067c33e83053deb54746d85c5046a05c8877a3f527bef52913034f`; all 265 gate-recorded checksums verified |
 | Container test | 978 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-29): PR #51 merged expected head `786639499ad5f0399b5d1a282bc8fdf11b3d6ae0` at `4f717eeb980ef0e09d32e55bb4cd4b575abdca83` after final-head CI #183 succeeded. Started `work/p05-approver-api` from merged main. Internal approval transitions are DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 independent approver API (2026-09-29, IN PROGRESS): a separate FastAPI app authenticates a dedicated approver JWT audience and key before parsing decision bodies. Every review and decision rechecks run binding, frozen approver role, initiator separation, active task, and an injected current eligibility predicate. Review returns the immutable proposal and decision as JSON. The eligibility predicate is a required runtime dependency; no production approver directory or credential issuer is configured or claimed. An operator interface, isolated deployment listener, and approval consumption remain subsequent sections.
+
+## P05 independent approver API checkpoint acceptance
+
+PR #52 adds the separate review/decision HTTP surface at behavioral head `a9e9d6ffd5d975adcf3466df55cd73bf47f1df74`. The checked workflow uses PR test-merge source `7c76228f815b59dcd85214a13aa86e6d5a78a4c6`. The approver JWT audience and key are distinct from agent/controller credentials. The resolver checks current eligibility, frozen role, run, initiator separation, and task activity before a new decision. A previously committed command can replay after task revocation without creating a new event; a different command conflicts. No production directory, credential issuer, operator UI, deployed listener isolation, or approval consumption is claimed.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,021 passed; Ruff check and format passed |
+| Clean local gates | P01–P04/full and P05 components through approver-control passed; 52 gates, no mandatory skips |
+| Local P05/approver-control | `artifacts/verification/a9e9d6ffd5d975adcf3466df55cd73bf47f1df74/P05/20260930T000143-b3229f3a/gate.json`; SHA-256 `1577330d4ddde3240c8d00eb2aed7a44a0ce5eb90ee2e7014e236c1d260c1423` |
+| CI run | Phase verification #186: SUCCESS; 52 gate records, topology declaration, container build/test |
+| CI P05/approver-control gate | 10 passed, 0 failed/skipped; gate SHA-256 `fa99887ab9d10bd1b8f70cd85f970b51153c04d5d87962eb5cf794609b2d9990` |
+| Retained archive | Artifact 11069482749; local `artifacts/ci/p05-approver-evidence-a9e9d6f.zip`; SHA-256 `c29680c4dca8c409f6d91c68426bc3f842905691b3c3c341d99663d9cdbb3b20`; all 268 gate-recorded checksums verified |
+| Container test | 988 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
