@@ -21,6 +21,11 @@ from least_privilege_agent.gateway.admissions import (
     lookup_admission_in,
     record_admission_in,
 )
+from least_privilege_agent.gateway.approval_state import (
+    ApprovalStateConflict,
+    consume_approval_in,
+    current_approval_in,
+)
 from least_privilege_agent.gateway.budgets import reserve_task_budget_in
 from least_privilege_agent.gateway.challenges import record_challenge_in
 from least_privilege_agent.gateway.proposals import lookup_in
@@ -178,6 +183,7 @@ def admit_task_operation(
                         projection.affected_sensitivities,
                         role_class=role_class,
                     )
+                    approval_id = None
                     if assessment.risk == "HIGH":
                         challenge = record_challenge_in(
                             control_connection,
@@ -196,11 +202,22 @@ def admit_task_operation(
                             now=now,
                             task_expires_at=task.expires_at,
                         )
-                        if not now <= credentials.clock() < challenge.approval.expires_at:
-                            raise AdmissionUnavailable("challenge expired before commit")
-                        credentials.validate_task_in(token, control_connection, authority.task_id)
-                        control_connection.execute("COMMIT")
-                        raise ApprovalRequired(challenge.approval, challenge.decision)
+                        current = current_approval_in(
+                            control_connection, challenge.approval.approval_id
+                        )
+                        if current is None:
+                            raise AdmissionUnavailable("challenge is unavailable")
+                        if current.status == "PENDING":
+                            if not now <= credentials.clock() < current.expires_at:
+                                raise AdmissionUnavailable("challenge expired before commit")
+                            credentials.validate_task_in(
+                                token, control_connection, authority.task_id
+                            )
+                            control_connection.execute("COMMIT")
+                            raise ApprovalRequired(current, challenge.decision)
+                        if current.status != "APPROVED":
+                            raise AdmissionUnavailable("challenge is not approved")
+                        approval_id = current.approval_id
                     if assessment.risk == "CRITICAL":
                         raise AdmissionUnavailable("CRITICAL risk is not admissible")
                     reservation = reserve_task_budget_in(
@@ -219,7 +236,7 @@ def admit_task_operation(
                     intent = OperationIntent(
                         proposal=proposal,
                         decision_id=decision_id,
-                        approval_id=None,
+                        approval_id=approval_id,
                         admitted_at=now,
                         operation_timeout=snapshot.operation_timeout_seconds,
                         task_expires_at=task.expires_at,
@@ -227,9 +244,24 @@ def admit_task_operation(
                         reservation=reservation,
                     )
                     final_now = credentials.clock()
-                    if not now <= final_now < deadline:
+                    if not now <= final_now < deadline or (
+                        approval_id is not None and final_now >= current.expires_at
+                    ):
                         raise AdmissionUnavailable("execution deadline passed before commit")
                     credentials.validate_task_in(token, control_connection, authority.task_id)
+                    if approval_id is not None:
+                        try:
+                            consume_approval_in(
+                                control_connection,
+                                approval_id,
+                                f"consume-{approval_id}",
+                                operation_id=proposal.operation_id,
+                                bound_digest=proposal.bound_digest,
+                                gateway_id="task-gateway",
+                                now=now,
+                            )
+                        except ApprovalStateConflict as error:
+                            raise AdmissionUnavailable("approval is not consumable") from error
                     record = record_admission_in(control_connection, decision, intent)
                     control_connection.execute("COMMIT")
                     return AdmittedOperation(record=record, reused=False)

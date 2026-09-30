@@ -12,9 +12,9 @@ from least_privilege_agent.gateway.admit import (
     ApprovalRequired,
     admit_task_operation,
 )
-from least_privilege_agent.gateway.approval_state import current_approval_in
+from least_privilege_agent.gateway.approval_state import ApprovalStateCorrupt, current_approval_in
 from least_privilege_agent.gateway.budgets import BudgetExceeded, BudgetUnavailable
-from least_privilege_agent.gateway.challenges import ChallengeUnavailable
+from least_privilege_agent.gateway.challenges import ChallengeCorrupt, ChallengeUnavailable
 from least_privilege_agent.gateway.prepare import ProposalUnavailable, prepare_task_proposal
 from least_privilege_agent.gateway.proposals import ProposalConflict
 from least_privilege_agent.gateway.recovery_state import RecoveryConflict, lookup_state_in
@@ -125,7 +125,7 @@ class _ActionOrchestrator:
             return ActionResponse(
                 status="denied", stage="admission", tool_attempt_id=request_attempt
             )
-        except PolicyDrift, sqlite3.Error:
+        except ApprovalStateCorrupt, ChallengeCorrupt, PolicyDrift, sqlite3.Error:
             return ActionResponse(
                 status="unavailable", stage="admission", tool_attempt_id=request_attempt
             )
