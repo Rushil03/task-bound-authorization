@@ -1301,3 +1301,19 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-30): PR #55 merged expected head `5b8dd97eac318049909ce1b4cfc5bd319818ab49` at `53534ba14a0efafcd98dcb58ffdbe11fa0791603` after final-head CI #198 succeeded. Started `work/p05-expiry-revocation` from merged main. Post-admission integrity is DONE as a component; full P05 remains IN_PROGRESS.
 
 - P05 invalidation boundaries (2026-09-30, IN PROGRESS): an approved challenge that reaches expiry cannot admit; revocation before resolution or admission cannot resurrect or consume the challenge. If revocation follows a committed admission, the previously authorized operation may commit within its deadline, but task-scoped result release is withheld. This component is not the complete concurrent expiry/revocation race matrix.
+
+## P05 approval invalidation boundary checkpoint acceptance
+
+PR #56 verifies expiry and revocation ordering at behavioral head `a31281bc5fdcffb9c76bf8e2f62337707778b042`. The checked workflow uses PR test-merge source `654a2a55d17f96eeab680056989285fff303ff29`. An approved but expired challenge cannot admit; revocation before resolution or admission cannot create or consume approval authority. Revocation after admission does not undo an already authorized effect, while current-authority checks withhold protected release. The complete concurrent race matrix remains open.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,057 passed; Ruff check and format passed |
+| Clean local gates | P01–P04/full and P05 components through invalidation-boundaries passed; 57 gates, no mandatory skips |
+| Local P05/invalidation-boundaries | `artifacts/verification/a31281bc5fdcffb9c76bf8e2f62337707778b042/P05/20260930T075656-60bc951a/gate.json`; SHA-256 `f484d8d4b65a91fed0d6d9bb1dbf6db8a16f6e63288347dad99f073fa45f440c` |
+| CI run | Phase verification #200: SUCCESS; 57 gate records, topology declaration, container build/test |
+| CI P05 gate | Invalidation-boundaries 4 passed, 0 failed/skipped; gate SHA-256 `cf82185016ccbfe5d0f765611bc6737df9f9240bb9730b71d7d7a1ddbca10ba1` |
+| Retained archive | Artifact 11083764764; local `artifacts/ci/p05-invalidation-evidence-a31281b.zip`; SHA-256 `57cfdf2daef707b116f7b4f6756444711f54632b90f3a0a40f426b3bd542b62a`; all 283 gate-recorded checksums verified |
+| Container test | 1,024 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
