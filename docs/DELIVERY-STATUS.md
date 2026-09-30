@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p05-approval-consumption`.
+Updated: 2026-09-30. Current branch: `work/p05-post-admission-integrity`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, and a manual operator interface are merged through PR #53. The current section implements one-use approval consumption; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, and atomic HIGH approval consumption are merged through PR #54. The current section hardens post-admission integrity; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Manual operator interface merged; consumption ledger in progress |
+| P05 Approval | IN_PROGRESS | Atomic HIGH consumption merged; post-admission integrity in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1277,3 +1277,7 @@ PR #54 adds the one-use ledger and gateway consumption path at behavioral head `
 | Container test | 1,015 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-30): PR #54 merged expected head `ee955e7e093c7929996f7fef179a37cf807cf874` at `76fb97867084bc9f78e61cecc3fb9116a443d50a` after final-head CI #194 succeeded. Started `work/p05-post-admission-integrity` from merged main. Atomic HIGH approval consumption is DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 post-admission integrity (2026-09-30, IN PROGRESS): the composed action path now handles corrupt approval/admission evidence after the authorization commit as an `outcome_unknown` response with the original operation ID and a prohibition on retrying as a new operation. Corruption before dispatch prevents the effect; corruption after a committed effect prevents protected release. A cached admission whose durable digest changes fails closed. These tests are bounded fault cuts, not full P05 tamper or expiry/revocation acceptance.

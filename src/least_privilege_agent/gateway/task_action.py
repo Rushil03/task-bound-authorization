@@ -6,7 +6,7 @@ from uuid import uuid4
 from least_privilege_agent.contracts.actions import Action
 from least_privilege_agent.contracts.base import Identifier, PositiveCount
 from least_privilege_agent.contracts.protocol import ActionResponse
-from least_privilege_agent.gateway.admissions import AdmissionConflict
+from least_privilege_agent.gateway.admissions import AdmissionConflict, AdmissionCorrupt
 from least_privilege_agent.gateway.admit import (
     AdmissionUnavailable,
     ApprovalRequired,
@@ -20,6 +20,8 @@ from least_privilege_agent.gateway.proposals import ProposalConflict
 from least_privilege_agent.gateway.recovery_state import RecoveryConflict, lookup_state_in
 from least_privilege_agent.gateway.release import (
     AuthorizedRelease,
+    DisclosureCorrupt,
+    ReleaseUnavailable,
     authorize_task_release,
     emit_task_result,
     record_unreleased_result,
@@ -125,7 +127,7 @@ class _ActionOrchestrator:
             return ActionResponse(
                 status="denied", stage="admission", tool_attempt_id=request_attempt
             )
-        except ApprovalStateCorrupt, ChallengeCorrupt, PolicyDrift, sqlite3.Error:
+        except AdmissionCorrupt, ApprovalStateCorrupt, ChallengeCorrupt, PolicyDrift, sqlite3.Error:
             return ActionResponse(
                 status="unavailable", stage="admission", tool_attempt_id=request_attempt
             )
@@ -139,7 +141,7 @@ class _ActionOrchestrator:
                 state = self.dispatcher.dispatch(operation_id)
             elif state.status in ("IN_FLIGHT", "UNKNOWN"):
                 state = self.dispatcher.reconcile(operation_id)
-        except RecoveryConflict, sqlite3.Error:
+        except AdmissionCorrupt, ApprovalStateCorrupt, RecoveryConflict, sqlite3.Error:
             return ActionResponse(
                 status="outcome_unknown",
                 stage="execution",
@@ -190,9 +192,36 @@ class _ActionOrchestrator:
             )
             return response
         except InvalidAgentCredential:
-            return record_unreleased_result(
-                self.control, operation_id, now=self.credentials.clock()
-            )
+            try:
+                return record_unreleased_result(
+                    self.control, operation_id, now=self.credentials.clock()
+                )
+            except (
+                AdmissionCorrupt,
+                ApprovalStateCorrupt,
+                DisclosureCorrupt,
+                ReleaseUnavailable,
+                RecoveryConflict,
+                sqlite3.Error,
+            ):
+                pass
+        except (
+            AdmissionCorrupt,
+            ApprovalStateCorrupt,
+            DisclosureCorrupt,
+            ReleaseUnavailable,
+            RecoveryConflict,
+            sqlite3.Error,
+        ):
+            pass
+        return ActionResponse(
+            status="outcome_unknown",
+            stage="result_release",
+            tool_attempt_id=attempt_id,
+            operation_id=operation_id,
+            decision_id=decision.decision_id,
+            do_not_retry_as_new_operation=True,
+        )
 
 
 class TaskActionOrchestrator(_ActionOrchestrator):
