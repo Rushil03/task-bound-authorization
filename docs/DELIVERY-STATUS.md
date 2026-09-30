@@ -1321,3 +1321,20 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-30): PR #56 merged expected head `1dd67af233d13bbda8e7668512f4236e90bac53d` at `7c9c0bc0ee29aaebbf6d1f82c136b94a06bc34ad` after final-head CI #201 succeeded. Started `work/p05-invalidation-races` from merged main. Expiry/revocation boundary checks are DONE as a component; full P05 remains IN_PROGRESS.
 
 - P05 concurrent invalidation (2026-09-30, IN PROGRESS): parallel approval resolution and task revocation, and parallel approved-action admission and task revocation, must serialize on the control store. The outcome records either approval/admission before revocation or a denial after revocation; no path reopens a revoked task or dispatches a business operation before admission. The broader expiry, version-change, and full-workflow matrices remain.
+
+## P05 concurrent invalidation checkpoint acceptance
+
+PR #57 verifies approval resolution and approved-action admission racing task revocation at behavioral head `da67903cc0577adcaf98a15377a5b5cede6d6e9f`. The checked workflow uses PR test-merge source `8384682b64c5ab34a3eb114f3bac243c8d4c43a7`. Both races serialize to one durable outcome: a decision/admission may commit before revocation, or revocation prevents the later action. The tests assert corresponding event, reservation, admission, task-state, and business-effect cardinalities. Deterministic orderings are covered by the preceding invalidation-boundaries component. Full P05 expiry, version-change, and workflow acceptance remain open.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,059 passed; Ruff check and format passed |
+| Race repeatability | Two concurrency tests passed in 10 consecutive local runs |
+| Clean local gates | P01–P04/full and P05 components through invalidation-races passed; 58 gates, no mandatory skips |
+| Local P05/invalidation-races | `artifacts/verification/da67903cc0577adcaf98a15377a5b5cede6d6e9f/P05/20260930T180915-78422f08/gate.json`; SHA-256 `e02f0803ff007a1c7384674e6ba407e8429e93755c6cb23aa41d74efa5b7b38d` |
+| CI run | Phase verification #203: SUCCESS; 58 gate records, topology declaration, container build/test |
+| CI P05 gate | Invalidation-races 2 passed, 0 failed/skipped; gate SHA-256 `0b7be8141cdbbd37d29ae7fd43ecd5fadcf6dee91615b45f0bdf7dc5976f8a84` |
+| Retained archive | Artifact 11116708788; local `artifacts/ci/p05-races-evidence-da67903.zip`; SHA-256 `f27239665951a76db22cc1fcbc3acded3470f3120d142db7d359892752638aa2`; all 286 gate-recorded checksums verified |
+| Container test | 1,026 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
