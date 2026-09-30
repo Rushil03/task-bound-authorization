@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-30. Current branch: `work/p05-post-admission-integrity`.
+Updated: 2026-09-30. Current branch: `work/p05-expiry-revocation`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, and atomic HIGH approval consumption are merged through PR #54. The current section hardens post-admission integrity; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, and post-admission integrity handling are merged through PR #55. The current section verifies expiry and revocation boundaries; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Atomic HIGH consumption merged; post-admission integrity in progress |
+| P05 Approval | IN_PROGRESS | Post-admission integrity merged; invalidation boundaries in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1297,3 +1297,7 @@ PR #55 adds fail-closed post-admission fault handling at behavioral head `e4002a
 | Container test | 1,020 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-30): PR #55 merged expected head `5b8dd97eac318049909ce1b4cfc5bd319818ab49` at `53534ba14a0efafcd98dcb58ffdbe11fa0791603` after final-head CI #198 succeeded. Started `work/p05-expiry-revocation` from merged main. Post-admission integrity is DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 invalidation boundaries (2026-09-30, IN PROGRESS): an approved challenge that reaches expiry cannot admit; revocation before resolution or admission cannot resurrect or consume the challenge. If revocation follows a committed admission, the previously authorized operation may commit within its deadline, but task-scoped result release is withheld. This component is not the complete concurrent expiry/revocation race matrix.
