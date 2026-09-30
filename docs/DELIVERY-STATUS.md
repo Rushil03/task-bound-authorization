@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p05-approver-api`.
+Updated: 2026-09-29. Current branch: `work/p05-operator-interface`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, and durable approval transitions are merged through PR #51. The current section implements a distinct approver control API; an operator interface, deployed listener isolation, one-use consumption, and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, and an independent approver API are merged through PR #52. The current section implements a manual operator interface; deployed listener isolation, one-use consumption, and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Status, role binding, and durable transitions merged; independent approver API in progress |
+| P05 Approval | IN_PROGRESS | Independent approver API merged; manual interface in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1235,5 +1235,25 @@ PR #52 adds the separate review/decision HTTP surface at behavioral head `a9e9d6
 | CI P05/approver-control gate | 10 passed, 0 failed/skipped; gate SHA-256 `fa99887ab9d10bd1b8f70cd85f970b51153c04d5d87962eb5cf794609b2d9990` |
 | Retained archive | Artifact 11069482749; local `artifacts/ci/p05-approver-evidence-a9e9d6f.zip`; SHA-256 `c29680c4dca8c409f6d91c68426bc3f842905691b3c3c341d99663d9cdbb3b20`; all 268 gate-recorded checksums verified |
 | Container test | 988 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-29): PR #52 merged expected head `4369f9773614655b8c7ff09be653b3c44e9d2ab9` at `d70ed2f6cd212f26487b8cd31b8b7f7fe86d6a03` after final-head CI #187 succeeded. Started `work/p05-operator-interface` from merged main. The approver API is DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 manual operator interface (2026-09-29, IN PROGRESS): a terminal client displays the exact frozen review as escaped JSON, requires the operator to type the approval ID and bound digest, and reads a separate approver credential from an owner-only file. It uses a bare HTTPS origin and no redirects. Uncertain response retry reuses the original command ID; a resolved approval cannot mint a new command through the CLI. The interface is exercised against the real synthetic ASGI app, not a production approver directory or deployed listener.
+
+## P05 manual operator interface checkpoint acceptance
+
+PR #53 adds the terminal review/confirmation client at behavioral head `ca825174a78e5ab1a640877dd16180424883c49b`. The checked workflow uses PR test-merge source `ba6f8b2f293b410295ff037cf1cb45300fb91859`. It prints the frozen proposal as JSON with control characters escaped, requires exact approval ID and digest confirmation, and permits a terminal decision replay only with the original command ID. Tests exercise the real synthetic approver ASGI app; no production identity or deployment is claimed.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,034 passed; Ruff check and format passed |
+| Clean local gates | P01–P04/full and P05 components through operator-interface passed; 53 gates, no mandatory skips |
+| Local P05/operator-interface | `artifacts/verification/ca825174a78e5ab1a640877dd16180424883c49b/P05/20260930T062210-31988cc9/gate.json`; SHA-256 `d58f49796859675c069fb0827c712b12442b86e74fe11bd5e21ac0f5abe05540` |
+| CI run | Phase verification #189: SUCCESS; 53 gate records, topology declaration, container build/test |
+| CI P05/operator-interface gate | 13 passed, 0 failed/skipped; gate SHA-256 `8ce148c26fedd06542f84861f0babb4e66479b9bc5ef2ace023da694e58701de` |
+| Retained archive | Artifact 11079779102; local `artifacts/ci/p05-operator-evidence-ca82517.zip`; SHA-256 `b3e74ecd453cf4a0bb42ed1bfa353d3688704323ced4db25becf7763e743ff62`; all 271 gate-recorded checksums verified |
+| Container test | 1,001 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.

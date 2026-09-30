@@ -1158,6 +1158,23 @@ cases:
     - tests/gateway/test_approver_control.py::test_authentication_precedes_body_and_invalid_commands_do_not_append
     - tests/gateway/test_approver_control.py::test_eligibility_lookup_failure_is_closed_without_decision
     - tests/gateway/test_approver_control.py::test_committed_command_replays_after_task_revocation_without_new_authority
+  P05-OPERATOR-INTERFACE:
+    selectors:
+    - tests/gateway/test_operator_cli.py
+    expected_nodes:
+    - tests/gateway/test_operator_cli.py::test_exact_confirmation_sends_one_bound_decision[APPROVE-APPROVED]
+    - tests/gateway/test_operator_cli.py::test_exact_confirmation_sends_one_bound_decision[REJECT-REJECTED]
+    - tests/gateway/test_operator_cli.py::test_inexact_or_missing_confirmation_never_sends_decision[APPROVE]
+    - tests/gateway/test_operator_cli.py::test_inexact_or_missing_confirmation_never_sends_decision[yes]
+    - tests/gateway/test_operator_cli.py::test_inexact_or_missing_confirmation_never_sends_decision[APPROVE wrong-id wrong-digest]
+    - tests/gateway/test_operator_cli.py::test_inexact_or_missing_confirmation_never_sends_decision[]
+    - tests/gateway/test_operator_cli.py::test_committed_command_retries_after_lost_response_without_new_decision
+    - tests/gateway/test_operator_cli.py::test_untrusted_message_content_is_escaped_in_terminal_display
+    - tests/gateway/test_operator_cli.py::test_credential_file_rejects_group_access_and_symlink
+    - tests/gateway/test_operator_cli.py::test_operator_requires_bare_https_origin[http://approver.test]
+    - tests/gateway/test_operator_cli.py::test_operator_requires_bare_https_origin[https://user@approver.test]
+    - tests/gateway/test_operator_cli.py::test_operator_requires_bare_https_origin[https://approver.test/x]
+    - tests/gateway/test_operator_cli.py::test_operator_requires_bare_https_origin[https://approver.test:99999]
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2165,6 +2182,7 @@ phases:
       - P05-APPROVER-BINDING
       - P05-APPROVAL-TRANSITIONS
       - P05-APPROVER-CONTROL
+      - P05-OPERATOR-INTERFACE
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2238,6 +2256,20 @@ phases:
         - check
         - src/least_privilege_agent/gateway/approver_control.py
         - tests/gateway/test_approver_control.py
+      required_artifacts: []
+    operator-interface:
+      implemented: true
+      requires:
+      - P05:approver-control
+      cases:
+      - P05-OPERATOR-INTERFACE
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/operator_cli.py
+        - tests/gateway/test_operator_cli.py
       required_artifacts: []
   P06:
     full:
