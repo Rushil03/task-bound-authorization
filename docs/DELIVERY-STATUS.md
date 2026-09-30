@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p05-operator-interface`.
+Updated: 2026-09-29. Current branch: `work/p05-approval-consumption`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, and an independent approver API are merged through PR #52. The current section implements a manual operator interface; deployed listener isolation, one-use consumption, and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, and a manual operator interface are merged through PR #53. The current section implements one-use approval consumption; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Independent approver API merged; manual interface in progress |
+| P05 Approval | IN_PROGRESS | Manual operator interface merged; consumption ledger in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1257,3 +1257,7 @@ PR #53 adds the terminal review/confirmation client at behavioral head `ca825174
 | Container test | 1,001 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-29): PR #53 merged expected head `5b71f79870b1a67ba851b190c1f60e9f00ae7ee5` at `a32b105be24e7f5dfc5ed4b26eb6753ba2827fe4` after final-head CI #190 succeeded. Started `work/p05-approval-consumption` from merged main. Manual operator review is DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 consumption ledger (2026-09-29, IN PROGRESS): the internal state machine now records a digest-chained, one-use APPROVED→CONSUMED event inside a caller-held control transaction. The event binds the original operation and proposal digest; rollback leaves the approval APPROVED. This is a primitive, not yet gateway admission. The gateway must still consume in the same transaction as reservation and immutable intent before a HIGH action can run.

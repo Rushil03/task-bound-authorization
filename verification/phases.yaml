@@ -1175,6 +1175,16 @@ cases:
     - tests/gateway/test_operator_cli.py::test_operator_requires_bare_https_origin[https://user@approver.test]
     - tests/gateway/test_operator_cli.py::test_operator_requires_bare_https_origin[https://approver.test/x]
     - tests/gateway/test_operator_cli.py::test_operator_requires_bare_https_origin[https://approver.test:99999]
+  P05-CONSUMPTION-LEDGER:
+    selectors:
+    - tests/gateway/test_approval_consumption.py
+    expected_nodes:
+    - tests/gateway/test_approval_consumption.py::test_approved_event_consumes_once_and_exact_command_replays
+    - tests/gateway/test_approval_consumption.py::test_pending_expired_or_changed_binding_cannot_consume
+    - tests/gateway/test_approval_consumption.py::test_rejected_approval_cannot_consume
+    - tests/gateway/test_approval_consumption.py::test_consumption_rolls_back_with_failed_admission_transaction
+    - tests/gateway/test_approval_consumption.py::test_concurrent_consumers_record_one_event
+    - tests/gateway/test_approval_consumption.py::test_changed_consumption_event_fails_closed
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2183,6 +2193,7 @@ phases:
       - P05-APPROVAL-TRANSITIONS
       - P05-APPROVER-CONTROL
       - P05-OPERATOR-INTERFACE
+      - P05-CONSUMPTION-LEDGER
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2270,6 +2281,20 @@ phases:
         - check
         - src/least_privilege_agent/gateway/operator_cli.py
         - tests/gateway/test_operator_cli.py
+      required_artifacts: []
+    consumption-ledger:
+      implemented: true
+      requires:
+      - P05:operator-interface
+      cases:
+      - P05-CONSUMPTION-LEDGER
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/approval_state.py
+        - tests/gateway/test_approval_consumption.py
       required_artifacts: []
   P06:
     full:
