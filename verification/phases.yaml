@@ -1206,6 +1206,14 @@ cases:
     - tests/gateway/test_post_admission_integrity.py::test_corrupt_post_admission_evidence_never_dispatches_again_or_releases[admission-before_dispatch]
     - tests/gateway/test_post_admission_integrity.py::test_corrupt_post_admission_evidence_never_dispatches_again_or_releases[admission-after_dispatch]
     - tests/gateway/test_post_admission_integrity.py::test_corrupt_cached_admission_preserves_original_operation_without_second_effect
+  P05-INVALIDATION-BOUNDARIES:
+    selectors:
+    - tests/gateway/test_approval_invalidation.py
+    expected_nodes:
+    - tests/gateway/test_approval_invalidation.py::test_approved_challenge_expired_before_admission_has_no_effect
+    - tests/gateway/test_approval_invalidation.py::test_revocation_before_approval_resolution_cannot_resurrect_task
+    - tests/gateway/test_approval_invalidation.py::test_revocation_after_approval_before_admission_cannot_consume
+    - tests/gateway/test_approval_invalidation.py::test_revocation_after_admission_does_not_undo_effect_but_withholds_result
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2217,6 +2225,7 @@ phases:
       - P05-CONSUMPTION-LEDGER
       - P05-HIGH-ADMISSION
       - P05-POST-ADMISSION-INTEGRITY
+      - P05-INVALIDATION-BOUNDARIES
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2348,6 +2357,19 @@ phases:
         - check
         - src/least_privilege_agent/gateway/task_action.py
         - tests/gateway/test_post_admission_integrity.py
+      required_artifacts: []
+    invalidation-boundaries:
+      implemented: true
+      requires:
+      - P05:post-admission-integrity
+      cases:
+      - P05-INVALIDATION-BOUNDARIES
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/gateway/test_approval_invalidation.py
       required_artifacts: []
   P06:
     full:
