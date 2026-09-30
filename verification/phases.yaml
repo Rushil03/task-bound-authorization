@@ -1197,6 +1197,15 @@ cases:
     - tests/gateway/test_high_approval_admission.py::test_http_high_action_has_no_effect_until_approval_then_executes_once
     - tests/gateway/test_high_approval_admission.py::test_changed_content_cannot_use_an_approved_operation
     - tests/gateway/test_high_approval_admission.py::test_corrupt_approval_event_withholds_admission_and_effect
+  P05-POST-ADMISSION-INTEGRITY:
+    selectors:
+    - tests/gateway/test_post_admission_integrity.py
+    expected_nodes:
+    - tests/gateway/test_post_admission_integrity.py::test_corrupt_post_admission_evidence_never_dispatches_again_or_releases[approval-before_dispatch]
+    - tests/gateway/test_post_admission_integrity.py::test_corrupt_post_admission_evidence_never_dispatches_again_or_releases[approval-after_dispatch]
+    - tests/gateway/test_post_admission_integrity.py::test_corrupt_post_admission_evidence_never_dispatches_again_or_releases[admission-before_dispatch]
+    - tests/gateway/test_post_admission_integrity.py::test_corrupt_post_admission_evidence_never_dispatches_again_or_releases[admission-after_dispatch]
+    - tests/gateway/test_post_admission_integrity.py::test_corrupt_cached_admission_preserves_original_operation_without_second_effect
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2207,6 +2216,7 @@ phases:
       - P05-OPERATOR-INTERFACE
       - P05-CONSUMPTION-LEDGER
       - P05-HIGH-ADMISSION
+      - P05-POST-ADMISSION-INTEGRITY
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2324,6 +2334,20 @@ phases:
         - src/least_privilege_agent/gateway/admissions.py
         - src/least_privilege_agent/gateway/task_action.py
         - tests/gateway/test_high_approval_admission.py
+      required_artifacts: []
+    post-admission-integrity:
+      implemented: true
+      requires:
+      - P05:high-admission
+      cases:
+      - P05-POST-ADMISSION-INTEGRITY
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/task_action.py
+        - tests/gateway/test_post_admission_integrity.py
       required_artifacts: []
   P06:
     full:

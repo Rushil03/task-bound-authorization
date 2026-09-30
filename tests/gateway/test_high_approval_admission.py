@@ -177,7 +177,8 @@ def test_corrupt_approval_event_withholds_admission_and_effect(authority):
             ("0" * 64, approval_id),
         )
     denied = post(http, agent, body=action("send_external"))
-    assert denied.status_code == 503 and denied.json()["status"] == "unavailable"
+    assert denied.status_code == 503 and denied.json()["status"] == "outcome_unknown"
+    assert denied.json()["do_not_retry_as_new_operation"]
     with authority[0].transaction() as connection:
         assert connection.execute("SELECT count(*) FROM admissions").fetchone()[0] == 0
         assert connection.execute("SELECT count(*) FROM budget_reservations").fetchone()[0] == 0

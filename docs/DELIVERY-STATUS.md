@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-29. Current branch: `work/p05-approval-consumption`.
+Updated: 2026-09-30. Current branch: `work/p05-post-admission-integrity`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, and a manual operator interface are merged through PR #53. The current section implements one-use approval consumption; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, and atomic HIGH approval consumption are merged through PR #54. The current section hardens post-admission integrity; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Manual operator interface merged; consumption ledger in progress |
+| P05 Approval | IN_PROGRESS | Atomic HIGH consumption merged; post-admission integrity in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1275,5 +1275,25 @@ PR #54 adds the one-use ledger and gateway consumption path at behavioral head `
 | CI P05 gates | Consumption-ledger 6 passed and HIGH-admission 8 passed, 0 failed/skipped; HIGH-admission gate SHA-256 `df1a1828cc3ea93983658f80bbfff613f7ade7fe40114540cff2eb372e6c4ee7` |
 | Retained archive | Artifact 11082152087; local `artifacts/ci/p05-consumption-evidence-a13b3f5.zip`; SHA-256 `60f74ce7923e3276de1a5ec11130360582da651bad90616d61102b99b588e95c`; all 277 gate-recorded checksums verified |
 | Container test | 1,015 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-30): PR #54 merged expected head `ee955e7e093c7929996f7fef179a37cf807cf874` at `76fb97867084bc9f78e61cecc3fb9116a443d50a` after final-head CI #194 succeeded. Started `work/p05-post-admission-integrity` from merged main. Atomic HIGH approval consumption is DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 post-admission integrity (2026-09-30, IN PROGRESS): the composed action path now handles corrupt approval/admission evidence as an `outcome_unknown` response with the original operation ID and a prohibition on retrying as a new operation. Corruption before dispatch prevents the effect; corruption after a committed effect prevents protected release. A cached admission whose durable digest changes retains the original operation identity. These tests are bounded fault cuts, not full P05 tamper or expiry/revocation acceptance.
+
+## P05 post-admission integrity checkpoint acceptance
+
+PR #55 adds fail-closed post-admission fault handling at behavioral head `e4002a3e6ce06c080889a0d026365cc608bfd836`. The checked workflow uses PR test-merge source `7449bfb3dcd07a8cbdb3cb56395f1156eccc95ba`. Corrupt approval or admission evidence before dispatch prevents the effect; corruption after a committed effect prevents protected release; a corrupt cached admission returns `outcome_unknown` with the original operation ID and no new-operation retry. This is bounded integrity acceptance, not full P05 tamper, expiry/revocation, or workflow acceptance.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,053 passed; Ruff check and format passed |
+| Clean local gates | P01–P04/full and P05 components through post-admission-integrity passed; 56 gates, no mandatory skips |
+| Local P05/post-admission-integrity | `artifacts/verification/e4002a3e6ce06c080889a0d026365cc608bfd836/P05/20260930T073640-95c691a8/gate.json`; SHA-256 `012220f7e55677f77065c831cb730bca6faa1c58c66fb35d0349d650494b040d` |
+| CI run | Phase verification #197: SUCCESS; 56 gate records, topology declaration, container build/test |
+| CI P05 gate | Post-admission-integrity 5 passed, 0 failed/skipped; gate SHA-256 `a55ad6aa44103aef8afc41263b5c02f6c588310f29dff07d3da2b11aab68784e` |
+| Retained archive | Artifact 11082989210; local `artifacts/ci/p05-integrity-evidence-e4002a3.zip`; SHA-256 `95fdb035c7dd48aa961d522c2a7689cfd57b7af5eced65b6f095c87d4c3c2152`; all 280 gate-recorded checksums verified |
+| Container test | 1,020 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
