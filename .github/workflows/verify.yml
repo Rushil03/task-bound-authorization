@@ -143,6 +143,8 @@ jobs:
         run: make verify-phase PHASE=P05 STAGE=post-admission-integrity
       - name: Verify P05 approval invalidation boundaries
         run: make verify-phase PHASE=P05 STAGE=invalidation-boundaries
+      - name: Verify P05 concurrent approval invalidation
+        run: make verify-phase PHASE=P05 STAGE=invalidation-races
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-30. Current branch: `work/p05-expiry-revocation`.
+Updated: 2026-09-30. Current branch: `work/p05-invalidation-races`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, and post-admission integrity handling are merged through PR #55. The current section verifies expiry and revocation boundaries; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, and expiry/revocation boundary checks are merged through PR #56. The current section verifies concurrent invalidation; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Post-admission integrity merged; invalidation boundaries in progress |
+| P05 Approval | IN_PROGRESS | Invalidation boundaries merged; concurrent races in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1317,3 +1317,7 @@ PR #56 verifies expiry and revocation ordering at behavioral head `a31281bc5fdcf
 | Container test | 1,024 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-30): PR #56 merged expected head `1dd67af233d13bbda8e7668512f4236e90bac53d` at `7c9c0bc0ee29aaebbf6d1f82c136b94a06bc34ad` after final-head CI #201 succeeded. Started `work/p05-invalidation-races` from merged main. Expiry/revocation boundary checks are DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 concurrent invalidation (2026-09-30, IN PROGRESS): parallel approval resolution and task revocation, and parallel approved-action admission and task revocation, must serialize on the control store. The outcome records either approval/admission before revocation or a denial after revocation; no path reopens a revoked task or dispatches a business operation before admission. The broader expiry, version-change, and full-workflow matrices remain.
