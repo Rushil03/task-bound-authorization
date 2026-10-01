@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sqlite3
 from pathlib import Path
 
 
@@ -101,6 +102,27 @@ def main():
             app, settings = load_runtime(Path(args.config))
         except OSError, ValueError:
             parser.error("invalid tools runtime configuration; no listener opened")
+        uvicorn.run(
+            app,
+            host=settings.host,
+            port=settings.port,
+            workers=1,
+            access_log=False,
+            proxy_headers=False,
+            server_header=False,
+        )
+        return
+    if args.command == "service" and args.component == "gateway":
+        if not args.config or args.manifest:
+            parser.error("gateway service requires --config and does not accept --manifest")
+        import uvicorn
+
+        from .gateway.runtime import load_gateway_runtime
+
+        try:
+            app, settings = load_gateway_runtime(Path(args.config))
+        except OSError, ValueError, sqlite3.Error:
+            parser.error("invalid gateway runtime configuration or state; no listener opened")
         uvicorn.run(
             app,
             host=settings.host,

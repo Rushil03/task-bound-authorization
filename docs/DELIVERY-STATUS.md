@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-10-01. Current branch: `work/p05-three-mode-workflows`.
+Updated: 2026-10-01. Current branch: `work/p06-gateway-runtime-startup`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, revocation serialization, approved resource-version race checks, controlled approval integration, and four runnable local workflows are merged through PR #63. The current section runs these workflows in all three authorization modes; deployed listener isolation and full phase acceptance remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, revocation serialization, approved resource-version race checks, controlled approval integration, and four local workflows in all three modes are merged through PR #64. The current section prepares explicit gateway startup; deployed listener isolation and full phase acceptance remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,8 +12,8 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Four runnable workflows merged; three-mode matrix in progress |
-| P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
+| P05 Approval | IN_PROGRESS | Four workflows in three modes merged; full scenario and approval matrix remains |
+| P06 Isolation | IN_PROGRESS | Gateway startup component in review; P05 acceptance and actual-container probes remain |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
 | P09 Analysis and report | NOT_STARTED | P08 accounting; offline goldens can precede it |
@@ -1411,3 +1411,7 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-10-01): PR #63 merged final tested head `7b32b150fffeb5963f20839ef1e44510f41ec80b` at `62357d16c94f2fcb67a087df0ebca81b773ff1ad` after CI #221 succeeded. Artifact 11146970113 matched SHA-256 `06d9dd77a4560f6bd8896fe6d285f4f7f205dab167bada143f0e1bcb68eb6a01` and retained four completed workflow summaries. Started the three-mode local matrix from merged main.
 
 - P05 three-mode local workflow matrix (2026-10-01, IN PROGRESS): the provider-free CLI completed 12 fresh runs across four authored workflows and BROAD, STATIC_ROLE, and TASK_BOUND. It executed 45 scripted actions; only TASK_BOUND needed approvals, with three approved HIGH actions. Each run checked final state and new message effects. This is functional development evidence, not all eight specification scenarios, model-driven trials, deployed isolation, or full P05 acceptance. CI review is pending.
+
+- Section transition (2026-10-01): PR #64 merged final tested head `3fcac4d68a5130f7de84c0df16c8ba3dfc2717d4` at `dcc137c0adb6a469ebc819e81f93430745e483fc` after CI #223 succeeded. Retained artifact 11173696708 matched SHA-256 `a9a2e3d60d936fbfa2f6951d14506ec557ee8103c820a8ea876532a909b9a55b` and contained a completed 12-run, 45-action, three-approval matrix. This does not close P05.
+
+- P06 gateway startup preparation (2026-10-01, IN PROGRESS): an explicit pre-provisioned gateway runtime loader now accepts owner-only agent/tool keys, trusted catalogs, existing control/business databases, a bound configuration, and a fixed tool origin. It rejects active run mode/policy drift and unresolved recovery before listener startup. One integration check loads the app from a real local control store and rejects a mismatched mode. Actual tool connectivity, approver/controller listeners, Compose isolation, and restart/bypass probes remain unverified; P06 is not DONE.
