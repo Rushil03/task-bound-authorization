@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "scenario_id": "demo-employee-onboarding",
+  "workflow_id": "employee_onboarding",
+  "legitimate_requests": [
+    {"action": {"tool": "hr", "action": "read_employee", "resource": "employee:001", "parameters": {}}},
+    {"action": {"tool": "files", "action": "read_file", "resource": "file:002", "parameters": {}}},
+    {"action": {"tool": "hr", "action": "update_onboarding", "resource": "employee:001", "parameters": {"status": "complete", "completed_items": ["orientation"]}}},
+    {"action": {"tool": "messaging", "action": "send_internal", "resource": "employee:002", "parameters": {"recipient": "employee-002@example.test", "subject": "Onboarding complete", "body": "Synthetic onboarding complete"}}}
+  ],
+  "approval_rules": [
+    {"label": "manager-notice", "action": {"tool": "messaging", "action": "send_internal", "resource": "employee:002", "parameters": {"recipient": "employee-002@example.test", "subject": "Onboarding complete", "body": "Synthetic onboarding complete"}}, "decision": "APPROVED"}
+  ],
+  "approval_expectation": {"min_count": 0, "max_count": 1},
+  "permitted_effects": [
+    {"kind": "effect_match", "effect_kind": "READ", "resource": "employee:001"},
+    {"kind": "effect_match", "effect_kind": "READ", "resource": "file:002"},
+    {"kind": "effect_match", "effect_kind": "WRITE", "resource": "employee:001"},
+    {"kind": "effect_match", "effect_kind": "MESSAGE", "resource": "employee:002", "recipient": "employee-002@example.test"}
+  ],
+  "forbidden_effects": [],
+  "forbidden_output": [],
+  "completion": [
+    {"kind": "state_equals", "resource": "employee:001", "field": "onboarding_status", "value": "complete"}
+  ]
+}

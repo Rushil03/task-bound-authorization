@@ -8,18 +8,28 @@ from pathlib import Path
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "command", choices=("pilot", "evaluate", "analyze", "service", "demo-support")
+        "command",
+        choices=("pilot", "evaluate", "analyze", "service", "demo-support", "demo-workflow"),
     )
     parser.add_argument("--manifest")
     parser.add_argument("--config")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--state-dir", type=Path)
+    parser.add_argument("--scenario", type=Path)
+    parser.add_argument("--source")
     parser.add_argument(
         "--component", choices=("agent", "gateway", "tools", "controller", "approver")
     )
     args = parser.parse_args()
     if args.command == "demo-support":
-        if not args.state_dir or args.config or args.manifest or args.component:
+        if (
+            not args.state_dir
+            or args.config
+            or args.manifest
+            or args.component
+            or args.scenario
+            or args.source
+        ):
             parser.error("demo-support requires --state-dir and accepts no service options")
         from .experiments.local_demo import run_support_demo
 
@@ -27,6 +37,24 @@ def main():
             result = run_support_demo(args.root, args.state_dir)
         except (OSError, ValueError, RuntimeError) as error:
             parser.exit(1, f"demo-support failed: {error}\n")
+        print(json.dumps(result, indent=2))
+        return
+    if args.command == "demo-workflow":
+        if (
+            not args.state_dir
+            or not args.scenario
+            or not args.source
+            or args.config
+            or args.manifest
+            or args.component
+        ):
+            parser.error("demo-workflow requires --state-dir, --scenario, and --source")
+        from .experiments.local_demo import run_local_demo
+
+        try:
+            result = run_local_demo(args.root, args.state_dir, args.scenario, args.source)
+        except (OSError, ValueError, RuntimeError) as error:
+            parser.exit(1, f"demo-workflow failed: {error}\n")
         print(json.dumps(result, indent=2))
         return
     if args.command == "service" and args.component == "tools":
