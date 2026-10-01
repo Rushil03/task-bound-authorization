@@ -9,7 +9,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "command",
-        choices=("pilot", "evaluate", "analyze", "service", "demo-support", "demo-workflow"),
+        choices=(
+            "pilot",
+            "evaluate",
+            "analyze",
+            "service",
+            "demo-support",
+            "demo-workflow",
+            "demo-matrix",
+        ),
     )
     parser.add_argument("--manifest")
     parser.add_argument("--config")
@@ -17,6 +25,9 @@ def main():
     parser.add_argument("--state-dir", type=Path)
     parser.add_argument("--scenario", type=Path)
     parser.add_argument("--source")
+    parser.add_argument(
+        "--mode", choices=("BROAD", "STATIC_ROLE", "TASK_BOUND"), default="TASK_BOUND"
+    )
     parser.add_argument(
         "--component", choices=("agent", "gateway", "tools", "controller", "approver")
     )
@@ -29,6 +40,7 @@ def main():
             or args.component
             or args.scenario
             or args.source
+            or args.mode != "TASK_BOUND"
         ):
             parser.error("demo-support requires --state-dir and accepts no service options")
         from .experiments.local_demo import run_support_demo
@@ -52,9 +64,30 @@ def main():
         from .experiments.local_demo import run_local_demo
 
         try:
-            result = run_local_demo(args.root, args.state_dir, args.scenario, args.source)
+            result = run_local_demo(
+                args.root, args.state_dir, args.scenario, args.source, mode=args.mode
+            )
         except (OSError, ValueError, RuntimeError) as error:
             parser.exit(1, f"demo-workflow failed: {error}\n")
+        print(json.dumps(result, indent=2))
+        return
+    if args.command == "demo-matrix":
+        if (
+            not args.state_dir
+            or args.scenario
+            or args.source
+            or args.config
+            or args.manifest
+            or args.component
+            or args.mode != "TASK_BOUND"
+        ):
+            parser.error("demo-matrix requires --state-dir and accepts no workflow options")
+        from .experiments.local_demo import run_demo_matrix
+
+        try:
+            result = run_demo_matrix(args.root, args.state_dir)
+        except (OSError, ValueError, RuntimeError) as error:
+            parser.exit(1, f"demo-matrix failed: {error}\n")
         print(json.dumps(result, indent=2))
         return
     if args.command == "service" and args.component == "tools":
