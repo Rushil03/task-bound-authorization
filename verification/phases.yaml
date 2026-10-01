@@ -1220,6 +1220,12 @@ cases:
     expected_nodes:
     - tests/gateway/test_approval_invalidation_races.py::test_approval_resolution_racing_revocation_never_resurrects_task
     - tests/gateway/test_approval_invalidation_races.py::test_approved_consumption_racing_revocation_has_one_linearized_result
+  P05-APPROVED-VERSION-RACES:
+    selectors:
+    - tests/gateway/test_approved_version_races.py
+    expected_nodes:
+    - tests/gateway/test_approved_version_races.py::test_version_change_after_high_admission_yields_no_business_effect
+    - tests/gateway/test_approved_version_races.py::test_version_change_racing_high_admission_has_one_safe_outcome
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2233,6 +2239,7 @@ phases:
       - P05-POST-ADMISSION-INTEGRITY
       - P05-INVALIDATION-BOUNDARIES
       - P05-INVALIDATION-RACES
+      - P05-APPROVED-VERSION-RACES
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2390,6 +2397,19 @@ phases:
         - ruff
         - check
         - tests/gateway/test_approval_invalidation_races.py
+      required_artifacts: []
+    approved-version-races:
+      implemented: true
+      requires:
+      - P05:invalidation-races
+      cases:
+      - P05-APPROVED-VERSION-RACES
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/gateway/test_approved_version_races.py
       required_artifacts: []
   P06:
     full:
