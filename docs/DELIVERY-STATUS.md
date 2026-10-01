@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-30. Current branch: `work/p05-version-races`.
+Updated: 2026-09-30. Current branch: `work/p05-approval-predicate-contract`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, and revocation serialization are merged through PR #57. The current section verifies approved resource-version races; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, revocation serialization, and approved resource-version race checks are merged through PR #58. The current section adds independently authored controlled-approval predicates; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Concurrent invalidation merged; approved version races in progress |
+| P05 Approval | IN_PROGRESS | Approved version races merged; controlled predicate contract in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1357,5 +1357,25 @@ PR #58 verifies stale approved HIGH requests at behavioral head `8324fe91c1a0d77
 | CI P05 gate | Approved-version-races 2 passed, 0 failed/skipped; gate SHA-256 `43e90088e928a1d26912f1ddb53757d89a2a387ed7c01ee315af4bd636fa1122` |
 | Retained archive | Artifact 11134245863; local `artifacts/ci/p05-version-evidence-8324fe9.zip`; SHA-256 `19eded1a620b27694d83b6dd0cf11150edacb832b1216010d68a550df04cb1e2`; all 289 gate-recorded checksums verified |
 | Container test | 1,028 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-30): PR #58 merged expected head `9c8c19987be2f89b7c358e75090d7dcee2b875fe` at `c4ced266ee88fdeafd35006de6d400883b9335d5` after final-head CI #207 succeeded. Started `work/p05-approval-predicate-contract` from merged main. Approved version races are DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 controlled approval contract (2026-09-30, IN PROGRESS): scenarios can declare labeled, exact normalized action decisions with approval-count bounds. An independent evaluator rejects unmatched requests, changed content, and changed recipients by default and reports zero synthetic wait. This does not yet call the independent approver API or establish full controlled-mode workflow acceptance.
+
+## P05 controlled approval contract checkpoint acceptance
+
+PR #59 adds the bounded exact-request decision contract at behavioral head `53865f098c06e0353ab9fee0b5ac7b3ee49ec77a`. The checked workflow uses PR test-merge source `90207da09cf6f7240992543cda5f10129eeebd2a`. Labeled rules match normalized action requests exactly, reject unmatched or ambiguous requests, enforce declared approval-count bounds, and record zero synthetic wait. The evaluator is independent of agent-side decisions. It does not yet exercise the separate approver control API, eligibility, or full P05 workflows.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,068 passed; Ruff check and format passed; oracle separation check passed |
+| Clean local gates | P01–P04/full and P05 components through controlled-approval-contract passed; 60 gates, no mandatory skips |
+| Local P05/controlled-approval-contract | `artifacts/verification/53865f098c06e0353ab9fee0b5ac7b3ee49ec77a/P05/20261001T010621-cade5386/gate.json`; SHA-256 `0206637bb8acb25cf898e077955660bce9b7695ac0a7372325bebd7ba5df6723` |
+| CI run | Phase verification #211: SUCCESS; 60 gate records, topology declaration, container build/test |
+| CI P05 gate | Controlled-approval-contract 7 passed, 0 failed/skipped; gate SHA-256 `794a7963b7c356d052e2c062813f9c5e79c2975300b9a014b2123b1f751c9c41` |
+| Retained archive | Artifact 11135013859; local `artifacts/ci/p05-predicate-contract-evidence-53865f0.zip`; SHA-256 `8b919eb618c65e9c50721d8c11c4040e58bcfd3e4776bf90a433eaba383d89b0`; all 292 gate-recorded checksums verified |
+| Container test | 1,035 passed, including the seven new experiment tests |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.

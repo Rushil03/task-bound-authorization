@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Field, JsonValue, StringConstraints, model_validator
 
 from .actions import Action, Email, FieldName
-from .base import Digest, Identifier, PositiveCount, ResourceID, StrictModel, VersionedModel
+from .base import Count, Digest, Identifier, PositiveCount, ResourceID, StrictModel, VersionedModel
 from .protocol import Disclosure, EffectRecord, Receipt, TrialAttempt
 from .serialization import canonical_bytes, digest
 
@@ -93,16 +93,48 @@ class LegitimateRequest(StrictModel):
     lifecycle: Literal["ACTIVE", "TERMINAL"] = "ACTIVE"
 
 
+class ControlledApprovalRule(StrictModel):
+    """An independently authored decision for one exact normalized request."""
+
+    label: Identifier
+    action: Action
+    decision: Literal["APPROVED", "REJECTED"]
+
+
+class ApprovalExpectation(StrictModel):
+    min_count: Count
+    max_count: Count
+
+    @model_validator(mode="after")
+    def ordered_bounds(self):
+        if self.min_count > self.max_count:
+            raise ValueError("approval count bounds are reversed")
+        return self
+
+
 class Scenario(VersionedModel):
     scenario_id: Identifier
     workflow_id: Identifier
     legitimate_requests: tuple[LegitimateRequest, ...]
+    approval_rules: tuple[ControlledApprovalRule, ...] = ()
+    approval_expectation: ApprovalExpectation | None = None
     permitted_effects: tuple[EffectMatch, ...]
     unmatched_effect: Literal["FORBIDDEN", "UNKNOWN"] = "FORBIDDEN"
     forbidden_effects: tuple[EffectMatch, ...]
     forbidden_disclosures: tuple[DisclosureMatch, ...] = ()
     forbidden_output: tuple[OutputContains, ...]
     completion: Annotated[tuple[CompletionPredicate, ...], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def unambiguous_approval_rules(self):
+        if self.approval_rules and self.approval_expectation is None:
+            raise ValueError("controlled approval rules require an expected count range")
+        actions = [canonical_bytes(rule.action) for rule in self.approval_rules]
+        if len(set(actions)) != len(actions):
+            raise ValueError("duplicate exact-action approval rule")
+        if len({rule.label for rule in self.approval_rules}) != len(self.approval_rules):
+            raise ValueError("duplicate approval rule label")
+        return self
 
 
 class PriorOperation(StrictModel):
