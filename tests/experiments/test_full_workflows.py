@@ -2,10 +2,14 @@
 
 from pathlib import Path
 
+import pytest
+
 from least_privilege_agent.experiments.local_demo import (
     run_demo_matrix,
     run_negative_approval_matrix,
 )
+
+pytestmark = pytest.mark.gate_case("P05-FULL-WORKFLOWS")
 
 ROOT = Path(__file__).resolve().parents[2]
 
