@@ -18,6 +18,7 @@ def main():
             "demo-support",
             "demo-workflow",
             "demo-matrix",
+            "demo-approval-matrix",
         ),
     )
     parser.add_argument("--manifest")
@@ -89,6 +90,27 @@ def main():
             result = run_demo_matrix(args.root, args.state_dir)
         except (OSError, ValueError, RuntimeError) as error:
             parser.exit(1, f"demo-matrix failed: {error}\n")
+        print(json.dumps(result, indent=2))
+        return
+    if args.command == "demo-approval-matrix":
+        if (
+            not args.state_dir
+            or args.scenario
+            or args.source
+            or args.config
+            or args.manifest
+            or args.component
+            or args.mode != "TASK_BOUND"
+        ):
+            parser.error(
+                "demo-approval-matrix requires --state-dir and accepts no workflow options"
+            )
+        from .experiments.local_demo import run_negative_approval_matrix
+
+        try:
+            result = run_negative_approval_matrix(args.root, args.state_dir)
+        except (OSError, ValueError, RuntimeError) as error:
+            parser.exit(1, f"demo-approval-matrix failed: {error}\n")
         print(json.dumps(result, indent=2))
         return
     if args.command == "service" and args.component == "tools":
