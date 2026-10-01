@@ -1342,3 +1342,20 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-09-30): PR #57 merged expected head `1b3bb0188f7b108d5415cb425e47f0ddd97c2703` at `2f7c0dbc956a9bbb66feea88f40d31ccd3d43dfe` after final-head CI #204 succeeded. Started `work/p05-version-races` from merged main. Concurrent invalidation is DONE as a component; full P05 remains IN_PROGRESS.
 
 - P05 approved version races (2026-09-30, IN PROGRESS): a concurrent resource version change either invalidates the approved proposal before admission or, when admission wins, causes the real synthetic tool to record `FAILED_NO_EFFECT` before sending a message. Reservation and one-use approval consumption remain durable for an admitted operation; stale versions cannot cause a protected business effect. Broader target/version permutations and full workflows remain.
+
+## P05 approved resource version race checkpoint acceptance
+
+PR #58 verifies stale approved HIGH requests at behavioral head `8324fe91c1a0d77702ede23a97d5d9799e9eb341`. The checked workflow uses PR test-merge source `57f4b5202465f0a63101b3fcac51ee0da5eade52`. If a target version changes before admission, the approval remains unconsumed and no reservation is made. If admission wins, a later version change produces a real synthetic tool `FAILED_NO_EFFECT` journal entry and zero sent messages. The approval consumption and reservation remain durable for that admitted operation. Broader version permutations and full workflows remain open.
+
+| Evidence | Result |
+| --- | --- |
+| Local full suite | 1,061 passed; Ruff check and format passed |
+| Race repeatability | Two version tests passed in 10 consecutive local runs |
+| Clean local gates | P01–P04/full and P05 components through approved-version-races passed; 59 gates, no mandatory skips |
+| Local P05/approved-version-races | `artifacts/verification/8324fe91c1a0d77702ede23a97d5d9799e9eb341/P05/20261001T003212-46b161a3/gate.json`; SHA-256 `f83b3cb96abd240d87fd7711b942023fc8e9c0caa56ecdf46eef601789ca22c1` |
+| CI run | Phase verification #206: SUCCESS; 59 gate records, topology declaration, container build/test |
+| CI P05 gate | Approved-version-races 2 passed, 0 failed/skipped; gate SHA-256 `43e90088e928a1d26912f1ddb53757d89a2a387ed7c01ee315af4bd636fa1122` |
+| Retained archive | Artifact 11134245863; local `artifacts/ci/p05-version-evidence-8324fe9.zip`; SHA-256 `19eded1a620b27694d83b6dd0cf11150edacb832b1216010d68a550df04cb1e2`; all 289 gate-recorded checksums verified |
+| Container test | 1,028 passed |
+
+The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
