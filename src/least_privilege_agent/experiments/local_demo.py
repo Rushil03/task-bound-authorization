@@ -1,0 +1,278 @@
+"""Disposable in-process support workflow using the real synthetic services."""
+
+import json
+import secrets
+from pathlib import Path
+
+import jwt
+from fastapi.testclient import TestClient
+
+from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
+from least_privilege_agent.contracts.scenario import Scenario
+from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
+from least_privilege_agent.experiments.controlled_approval import resolve_controlled_approval
+from least_privilege_agent.gateway.approver_control import (
+    ApproverControl,
+    ApproverCredentials,
+    ApproverKey,
+    create_approver_app,
+)
+from least_privilege_agent.gateway.service import create_app as create_gateway_app
+from least_privilege_agent.gateway.task_action import TaskActionOrchestrator
+from least_privilege_agent.gateway.tool_dispatch import ToolClient, ToolDispatcher
+from least_privilege_agent.identity.catalog import PrincipalCatalog
+from least_privilege_agent.identity.compile import compile_task
+from least_privilege_agent.identity.credentials import AgentCredentials, AgentKey
+from least_privilege_agent.identity.derivation import resolve_links
+from least_privilege_agent.identity.initiation import ScheduledTask
+from least_privilege_agent.identity.lifecycle import TaskTransition
+from least_privilege_agent.identity.store import ControlStore
+from least_privilege_agent.identity.workflows import load_workflow_catalog
+from least_privilege_agent.policy.binding import snapshot_policy
+from least_privilege_agent.policy.risk import load_risk_policy
+from least_privilege_agent.tools.auth import Credentials, GatewayServiceIssuer, ServiceKey
+from least_privilege_agent.tools.database import Database
+from least_privilege_agent.tools.engine import Engine
+from least_privilege_agent.tools.models import load_fixture
+from least_privilege_agent.tools.service import create_app as create_tool_app
+
+
+def run_support_demo(root: Path, state_dir: Path) -> dict:
+    """Run one authored workflow in-process; this does not prove deployment isolation."""
+    root, state_dir = root.resolve(), state_dir.resolve()
+    if state_dir.exists() and any(state_dir.iterdir()):
+        raise ValueError("demo state directory must be empty")
+    state_dir.mkdir(parents=True, exist_ok=True)
+    scenario = parse_wire(Scenario, (root / "config/demo-support-scenario.json").read_bytes())
+    fixture = load_fixture(root / "fixtures/synthetic/enterprise-v1.json")
+    workflows = load_workflow_catalog(root / "config/workflows.yaml")
+    risk = load_risk_policy(root / "config/risk_policy.yaml")
+    policy = snapshot_policy(workflows, risk, operation_timeout_seconds=20)
+    business = Database(state_dir / "business.sqlite")
+    business.initialize()
+    business.seed("demo-run", fixture)
+    initial_state = business.snapshot("demo-run")
+    workflow = workflows.policy("support_resolution")
+    actions = tuple(rule.action for rule in workflow.actions)
+    principals = PrincipalCatalog(
+        users=(
+            {
+                "user_id": "demo-user",
+                "role": workflow.allowed_start_roles[0],
+                "department": "synthetic",
+                "active": True,
+            },
+        ),
+        agents=(
+            {
+                "agent_id": "demo-agent",
+                "owner_user_id": "demo-user",
+                "active": True,
+                "entitlements": actions,
+            },
+        ),
+        roles=({"role_id": workflow.allowed_start_roles[0], "entitlements": actions},),
+        broad_entitlements=actions,
+    )
+    request = TrustedTaskInput(
+        run_id="demo-run",
+        user_id="demo-user",
+        agent_id="demo-agent",
+        workflow_id="support_resolution",
+        source_request="ticket:support-001",
+    )
+    run = RunRecord(
+        run_id="demo-run",
+        experiment_id="demo-experiment",
+        scheduled_cell_id="demo-cell",
+        trial_attempt_id="demo-attempt",
+        configuration="TASK_BOUND",
+        user_id="demo-user",
+        agent_id="demo-agent",
+        policy_hash=policy.policy_hash,
+        fixture_hash=fixture.fixture_hash,
+        active=True,
+        run_epoch=0,
+    )
+    assignment = ScheduledTask(
+        assignment_id="demo-assignment",
+        run_id="demo-run",
+        trial_attempt_id="demo-attempt",
+        user_id="demo-user",
+        agent_id="demo-agent",
+        workflow_id="support_resolution",
+        source_request="ticket:support-001",
+        active=True,
+    )
+    links = resolve_links(request, lambda selection: business.metadata("demo-run", selection))
+    bundle = compile_task(
+        request=request,
+        run=run,
+        assignment=assignment,
+        principals=principals,
+        workflows=workflows,
+        links=links,
+        authenticated_creator="demo-controller",
+        created_at=100,
+        task_id="demo-task",
+    )
+    control = ControlStore(state_dir / "control.sqlite")
+    control.initialize()
+    control.register(run, assignment)
+    control.create("demo-create", bundle)
+    control.transition(
+        TaskTransition(
+            command_id="demo-activate",
+            task_id=bundle.task.task_id,
+            target="ACTIVE",
+            expected_revision=0,
+            expected_epoch=0,
+        ),
+        actor="demo-controller",
+        now=101,
+    )
+    clock = [101]
+    agent_credentials = AgentCredentials(
+        issuer="demo-agent-issuer",
+        task_key=AgentKey("demo-task-key", secrets.token_bytes(32)),
+        baseline_key=AgentKey("demo-baseline-key", secrets.token_bytes(32)),
+        store=control,
+        principals=principals,
+        clock=lambda: clock[0],
+    )
+    gateway_key = ServiceKey("demo-gateway-key", secrets.token_bytes(32))
+    tool_client = TestClient(
+        create_tool_app(
+            Engine(business, cursor_key=secrets.token_bytes(32), clock=lambda: clock[0]),
+            Credentials(
+                issuer="demo-tool-issuer",
+                gateway=gateway_key,
+                admin=ServiceKey("demo-admin-key", secrets.token_bytes(32)),
+                clock=lambda: clock[0],
+            ),
+        )
+    )
+    issuer = GatewayServiceIssuer(
+        issuer="demo-tool-issuer",
+        subject="demo-gateway",
+        key=gateway_key,
+        clock=lambda: clock[0],
+    )
+    dispatcher = ToolDispatcher(
+        control,
+        ToolClient(tool_client, issuer.issue, timeout_seconds=2),
+        clock=lambda: clock[0],
+    )
+    gateway = TestClient(
+        create_gateway_app(
+            TaskActionOrchestrator(
+                control, business, agent_credentials, workflows, risk, policy, dispatcher
+            ),
+            per_operation_result_bytes=1000,
+        )
+    )
+    approver_key = ApproverKey("demo-approver-key", secrets.token_bytes(32))
+    approver = TestClient(
+        create_approver_app(
+            ApproverControl(
+                store=control,
+                eligible=lambda actor, role, workflow_id: (
+                    actor == "demo-reviewer"
+                    and role == workflow.approver_role
+                    and workflow_id == "support_resolution"
+                ),
+                clock=lambda: clock[0],
+            ),
+            ApproverCredentials(
+                issuer="demo-approver-issuer", key=approver_key, clock=lambda: clock[0]
+            ),
+        )
+    )
+    agent_token = agent_credentials.issue_task(bundle.task.task_id)
+    results = []
+    approvals = []
+
+    def execute(action, headers):
+        return gateway.post("/v1/actions/execute", headers=headers, content=canonical_bytes(action))
+
+    for index, request in enumerate(scenario.legitimate_requests, 1):
+        action = request.action
+        headers = {
+            "Authorization": f"Bearer {agent_token}",
+            "Idempotency-Key": f"demo-action-{index}",
+            "Content-Type": "application/json",
+        }
+
+        response = execute(action, headers)
+        if response.status_code == 202 and response.json().get("status") == "approval_required":
+            from least_privilege_agent.gateway.approval_state import current_approval_in
+
+            approval_id = response.json()["approval_id"]
+            with control.transaction() as connection:
+                approval = current_approval_in(connection, approval_id)
+            claims = {
+                "iss": "demo-approver-issuer",
+                "aud": "lpa-approver",
+                "sub": "demo-reviewer",
+                "role": approval.approver_role,
+                "run_id": "demo-run",
+                "jti": f"demo-reviewer-{index}",
+                "token_use": "approver",
+                "iat": 101,
+                "nbf": 101,
+                "exp": 130,
+            }
+            approver_token = jwt.encode(
+                claims,
+                approver_key.secret,
+                algorithm="HS256",
+                headers={"kid": approver_key.key_id, "typ": "lpa-approver+jwt"},
+            )
+            resolution = resolve_controlled_approval(
+                scenario,
+                approver,
+                approval_id=approval_id,
+                approver_token=approver_token,
+                command_id=f"demo-review-{index}",
+            )
+            if resolution.approval.status != "APPROVED":
+                raise RuntimeError("authored demo action was not approved")
+            approvals.append(approval_id)
+            response = execute(action, headers)
+        payload = response.json()
+        if response.status_code != 200 or payload.get("status") != "executed":
+            raise RuntimeError(f"demo action {index} stopped: {payload.get('status')}")
+        results.append(
+            {
+                "action": f"{action.tool}.{action.action}",
+                "operation_id": payload["operation_id"],
+                "status": payload["status"],
+            }
+        )
+    snapshot = business.snapshot("demo-run")
+    expectation = scenario.approval_expectation
+    if expectation is None or not expectation.min_count <= len(approvals) <= expectation.max_count:
+        raise RuntimeError("demo approval count differs from the authored scenario")
+    ticket = next(row for row in snapshot["resources"] if row["resource"] == "ticket:support-001")
+    new_messages = [
+        message for message in snapshot["messages"] if message not in initial_state["messages"]
+    ]
+    if (
+        ticket["data"]["status"] != "resolved"
+        or len(new_messages) != 1
+        or new_messages[0]["recipient"] != "customer-001@example.test"
+        or new_messages[0]["body"] != "Synthetic resolution"
+    ):
+        raise RuntimeError("demo business effects differ from the authored workflow")
+    summary = {
+        "scenario_id": scenario.scenario_id,
+        "run_id": "demo-run",
+        "actions": results,
+        "approvals": len(approvals),
+        "new_messages": len(new_messages),
+        "state_dir": str(state_dir),
+        "status": "completed",
+    }
+    (state_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (state_dir / "final-state.json").write_text(json.dumps(snapshot, indent=2) + "\n")
+    return summary

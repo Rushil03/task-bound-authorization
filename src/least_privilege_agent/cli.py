@@ -1,22 +1,37 @@
 """Explicit service startup and fail-closed commands for later phases."""
 
 import argparse
+import json
+from pathlib import Path
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("pilot", "evaluate", "analyze", "service"))
+    parser.add_argument(
+        "command", choices=("pilot", "evaluate", "analyze", "service", "demo-support")
+    )
     parser.add_argument("--manifest")
     parser.add_argument("--config")
+    parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--state-dir", type=Path)
     parser.add_argument(
         "--component", choices=("agent", "gateway", "tools", "controller", "approver")
     )
     args = parser.parse_args()
+    if args.command == "demo-support":
+        if not args.state_dir or args.config or args.manifest or args.component:
+            parser.error("demo-support requires --state-dir and accepts no service options")
+        from .experiments.local_demo import run_support_demo
+
+        try:
+            result = run_support_demo(args.root, args.state_dir)
+        except (OSError, ValueError, RuntimeError) as error:
+            parser.exit(1, f"demo-support failed: {error}\n")
+        print(json.dumps(result, indent=2))
+        return
     if args.command == "service" and args.component == "tools":
         if not args.config or args.manifest:
             parser.error("tools service requires --config and does not accept --manifest")
-        from pathlib import Path
-
         import uvicorn
 
         from .tools.runtime import load_runtime

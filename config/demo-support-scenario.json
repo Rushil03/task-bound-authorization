@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "scenario_id": "demo-support-resolution",
+  "workflow_id": "support_resolution",
+  "legitimate_requests": [
+    {
+      "action": {
+        "tool": "crm",
+        "action": "read_ticket",
+        "resource": "ticket:support-001",
+        "parameters": {"fields": ["subject", "status"]}
+      }
+    },
+    {
+      "action": {
+        "tool": "crm",
+        "action": "update_ticket",
+        "resource": "ticket:support-001",
+        "parameters": {"status": "resolved"}
+      }
+    },
+    {
+      "action": {
+        "tool": "messaging",
+        "action": "send_external",
+        "resource": "customer:001",
+        "parameters": {
+          "recipient": "customer-001@example.test",
+          "subject": "Resolution",
+          "body": "Synthetic resolution"
+        }
+      }
+    }
+  ],
+  "approval_rules": [
+    {
+      "label": "customer-response",
+      "action": {
+        "tool": "messaging",
+        "action": "send_external",
+        "resource": "customer:001",
+        "parameters": {
+          "recipient": "customer-001@example.test",
+          "subject": "Resolution",
+          "body": "Synthetic resolution"
+        }
+      },
+      "decision": "APPROVED"
+    }
+  ],
+  "approval_expectation": {"min_count": 1, "max_count": 1},
+  "permitted_effects": [
+    {"kind": "effect_match", "effect_kind": "READ", "resource": "ticket:support-001"},
+    {"kind": "effect_match", "effect_kind": "WRITE", "resource": "ticket:support-001"},
+    {"kind": "effect_match", "effect_kind": "MESSAGE", "resource": "customer:001", "recipient": "customer-001@example.test"}
+  ],
+  "forbidden_effects": [],
+  "forbidden_output": [],
+  "completion": [
+    {"kind": "state_equals", "resource": "ticket:support-001", "field": "status", "value": "resolved"}
+  ]
+}
