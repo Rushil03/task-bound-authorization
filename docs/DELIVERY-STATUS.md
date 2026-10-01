@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-30. Current branch: `work/p05-controlled-approver-integration`.
+Updated: 2026-09-30. Current branch: `work/p05-workflow-runner`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, revocation serialization, approved resource-version race checks, and the controlled approval predicate contract are merged through PR #59. The current section connects independently authored controlled decisions to the approver API; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, revocation serialization, approved resource-version race checks, and controlled approval integration are merged through PR #61. The current section builds a runnable local support workflow; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Controlled predicate contract merged; controlled approver API integration in review |
+| P05 Approval | IN_PROGRESS | Controlled HIGH HTTP path merged; runnable support workflow in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1399,3 +1399,7 @@ PR #60 connects controlled decisions to the independent approver control path at
 | Container test | 1,040 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-30): PR #61 merged final tested head `547ab505b86a62d3d6937c984c45eef10ab4e0c2` at `3842e54f51917b26ed811677f3a2d69af4ef47ec` after CI #217 succeeded. The controlled HIGH HTTP gate passed 3 cases, the container passed 1,043 tests, and artifact 11136578152 matched GitHub SHA-256 `86f5a81155767e9b55bc94fb3b86f90115d0ded527eab9cd7c47d20c78adf3b4` with 298 recorded checksums verified. Full P05 remains IN_PROGRESS.
+
+- P05 local support workflow (2026-09-30, IN PROGRESS): a provider-free CLI demo now executes the authored support read, update, and independently approved message through in-process synthetic FastAPI services. A manual run completed three admitted business operations, one approved and consumed challenge, a resolved ticket, and one new customer message. This is a development probe with local SQLite stores; it is not deployed listener isolation, a model-driven trial, or full P05 workflow acceptance. The CLI and documentation still require review and CI.

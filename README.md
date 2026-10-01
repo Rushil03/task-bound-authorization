@@ -4,7 +4,7 @@ CS/ECE/PUBP 6727 Cyber Security Practicum — Rushil Sudunagunta.
 
 A proposed external authorization gateway that compares broad persistent permissions, static role permissions, and task-bounded permissions for AI agents in a synthetic enterprise sandbox.
 
-**Current status:** Phases 1 and 2 are accepted and merged. Phase 3 identity/task registration is in progress. See the [delivery ledger](docs/DELIVERY-STATUS.md) for current work, verification evidence, and blockers. No agent experiments have run.
+**Current status:** P01–P04 are accepted and merged; P05 approval is in progress. A provider-free, in-process support workflow demo runs read, update, and independently approved message actions through the synthetic services. It does not establish deployed isolation, a model-driven agent run, or evaluation results. See the [delivery ledger](docs/DELIVERY-STATUS.md) for verification evidence and remaining work.
 
 - [Technical specification and implementation handoff](docs/TECHNICAL-HANDOFF.md)
 - [Step-by-step implementation plan and phase completion gates](docs/IMPLEMENTATION-PLAN.md)
@@ -13,7 +13,7 @@ A proposed external authorization gateway that compares broad persistent permiss
 
 The review addresses task provenance, bearer-token limitations, approval replay, execution races, cumulative access limits, isolation, independent ground truth, and experiment validity. The specification includes primary-source links and clearly labels unverified implementation requirements.
 
-The package implements strict versioned contracts, an independent scenario oracle, a fail-closed phase verifier, and the [authenticated synthetic tool service](docs/contracts/synthetic-tools.md). All 25 business actions have SQLite-backed service tests. The tool API includes run-bound service authentication, atomic receipts, replay/sealing, and controlled reset with immutable archives. The [trusted principal catalog](docs/contracts/principal-catalog.md) validates controller users, agents, roles and base grants. A [gateway-authenticated metadata route](docs/contracts/metadata.md) supplies narrow current scope facts from the synthetic tool state. [Trusted task creation](docs/contracts/task-creation.md), [durable lifecycle state](docs/contracts/lifecycle.md), [distinct agent credentials](docs/contracts/agent-credentials.md), and [resource version refresh](docs/contracts/resource-versions.md) are implemented as P03 components. Gateway action admission, agent and approver applications, and experiments remain later work.
+The package implements strict versioned contracts, an independent scenario oracle, a fail-closed phase verifier, and the [authenticated synthetic tool service](docs/contracts/synthetic-tools.md). The gateway performs task-bound policy checks, durable admission, authenticated tool dispatch, and protected result release. A separate approver control API records HIGH decisions. The provider adapter, complete workflow corpus, deployed isolation, and evaluation remain later work.
 
 The implementation plan covers all nine phases, developer ownership and dependencies, parallel work, shared interfaces, verification commands to implement, and the evidence required to mark each phase complete. Its review record documents corrections from security, evaluation, and delivery reviewers.
 
@@ -38,8 +38,16 @@ make verify-phase PHASE=P03
 make verify-phase PHASE=P04 STAGE=risk-catalog
 ```
 
+Run the provider-free support demo from the repository root. It creates two SQLite stores and a summary under an empty directory you choose:
+
+```sh
+uv run --locked python -m least_privilege_agent.cli demo-support --root . --state-dir /tmp/lpa-support-demo
+```
+
+Use a new empty directory for each run. The demo executes one authored support sequence through in-process FastAPI clients and checks its final ticket state, message, and approval count. It is a development probe, not a P06 isolation or P07 agent trial.
+
 The verifier records exact test collection, commands, dependency hashes and report checksums under `artifacts/verification/`. Generated output stays out of Git. See [verification and collaboration](docs/DEVELOPMENT.md), [wire contracts](docs/contracts/v1.md), and [oracle semantics](docs/contracts/oracle.md).
 
-`make verify-all-offline` intentionally fails until all P01–P06 cases exist and pass. P07/P08/P09 stage commands, `pilot`, `evaluate`, and `analyze` also fail explicitly until implemented. No credentials or paid calls are enabled by these commands.
+`make verify-all-offline` intentionally fails until all P01–P06 cases exist and pass. P07/P08/P09 stage commands, `pilot`, `evaluate`, and `analyze` also fail explicitly until implemented. The demo uses only synthetic local data and no provider credentials or paid calls.
 
-CI verifies P01, P02 and the P03 principal/metadata/task-provenance/lifecycle/credential sections, then builds/runs the pinned test container with those suites. The full P03 gate still fails until its remaining sections are implemented. The tool service starts only with an explicit configuration and private runtime key files; see [startup instructions](docs/contracts/synthetic-tools.md#local-startup). The Compose `scaffold` profile still exits because runtime secrets/configuration have not been provisioned. Container topology is not proof of isolation; adversarial network/mount/credential tests belong to P06. Current execution evidence and any CI limitations are recorded in the ledger.
+CI verifies the implemented P01–P05 components and runs the pinned test container. The tool service starts only with an explicit configuration and private runtime key files; see [startup instructions](docs/contracts/synthetic-tools.md#local-startup). The Compose `scaffold` profile still exits because the remaining runtime services and secrets have not been provisioned. Container topology is not proof of isolation; adversarial network, mount, and credential checks belong to P06. Current evidence and CI limits are recorded in the ledger.
