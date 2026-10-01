@@ -23,4 +23,6 @@ uv run --locked python -m least_privilege_agent.cli service --component gateway 
 
 The gateway loads and validates the catalogs, checks that active run policy hashes and configurations match the current snapshot, and reconciles in-flight operations before opening its listener. If recovery leaves an unresolved operation, startup fails. Bad keys, missing databases, or invalid state fail without opening the listener. The configured tool origin and gateway signing key must match the tool service runtime; the agent does not receive that key.
 
+After startup, `GET /ready` returns 200 only while the trusted catalogs still match their startup bindings, both databases can be queried, active runs retain the configured mode and policy, and no admitted operation is in flight or UNKNOWN. It returns a fixed 503 without exposing run details when any check fails. The action route authenticates first and refuses new actions while readiness is false. The probe is not a substitute for reconciling or quarantining an uncertain operation; container orchestration must also stop routing new traffic on 503.
+
 This startup check is not the P06 readiness proof. The final topology still needs real container separation, a positive gateway-to-tool route, restart probes, and a controller provisioning path.

@@ -1260,6 +1260,11 @@ cases:
     - tests/experiments/test_full_workflows.py
     expected_nodes:
     - tests/experiments/test_full_workflows.py::test_all_development_workflows_and_negative_high_attempts
+  P06-READINESS:
+    selectors:
+    - tests/gateway/test_gateway_runtime.py
+    expected_nodes:
+    - tests/gateway/test_gateway_runtime.py::test_gateway_runtime_starts_from_bound_state_and_rejects_mode_drift
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2522,6 +2527,21 @@ phases:
       - P06-READINESS
       - P06-SECRET-REDACTION
       commands: []
+      required_artifacts: []
+    gateway-readiness:
+      implemented: true
+      requires:
+      - P04:full
+      cases:
+      - P06-READINESS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/runtime.py
+        - src/least_privilege_agent/gateway/service.py
+        - tests/gateway/test_gateway_runtime.py
       required_artifacts: []
   P07:
     full:

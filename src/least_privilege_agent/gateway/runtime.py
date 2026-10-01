@@ -148,8 +148,42 @@ def load_gateway_runtime(config_path: Path):
         orchestrator = orchestrator_type(
             control, business, credentials, workflows, risk, snapshot, dispatcher
         )
+
+        def readiness() -> bool:
+            try:
+                if (
+                    load_catalog(settings.principal_catalog_path).catalog_hash
+                    != principals.catalog_hash
+                ):
+                    return False
+                current_policy = snapshot_policy(
+                    load_workflow_catalog(settings.workflow_catalog_path),
+                    load_risk_policy(settings.risk_policy_path),
+                    operation_timeout_seconds=settings.operation_timeout_seconds,
+                )
+                if current_policy.policy_hash != snapshot.policy_hash:
+                    return False
+                with business.connect() as connection:
+                    connection.execute("SELECT run_id FROM runs LIMIT 1").fetchone()
+                with control.transaction() as connection:
+                    for row in connection.execute("SELECT run_id FROM runs"):
+                        run_id = row["run_id"]
+                        run, _, _ = control.current_run_in(connection, run_id)
+                        if run.active and (
+                            run.configuration != settings.configuration
+                            or run.policy_hash != snapshot.policy_hash
+                        ):
+                            return False
+                        if run_has_unresolved_in(connection, run_id):
+                            return False
+                return True
+            except OSError, ValueError, RuntimeError, sqlite3.Error:
+                return False
+
         return create_app(
-            orchestrator, per_operation_result_bytes=settings.per_operation_result_bytes
+            orchestrator,
+            per_operation_result_bytes=settings.per_operation_result_bytes,
+            readiness=readiness,
         ), settings
     except sqlite3.Error, ValueError, RuntimeError:
         client.close()
