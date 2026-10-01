@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-30. Current branch: `work/p05-invalidation-races`.
+Updated: 2026-09-30. Current branch: `work/p05-version-races`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, and expiry/revocation boundary checks are merged through PR #56. The current section verifies concurrent invalidation; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, and revocation serialization are merged through PR #57. The current section verifies approved resource-version races; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Invalidation boundaries merged; concurrent races in progress |
+| P05 Approval | IN_PROGRESS | Concurrent invalidation merged; approved version races in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1338,3 +1338,7 @@ PR #57 verifies approval resolution and approved-action admission racing task re
 | Container test | 1,026 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-30): PR #57 merged expected head `1b3bb0188f7b108d5415cb425e47f0ddd97c2703` at `2f7c0dbc956a9bbb66feea88f40d31ccd3d43dfe` after final-head CI #204 succeeded. Started `work/p05-version-races` from merged main. Concurrent invalidation is DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 approved version races (2026-09-30, IN PROGRESS): a concurrent resource version change either invalidates the approved proposal before admission or, when admission wins, causes the real synthetic tool to record `FAILED_NO_EFFECT` before sending a message. Reservation and one-use approval consumption remain durable for an admitted operation; stale versions cannot cause a protected business effect. Broader target/version permutations and full workflows remain.

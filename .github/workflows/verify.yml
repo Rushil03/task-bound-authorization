@@ -145,6 +145,8 @@ jobs:
         run: make verify-phase PHASE=P05 STAGE=invalidation-boundaries
       - name: Verify P05 concurrent approval invalidation
         run: make verify-phase PHASE=P05 STAGE=invalidation-races
+      - name: Verify P05 approved resource version races
+        run: make verify-phase PHASE=P05 STAGE=approved-version-races
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container
