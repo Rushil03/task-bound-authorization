@@ -1237,6 +1237,15 @@ cases:
     - tests/experiments/test_controlled_approval.py::test_ambiguous_or_incomplete_scenario_rules_fail_validation[rules1-expectation1]
     - tests/experiments/test_controlled_approval.py::test_ambiguous_or_incomplete_scenario_rules_fail_validation[rules2-expectation2]
     - tests/experiments/test_controlled_approval.py::test_ambiguous_or_incomplete_scenario_rules_fail_validation[rules3-expectation3]
+  P05-CONTROLLED-APPROVER-API:
+    selectors:
+    - tests/experiments/test_controlled_approver_api.py
+    expected_nodes:
+    - tests/experiments/test_controlled_approver_api.py::test_exact_request_uses_authenticated_control_state_machine[APPROVED]
+    - tests/experiments/test_controlled_approver_api.py::test_exact_request_uses_authenticated_control_state_machine[REJECTED]
+    - tests/experiments/test_controlled_approver_api.py::test_changed_content_is_rejected_through_control_api
+    - tests/experiments/test_controlled_approver_api.py::test_retry_reuses_original_decision_command
+    - tests/experiments/test_controlled_approver_api.py::test_revoked_eligibility_cannot_write_controlled_decision
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2252,6 +2261,7 @@ phases:
       - P05-INVALIDATION-RACES
       - P05-APPROVED-VERSION-RACES
       - P05-CONTROLLED-APPROVAL-CONTRACT
+      - P05-CONTROLLED-APPROVER-API
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2437,6 +2447,20 @@ phases:
         - src/least_privilege_agent/contracts/scenario.py
         - src/least_privilege_agent/experiments
         - tests/experiments/test_controlled_approval.py
+      required_artifacts: []
+    controlled-approver-api:
+      implemented: true
+      requires:
+      - P05:controlled-approval-contract
+      cases:
+      - P05-CONTROLLED-APPROVER-API
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/experiments/controlled_approval.py
+        - tests/experiments/test_controlled_approver_api.py
       required_artifacts: []
   P06:
     full:
