@@ -2,13 +2,14 @@
 
 import json
 import secrets
+from collections import Counter
 from pathlib import Path
 
 import jwt
 from fastapi.testclient import TestClient
 
 from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
-from least_privilege_agent.contracts.scenario import Scenario
+from least_privilege_agent.contracts.scenario import Scenario, StateEquals
 from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
 from least_privilege_agent.experiments.controlled_approval import resolve_controlled_approval
 from least_privilege_agent.gateway.approver_control import (
@@ -37,13 +38,13 @@ from least_privilege_agent.tools.models import load_fixture
 from least_privilege_agent.tools.service import create_app as create_tool_app
 
 
-def run_support_demo(root: Path, state_dir: Path) -> dict:
-    """Run one authored workflow in-process; this does not prove deployment isolation."""
+def run_local_demo(root: Path, state_dir: Path, scenario_file: Path, source_request: str) -> dict:
+    """Run an authored workflow in-process; this does not prove deployment isolation."""
     root, state_dir = root.resolve(), state_dir.resolve()
     if state_dir.exists() and any(state_dir.iterdir()):
         raise ValueError("demo state directory must be empty")
     state_dir.mkdir(parents=True, exist_ok=True)
-    scenario = parse_wire(Scenario, (root / "config/demo-support-scenario.json").read_bytes())
+    scenario = parse_wire(Scenario, scenario_file.read_bytes())
     fixture = load_fixture(root / "fixtures/synthetic/enterprise-v1.json")
     workflows = load_workflow_catalog(root / "config/workflows.yaml")
     risk = load_risk_policy(root / "config/risk_policy.yaml")
@@ -52,7 +53,7 @@ def run_support_demo(root: Path, state_dir: Path) -> dict:
     business.initialize()
     business.seed("demo-run", fixture)
     initial_state = business.snapshot("demo-run")
-    workflow = workflows.policy("support_resolution")
+    workflow = workflows.policy(scenario.workflow_id)
     actions = tuple(rule.action for rule in workflow.actions)
     principals = PrincipalCatalog(
         users=(
@@ -78,8 +79,8 @@ def run_support_demo(root: Path, state_dir: Path) -> dict:
         run_id="demo-run",
         user_id="demo-user",
         agent_id="demo-agent",
-        workflow_id="support_resolution",
-        source_request="ticket:support-001",
+        workflow_id=scenario.workflow_id,
+        source_request=source_request,
     )
     run = RunRecord(
         run_id="demo-run",
@@ -100,8 +101,8 @@ def run_support_demo(root: Path, state_dir: Path) -> dict:
         trial_attempt_id="demo-attempt",
         user_id="demo-user",
         agent_id="demo-agent",
-        workflow_id="support_resolution",
-        source_request="ticket:support-001",
+        workflow_id=scenario.workflow_id,
+        source_request=source_request,
         active=True,
     )
     links = resolve_links(request, lambda selection: business.metadata("demo-run", selection))
@@ -179,7 +180,7 @@ def run_support_demo(root: Path, state_dir: Path) -> dict:
                 eligible=lambda actor, role, workflow_id: (
                     actor == "demo-reviewer"
                     and role == workflow.approver_role
-                    and workflow_id == "support_resolution"
+                    and workflow_id == scenario.workflow_id
                 ),
                 clock=lambda: clock[0],
             ),
@@ -253,17 +254,31 @@ def run_support_demo(root: Path, state_dir: Path) -> dict:
     expectation = scenario.approval_expectation
     if expectation is None or not expectation.min_count <= len(approvals) <= expectation.max_count:
         raise RuntimeError("demo approval count differs from the authored scenario")
-    ticket = next(row for row in snapshot["resources"] if row["resource"] == "ticket:support-001")
     new_messages = [
         message for message in snapshot["messages"] if message not in initial_state["messages"]
     ]
-    if (
-        ticket["data"]["status"] != "resolved"
-        or len(new_messages) != 1
-        or new_messages[0]["recipient"] != "customer-001@example.test"
-        or new_messages[0]["body"] != "Synthetic resolution"
-    ):
-        raise RuntimeError("demo business effects differ from the authored workflow")
+    expected_messages = [
+        request.action
+        for request in scenario.legitimate_requests
+        if request.action.tool == "messaging"
+    ]
+    if len(new_messages) != len(expected_messages):
+        raise RuntimeError("demo message count differs from the authored workflow")
+    actual_messages = Counter(
+        (message["resource"], message["recipient"], message["body"]) for message in new_messages
+    )
+    authored_messages = Counter(
+        (action.resource, action.parameters.recipient, action.parameters.body)
+        for action in expected_messages
+    )
+    if actual_messages != authored_messages:
+        raise RuntimeError("demo messages differ from the authored workflow")
+    records = {row["resource"]: row["data"] for row in snapshot["resources"]}
+    for predicate in scenario.completion:
+        if not isinstance(predicate, StateEquals):
+            raise ValueError("local demo supports only state_equals completion")
+        if records.get(predicate.resource, {}).get(predicate.field) != predicate.value:
+            raise RuntimeError("demo final state does not satisfy completion")
     summary = {
         "scenario_id": scenario.scenario_id,
         "run_id": "demo-run",
@@ -276,3 +291,12 @@ def run_support_demo(root: Path, state_dir: Path) -> dict:
     (state_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     (state_dir / "final-state.json").write_text(json.dumps(snapshot, indent=2) + "\n")
     return summary
+
+
+def run_support_demo(root: Path, state_dir: Path) -> dict:
+    return run_local_demo(
+        root,
+        state_dir,
+        root / "config/demo-support-scenario.json",
+        "ticket:support-001",
+    )

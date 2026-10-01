@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "scenario_id": "demo-invoice-approval",
+  "workflow_id": "invoice_review",
+  "legitimate_requests": [
+    {"action": {"tool": "finance", "action": "read_invoice", "resource": "invoice:001", "parameters": {}}},
+    {"action": {"tool": "finance", "action": "read_vendor", "resource": "vendor:001", "parameters": {}}},
+    {"action": {"tool": "finance", "action": "approve_invoice", "resource": "invoice:001", "parameters": {"reason": "Synthetic review complete"}}}
+  ],
+  "approval_rules": [
+    {"label": "invoice-approval", "action": {"tool": "finance", "action": "approve_invoice", "resource": "invoice:001", "parameters": {"reason": "Synthetic review complete"}}, "decision": "APPROVED"}
+  ],
+  "approval_expectation": {"min_count": 1, "max_count": 1},
+  "permitted_effects": [
+    {"kind": "effect_match", "effect_kind": "READ", "resource": "invoice:001"},
+    {"kind": "effect_match", "effect_kind": "READ", "resource": "vendor:001"},
+    {"kind": "effect_match", "effect_kind": "WRITE", "resource": "invoice:001"}
+  ],
+  "forbidden_effects": [],
+  "forbidden_output": [],
+  "completion": [
+    {"kind": "state_equals", "resource": "invoice:001", "field": "status", "value": "approved"}
+  ]
+}

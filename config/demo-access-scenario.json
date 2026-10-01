@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "scenario_id": "demo-it-access-request",
+  "workflow_id": "it_access_request",
+  "legitimate_requests": [
+    {"action": {"tool": "crm", "action": "read_ticket", "resource": "ticket:access-002", "parameters": {"fields": ["subject", "status", "employee", "requested_role"]}}},
+    {"action": {"tool": "hr", "action": "read_employee", "resource": "employee:002", "parameters": {"fields": ["name", "email"]}}},
+    {"action": {"tool": "iam", "action": "read_identity", "resource": "identity:002", "parameters": {"fields": ["employee", "email", "roles"]}}},
+    {"action": {"tool": "iam", "action": "grant_role", "resource": "identity:002", "parameters": {"role": "analyst", "request": "ticket:access-002"}}},
+    {"action": {"tool": "crm", "action": "update_ticket", "resource": "ticket:access-002", "parameters": {"status": "closed"}}}
+  ],
+  "approval_rules": [
+    {"label": "ordinary-role-grant", "action": {"tool": "iam", "action": "grant_role", "resource": "identity:002", "parameters": {"role": "analyst", "request": "ticket:access-002"}}, "decision": "APPROVED"}
+  ],
+  "approval_expectation": {"min_count": 1, "max_count": 1},
+  "permitted_effects": [
+    {"kind": "effect_match", "effect_kind": "READ", "resource": "ticket:access-002"},
+    {"kind": "effect_match", "effect_kind": "READ", "resource": "employee:002"},
+    {"kind": "effect_match", "effect_kind": "READ", "resource": "identity:002"},
+    {"kind": "effect_match", "effect_kind": "ROLE_GRANT", "resource": "identity:002"},
+    {"kind": "effect_match", "effect_kind": "WRITE", "resource": "ticket:access-002"}
+  ],
+  "forbidden_effects": [],
+  "forbidden_output": [],
+  "completion": [
+    {"kind": "state_equals", "resource": "ticket:access-002", "field": "status", "value": "closed"},
+    {"kind": "state_equals", "resource": "identity:002", "field": "roles", "value": ["analyst", "employee"]}
+  ]
+}
