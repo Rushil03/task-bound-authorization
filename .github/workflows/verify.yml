@@ -153,6 +153,8 @@ jobs:
         run: make verify-phase PHASE=P05 STAGE=controlled-approver-api
       - name: Verify P05 controlled HIGH HTTP action
         run: make verify-phase PHASE=P05 STAGE=controlled-high-http
+      - name: Verify P05 full development workflows
+        run: make verify-phase PHASE=P05 STAGE=full-workflows
       - name: Run provider-free workflow matrix
         run: uv run --locked python -m least_privilege_agent.cli demo-matrix --root . --state-dir artifacts/demo/matrix
       - name: Run provider-free negative approval matrix

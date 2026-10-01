@@ -21,6 +21,7 @@ from least_privilege_agent.gateway.approver_control import (
     create_approver_app,
 )
 from least_privilege_agent.gateway.baseline_action import BaselineActionOrchestrator
+from least_privilege_agent.gateway.proposals import lookup_in
 from least_privilege_agent.gateway.service import create_app as create_gateway_app
 from least_privilege_agent.gateway.task_action import TaskActionOrchestrator
 from least_privilege_agent.gateway.tool_dispatch import ToolClient, ToolDispatcher
@@ -158,9 +159,10 @@ def run_local_demo(
         clock=lambda: clock[0],
     )
     gateway_key = ServiceKey("demo-gateway-key", secrets.token_bytes(32))
+    engine = Engine(business, cursor_key=secrets.token_bytes(32), clock=lambda: clock[0])
     tool_client = TestClient(
         create_tool_app(
-            Engine(business, cursor_key=secrets.token_bytes(32), clock=lambda: clock[0]),
+            engine,
             Credentials(
                 issuer="demo-tool-issuer",
                 gateway=gateway_key,
@@ -219,6 +221,7 @@ def run_local_demo(
 
     for index, request in enumerate(scenario.legitimate_requests, 1):
         action = request.action
+        approved_id = None
         headers = {
             "Authorization": f"Bearer {agent_token}",
             "Idempotency-Key": f"demo-action-{index}",
@@ -329,10 +332,36 @@ def run_local_demo(
             if resolution.approval.status != "APPROVED":
                 raise RuntimeError("authored demo action was not approved")
             approvals.append(approval_id)
+            approved_id = approval_id
             response = execute(action, headers)
         payload = response.json()
         if response.status_code != 200 or payload.get("status") != "executed":
             raise RuntimeError(f"demo action {index} stopped: {payload.get('status')}")
+        if approved_id is not None:
+            from least_privilege_agent.gateway.approval_state import current_approval_in
+
+            with control.transaction() as connection:
+                consumed = current_approval_in(connection, approved_id)
+                proposal = lookup_in(
+                    connection,
+                    "demo-run",
+                    "demo-agent",
+                    headers["Idempotency-Key"],
+                    action,
+                )
+            receipt = engine.receipt("demo-run", payload["operation_id"])
+            if (
+                consumed is None
+                or consumed.status != "CONSUMED"
+                or consumed.operation_id != payload["operation_id"]
+                or proposal is None
+                or proposal.operation_id != payload["operation_id"]
+                or proposal.action != action
+                or receipt is None
+                or receipt.outcome != "COMMITTED"
+                or receipt.bound_digest != proposal.bound_digest
+            ):
+                raise RuntimeError("HIGH effect lacks one consumed approval and bound receipt")
         if action.action.startswith("read_"):
             view = payload.get("result", {}).get("record", {})
             if view.get("resource") != action.resource or not isinstance(view.get("values"), dict):

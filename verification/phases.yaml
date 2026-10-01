@@ -1255,6 +1255,11 @@ cases:
     - tests/experiments/test_controlled_high_http.py::test_controlled_approval_executes_bound_high_action_once
     - tests/experiments/test_controlled_high_http.py::test_controlled_rejection_does_not_execute_high_action
     - tests/experiments/test_controlled_high_http.py::test_expired_controlled_approval_cannot_write_or_execute
+  P05-FULL-WORKFLOWS:
+    selectors:
+    - tests/experiments/test_full_workflows.py
+    expected_nodes:
+    - tests/experiments/test_full_workflows.py::test_all_development_workflows_and_negative_high_attempts
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2486,6 +2491,20 @@ phases:
         - ruff
         - check
         - tests/experiments/test_controlled_high_http.py
+      required_artifacts: []
+    full-workflows:
+      implemented: true
+      requires:
+      - P05:controlled-high-http
+      cases:
+      - P05-FULL-WORKFLOWS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/experiments/local_demo.py
+        - tests/experiments/test_full_workflows.py
       required_artifacts: []
   P06:
     full:
