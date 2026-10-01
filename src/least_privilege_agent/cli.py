@@ -154,6 +154,27 @@ def main():
             server_header=False,
         )
         return
+    if args.command == "service" and args.component == "controller":
+        if not args.config or args.manifest:
+            parser.error("controller service requires --config and does not accept --manifest")
+        import uvicorn
+
+        from .identity.controller_runtime import load_controller_runtime
+
+        try:
+            app, settings = load_controller_runtime(Path(args.config))
+        except OSError, ValueError, sqlite3.Error:
+            parser.error("invalid controller runtime configuration or state; no listener opened")
+        uvicorn.run(
+            app,
+            host=settings.host,
+            port=settings.port,
+            workers=1,
+            access_log=False,
+            proxy_headers=False,
+            server_header=False,
+        )
+        return
     if args.command == "service":
         parser.error(
             f"{args.component or 'application'} service is not implemented; no listener opened"

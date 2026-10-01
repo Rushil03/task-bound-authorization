@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-01. Current branch: `work/p06-metadata-only-credential`.
+Updated: 2026-10-01. Current branch: `work/p06-controller-runtime-startup`.
 
 ## Current milestone
 
@@ -13,7 +13,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
 | P05 Approval | IN_PROGRESS | Four workflows in three modes merged; full scenario and approval matrix remains |
-| P06 Isolation | IN_PROGRESS | Gateway and approver startup components in review; P05 acceptance and actual-container probes remain |
+| P06 Isolation | IN_PROGRESS | Four service startup components in progress; P05 acceptance and actual-container probes remain |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
 | P09 Analysis and report | NOT_STARTED | P08 accounting; offline goldens can precede it |
@@ -1421,3 +1421,5 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - P06 metadata credential separation (2026-10-01, IN PROGRESS): the tool service now requires a dedicated `lpa-metadata` audience and key for scope-fact reads. The general gateway key cannot call metadata, and the metadata key cannot execute an operation. The production startup configuration requires a fourth distinct owner-only key. This prepares controller startup without giving the controller business execution authority; deployment and actual-container probes remain unverified.
 
 - Section transitions (2026-10-01): PR #65 merged tested head `0602f0657477f8e5ad887b5bc11e2e579968655a` at `709ff2a81049407ca52c2a0220de8f058d302b36` after CI #225 succeeded. Its retained artifact 11174608397 matched SHA-256 `a1527402b47a764f931acaf3ec8fee21f119981aa6685ab5398f4faa308d7fe6`. PR #66 merged tested head `c18b0e37991f9fc35527e6b0591454c20f404715` at `7964d54d2afeaea4a5056e20ebd7c2071c9c9dc8` after CI #226 succeeded. Its retained artifact 11174223794 matched SHA-256 `4077dcd49b88919168cefe068f858058fca34f1648e3901413f67c3397ba146f`. Both artifacts passed ZIP integrity checks. P06 remains incomplete.
+
+- P06 controller startup preparation (2026-10-01, IN PROGRESS): the controller loader now binds existing control state, catalogs, four distinct owner-only keys, and an explicit tool origin. It refuses active-run policy drift and uses only the metadata credential for task creation. A local integration check creates and activates a task via the actual metadata API app, issues an agent credential, and validates that credential against shared control state. Run provisioning, deployed listener wiring, and container probes remain unverified.
