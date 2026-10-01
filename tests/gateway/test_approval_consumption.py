@@ -31,6 +31,7 @@ def consume(authority, approval, command="consume-1", *, now=103, operation=None
         )
 
 
+@pytest.mark.gate_case("P05-ONE-USE")
 def test_approved_event_consumes_once_and_exact_command_replays(authority):
     pending = _pending(authority)
     approved = _resolve(authority, pending.approval_id, "approve-1", "APPROVED")
@@ -114,6 +115,7 @@ def test_concurrent_consumers_record_one_event(authority):
         assert connection.execute("SELECT count(*) FROM approval_events").fetchone()[0] == 2
 
 
+@pytest.mark.gate_case("P05-TAMPER")
 def test_changed_consumption_event_fails_closed(authority):
     pending = _pending(authority)
     approved = _resolve(authority, pending.approval_id, "approve-1", "APPROVED")
