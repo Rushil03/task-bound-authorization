@@ -1,6 +1,7 @@
 """Bounded authenticated HTTP surface for the composed mode-specific action paths."""
 
 import sqlite3
+from collections.abc import Callable
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -55,6 +56,7 @@ def create_app(
     orchestrator: TaskActionOrchestrator | BaselineActionOrchestrator,
     *,
     per_operation_result_bytes: PositiveCount,
+    readiness: Callable[[], bool] | None = None,
 ) -> FastAPI:
     """Expose the common action contract; runtime wiring supplies trusted policy and tool origin."""
     per_operation_result_bytes = TypeAdapter(PositiveCount).validate_python(
@@ -63,6 +65,21 @@ def create_app(
     if per_operation_result_bytes > MAX_ACTION_RESULT_BYTES:
         raise ValueError("per-operation result limit exceeds safe response envelope")
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    if readiness is not None:
+
+        @app.get("/ready")
+        async def ready():
+            try:
+                available = await run_in_threadpool(readiness)
+            except Exception:
+                available = False
+            return Response(
+                canonical_bytes({"status": "ready" if available else "unavailable"}),
+                status_code=200 if available else 503,
+                media_type="application/json",
+                headers={"Cache-Control": "no-store"},
+            )
 
     @app.post("/v1/actions/execute")
     async def execute(request: Request):

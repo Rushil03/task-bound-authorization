@@ -6,10 +6,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from least_privilege_agent.contracts.serialization import canonical_bytes
+from least_privilege_agent.gateway.recovery_state import mark_unknown_in, start_dispatch_in
 from least_privilege_agent.gateway.runtime import load_gateway_runtime
 from least_privilege_agent.identity.catalog import PrincipalCatalog
+from tests.gateway.test_admit import admit, prepare
 from tests.gateway.test_admit import authority as authority
 from tests.identity.test_compile import setup as setup
+
+pytestmark = pytest.mark.gate_case("P06-READINESS")
 
 
 def test_gateway_runtime_starts_from_bound_state_and_rejects_mode_drift(authority, tmp_path):
@@ -55,8 +59,23 @@ def test_gateway_runtime_starts_from_bound_state_and_rejects_mode_drift(authorit
     config_path.write_bytes(canonical_bytes(config))
     app, settings = load_gateway_runtime(config_path)
     assert settings.configuration == "TASK_BOUND"
-    denied = TestClient(app).post("/v1/actions/execute", content=b"{}")
+    client = TestClient(app)
+    assert client.get("/ready").status_code == 200
+    denied = client.post("/v1/actions/execute", content=b"{}")
     assert denied.status_code == 401
+    catalog_path.write_text("{}")
+    assert client.get("/ready").status_code == 503
+    catalog_path.write_bytes(canonical_bytes(catalog))
+    assert client.get("/ready").status_code == 200
     config_path.write_bytes(canonical_bytes(config | {"configuration": "BROAD"}))
     with pytest.raises(ValueError, match="active run differs"):
         load_gateway_runtime(config_path)
+    token = authority[2].issue_task(bundle.task.task_id)
+    candidate = prepare(authority, token)
+    admit(authority, token, candidate)
+    with authority[0].transaction() as connection:
+        start_dispatch_in(connection, candidate.operation_id, now=102)
+        mark_unknown_in(connection, candidate.operation_id, now=103)
+    assert client.get("/ready").status_code == 503
+    authority[1].path.rename(tmp_path / "business-offline.sqlite")
+    assert client.get("/ready").status_code == 503
