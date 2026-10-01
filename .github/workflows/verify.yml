@@ -151,6 +151,8 @@ jobs:
         run: make verify-phase PHASE=P05 STAGE=controlled-approval-contract
       - name: Verify P05 controlled approver API
         run: make verify-phase PHASE=P05 STAGE=controlled-approver-api
+      - name: Verify P05 controlled HIGH HTTP action
+        run: make verify-phase PHASE=P05 STAGE=controlled-high-http
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container
