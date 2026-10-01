@@ -66,14 +66,19 @@ def create_app(
         raise ValueError("per-operation result limit exceeds safe response envelope")
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
+    async def ready_now() -> bool:
+        if readiness is None:
+            return True
+        try:
+            return await run_in_threadpool(readiness)
+        except Exception:
+            return False
+
     if readiness is not None:
 
         @app.get("/ready")
         async def ready():
-            try:
-                available = await run_in_threadpool(readiness)
-            except Exception:
-                available = False
+            available = await ready_now()
             return Response(
                 canonical_bytes({"status": "ready" if available else "unavailable"}),
                 status_code=200 if available else 503,
@@ -95,6 +100,10 @@ def create_app(
             orchestrator.authenticate(token)
         except InvalidAgentCredential:
             return _error("invalid_credential")
+        except sqlite3.Error, RuntimeError:
+            return _error("unavailable")
+        if not await ready_now():
+            return _error("unavailable")
         keys = request.headers.getlist("idempotency-key")
         try:
             if len(keys) != 1:
