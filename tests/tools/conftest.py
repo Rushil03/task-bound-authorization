@@ -207,6 +207,7 @@ def credentials(clock):
     return Credentials(
         issuer="urn:test-only:lpa",
         gateway=ServiceKey("test-gateway", b"g" * 32),
+        metadata=ServiceKey("test-metadata", b"m" * 32),
         admin=ServiceKey("test-admin", b"a" * 32),
         clock=clock,
     )

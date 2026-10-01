@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-01. Current branch: `work/p06-approver-runtime-startup`.
+Updated: 2026-10-01. Current branch: `work/p06-metadata-only-credential`.
 
 ## Current milestone
 
@@ -1417,3 +1417,7 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - P06 gateway startup preparation (2026-10-01, IN PROGRESS): an explicit pre-provisioned gateway runtime loader now accepts owner-only agent/tool keys, trusted catalogs, existing control/business databases, a bound configuration, and a fixed tool origin. It rejects active run mode/policy drift and unresolved recovery before listener startup. One integration check loads the app from a real local control store and rejects a mismatched mode. Actual tool connectivity, approver/controller listeners, Compose isolation, and restart/bypass probes remain unverified; P06 is not DONE.
 
 - P06 approver startup preparation (2026-10-01, IN PROGRESS): a distinct listener now loads an owner-only approver key and re-reads a trusted eligibility directory on every review/decision. A local integration check confirms that deactivating a reviewer blocks both routes without recording a decision. This is process wiring; listener reachability, credential provisioning, network isolation, and P06 acceptance are unverified.
+
+- P06 metadata credential separation (2026-10-01, IN PROGRESS): the tool service now requires a dedicated `lpa-metadata` audience and key for scope-fact reads. The general gateway key cannot call metadata, and the metadata key cannot execute an operation. The production startup configuration requires a fourth distinct owner-only key. This prepares controller startup without giving the controller business execution authority; deployment and actual-container probes remain unverified.
+
+- Section transitions (2026-10-01): PR #65 merged tested head `0602f0657477f8e5ad887b5bc11e2e579968655a` at `709ff2a81049407ca52c2a0220de8f058d302b36` after CI #225 succeeded. Its retained artifact 11174608397 matched SHA-256 `a1527402b47a764f931acaf3ec8fee21f119981aa6685ab5398f4faa308d7fe6`. PR #66 merged tested head `c18b0e37991f9fc35527e6b0591454c20f404715` at `7964d54d2afeaea4a5056e20ebd7c2071c9c9dc8` after CI #226 succeeded. Its retained artifact 11174223794 matched SHA-256 `4077dcd49b88919168cefe068f858058fca34f1648e3901413f67c3397ba146f`. Both artifacts passed ZIP integrity checks. P06 remains incomplete.

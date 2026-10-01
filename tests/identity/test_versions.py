@@ -140,13 +140,14 @@ def test_refresh_uses_authenticated_p02_metadata_route(compiled_setup):
     credentials = Credentials(
         issuer="test-issuer",
         gateway=ServiceKey("test-gateway", b"g" * 32),
+        metadata=ServiceKey("test-metadata", b"m" * 32),
         admin=ServiceKey("test-admin", b"a" * 32),
         clock=lambda: 100,
     )
     token = jwt.encode(
         {
             "iss": "test-issuer",
-            "aud": "lpa-tool",
+            "aud": "lpa-metadata",
             "sub": "test-controller",
             "run_id": "run-1",
             "jti": "test-token",
@@ -155,9 +156,9 @@ def test_refresh_uses_authenticated_p02_metadata_route(compiled_setup):
             "nbf": 99,
             "exp": 200,
         },
-        b"g" * 32,
+        b"m" * 32,
         algorithm="HS256",
-        headers={"kid": "test-gateway", "typ": "lpa-service+jwt"},
+        headers={"kid": "test-metadata", "typ": "lpa-service+jwt"},
     )
     engine = Engine(db, cursor_key=b"c" * 32, clock=lambda: 100)
     selections = []

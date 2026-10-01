@@ -13,6 +13,7 @@ from least_privilege_agent.contracts.base import Epoch, Identifier, StrictModel
 from least_privilege_agent.contracts.serialization import decode_json, parse_wire
 
 GATEWAY = "lpa-tool"
+METADATA = "lpa-metadata"
 ADMIN = "lpa-fixture-admin"
 MAX_TOKEN_BYTES = 4096
 MAX_SERVICE_LIFETIME = 300
@@ -24,7 +25,7 @@ class InvalidCredential(ValueError):
 
 class Claims(StrictModel):
     iss: str = Field(min_length=1, max_length=256)
-    aud: Literal["lpa-tool", "lpa-fixture-admin"]
+    aud: Literal["lpa-tool", "lpa-metadata", "lpa-fixture-admin"]
     sub: Identifier
     run_id: Identifier
     jti: Identifier
@@ -76,14 +77,49 @@ class GatewayServiceIssuer:
         )
 
 
+class MetadataServiceIssuer(GatewayServiceIssuer):
+    """Controller-only issuer for the scope-facts endpoint."""
+
+    def issue(self, run_id: Identifier) -> str:
+        now = self.clock()
+        claims = Claims(
+            iss=self.issuer,
+            aud=METADATA,
+            sub=self.subject,
+            run_id=run_id,
+            jti=str(uuid4()),
+            token_use="service",
+            iat=now,
+            nbf=now,
+            exp=now + MAX_SERVICE_LIFETIME,
+        )
+        return jwt.encode(
+            claims.model_dump(mode="json"),
+            self.key.secret,
+            algorithm="HS256",
+            headers={"typ": "lpa-service+jwt", "kid": self.key.key_id},
+        )
+
+
 class Credentials:
-    def __init__(self, *, issuer: str, gateway: ServiceKey, admin: ServiceKey, clock=None):
+    def __init__(
+        self,
+        *,
+        issuer: str,
+        gateway: ServiceKey,
+        metadata: ServiceKey,
+        admin: ServiceKey,
+        clock=None,
+    ):
         if not issuer or len(issuer) > 256:
             raise ValueError("an explicit service issuer is required")
-        if gateway.key_id == admin.key_id or gateway.secret == admin.secret:
-            raise ValueError("gateway and fixture-admin keys must be distinct")
+        if (
+            len({gateway.key_id, metadata.key_id, admin.key_id}) != 3
+            or len({gateway.secret, metadata.secret, admin.secret}) != 3
+        ):
+            raise ValueError("gateway, metadata and fixture-admin keys must be distinct")
         self.issuer = issuer
-        self.keys = {GATEWAY: gateway, ADMIN: admin}
+        self.keys = {GATEWAY: gateway, METADATA: metadata, ADMIN: admin}
         self.clock = clock or (lambda: int(time.time()))
 
     def authenticate(self, token: str, audience: str) -> Claims:

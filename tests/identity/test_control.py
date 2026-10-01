@@ -19,7 +19,7 @@ from least_privilege_agent.identity.control import (
 from least_privilege_agent.identity.initiation import ScheduledTask
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.identity.workflows import load_workflow_catalog
-from least_privilege_agent.tools.auth import Credentials, ServiceKey
+from least_privilege_agent.tools.auth import Credentials, MetadataServiceIssuer, ServiceKey
 from least_privilege_agent.tools.database import Database
 from least_privilege_agent.tools.engine import Engine
 from least_privilege_agent.tools.models import load_fixture
@@ -118,6 +118,7 @@ def system(tmp_path):
     tool_credentials = Credentials(
         issuer="test-tool-issuer",
         gateway=ServiceKey("test-gateway", b"g" * 32),
+        metadata=ServiceKey("test-metadata", b"m" * 32),
         admin=ServiceKey("test-admin", b"a" * 32),
         clock=lambda: 100,
     )
@@ -127,22 +128,12 @@ def system(tmp_path):
 
         def fetch(run_id, selection):
             calls.append((run_id, selection.resources))
-            token = jwt.encode(
-                {
-                    "iss": "test-tool-issuer",
-                    "aud": "lpa-tool",
-                    "sub": "test-controller",
-                    "run_id": run_id,
-                    "jti": "test-jti",
-                    "token_use": "service",
-                    "iat": 99,
-                    "nbf": 99,
-                    "exp": 200,
-                },
-                b"g" * 32,
-                algorithm="HS256",
-                headers={"kid": "test-gateway", "typ": "lpa-service+jwt"},
-            )
+            token = MetadataServiceIssuer(
+                issuer="test-tool-issuer",
+                subject="test-controller",
+                key=ServiceKey("test-metadata", b"m" * 32),
+                clock=lambda: 100,
+            ).issue(run_id)
             result = tool_client.post(
                 "/v1/metadata",
                 content=canonical_bytes(selection),

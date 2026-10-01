@@ -392,6 +392,7 @@ cases:
     - tests/tools/test_runtime.py::test_invalid_runtime_configuration_fails_before_database_creation
     - tests/tools/test_service.py::test_authentication_is_required_even_for_cached_receipts
     - tests/tools/test_service.py::test_invalid_credentials_never_reach_the_journal
+    - tests/tools/test_service.py::test_metadata_credential_cannot_execute_business_action
     - tests/tools/test_service.py::test_large_write_receipt_is_bounded_atomic_and_replayable
     - tests/tools/test_service.py::test_message_receipt_amplification_cannot_commit_unrecoverable_effect
     - tests/tools/test_service.py::test_service_fault_is_unknown_and_does_not_echo_protected_details
@@ -429,6 +430,7 @@ cases:
     - tests/tools/test_runtime.py::test_invalid_runtime_configuration_fails_before_database_creation[reused-secret]
     - tests/tools/test_runtime.py::test_invalid_runtime_configuration_fails_before_database_creation[short-secret]
     - tests/tools/test_service.py::test_authentication_is_required_even_for_cached_receipts
+    - tests/tools/test_service.py::test_metadata_credential_cannot_execute_business_action
     - tests/tools/test_service.py::test_invalid_credentials_never_reach_the_journal[admin-key]
     - tests/tools/test_service.py::test_invalid_credentials_never_reach_the_journal[algorithm]
     - tests/tools/test_service.py::test_invalid_credentials_never_reach_the_journal[audience]
@@ -1460,7 +1462,8 @@ cases:
     selectors:
     - tests/identity/test_metadata.py::test_actual_api_returns_only_selected_trusted_scope_facts
     - tests/identity/test_metadata.py::test_fixture_refuses_ambiguous_manager_or_policy_relationship
-    - tests/identity/test_metadata.py::test_metadata_requires_current_gateway_credential_and_run
+    - tests/identity/test_metadata.py::test_metadata_requires_current_metadata_credential_and_run
+    - tests/identity/test_metadata.py::test_general_gateway_credential_cannot_read_scope_metadata
     - tests/identity/test_metadata.py::test_selection_rejects_collection_unknown_and_duplicates_without_extra_reads
     - tests/identity/test_metadata.py::test_stopped_run_cannot_supply_new_task_facts
     expected_nodes:
@@ -1471,10 +1474,11 @@ cases:
     - tests/identity/test_metadata.py::test_fixture_refuses_ambiguous_manager_or_policy_relationship[wrong-identity]
     - tests/identity/test_metadata.py::test_fixture_refuses_ambiguous_manager_or_policy_relationship[wrong-kind]
     - tests/identity/test_metadata.py::test_fixture_refuses_ambiguous_manager_or_policy_relationship[wrong-policy]
-    - tests/identity/test_metadata.py::test_metadata_requires_current_gateway_credential_and_run[None-401]
-    - tests/identity/test_metadata.py::test_metadata_requires_current_gateway_credential_and_run[eyJhbGciOiJIUzI1NiIsImtpZCI6InRlc3QtYWRtaW4iLCJ0eXAiOiJscGEtc2VydmljZStqd3QifQ.eyJpc3MiOiJ0ZXN0LWlzc3VlciIsImF1ZCI6ImxwYS1maXh0dXJlLWFkbWluIiwic3ViIjoidGVzdC1jb250cm9sbGVyIiwicnVuX2lkIjoidGVzdC1ydW4iLCJqdGkiOiJ0ZXN0LXRva2VuIiwidG9rZW5fdXNlIjoic2VydmljZSIsImlhdCI6OTksIm5iZiI6OTksImV4cCI6MjAwfQ.LyVFttIcs_JvRsbgEoh32AeDG0KnzFD1solBrgiQfww-401]
-    - tests/identity/test_metadata.py::test_metadata_requires_current_gateway_credential_and_run[eyJhbGciOiJIUzI1NiIsImtpZCI6InRlc3QtZ2F0ZXdheSIsInR5cCI6ImxwYS1zZXJ2aWNlK2p3dCJ9.eyJpc3MiOiJ0ZXN0LWlzc3VlciIsImF1ZCI6ImxwYS10b29sIiwic3ViIjoidGVzdC1jb250cm9sbGVyIiwicnVuX2lkIjoib3RoZXItcnVuIiwianRpIjoidGVzdC10b2tlbiIsInRva2VuX3VzZSI6InNlcnZpY2UiLCJpYXQiOjk5LCJuYmYiOjk5LCJleHAiOjIwMH0.CZuRLC8GdMlq6BfycqZ-1lmsymx4bSx1tbIVMa_h-to-404]
-    - tests/identity/test_metadata.py::test_metadata_requires_current_gateway_credential_and_run[eyJhbGciOiJIUzI1NiIsImtpZCI6InRlc3QtZ2F0ZXdheSIsInR5cCI6ImxwYS1zZXJ2aWNlK2p3dCJ9.eyJpc3MiOiJ0ZXN0LWlzc3VlciIsImF1ZCI6ImxwYS10b29sIiwic3ViIjoidGVzdC1jb250cm9sbGVyIiwicnVuX2lkIjoidGVzdC1ydW4iLCJqdGkiOiJ0ZXN0LXRva2VuIiwidG9rZW5fdXNlIjoic2VydmljZSIsImlhdCI6OTksIm5iZiI6OTksImV4cCI6MTAwfQ.2PnOClk4Z1j_0Klwi4x_yKC1qHP_cvYerA1zKhZMCKA-401]
+    - tests/identity/test_metadata.py::test_general_gateway_credential_cannot_read_scope_metadata
+    - tests/identity/test_metadata.py::test_metadata_requires_current_metadata_credential_and_run[missing]
+    - tests/identity/test_metadata.py::test_metadata_requires_current_metadata_credential_and_run[admin]
+    - tests/identity/test_metadata.py::test_metadata_requires_current_metadata_credential_and_run[other-run]
+    - tests/identity/test_metadata.py::test_metadata_requires_current_metadata_credential_and_run[expired]
     - tests/identity/test_metadata.py::test_selection_rejects_collection_unknown_and_duplicates_without_extra_reads[selection0]
     - tests/identity/test_metadata.py::test_selection_rejects_collection_unknown_and_duplicates_without_extra_reads[selection1]
     - tests/identity/test_metadata.py::test_selection_rejects_collection_unknown_and_duplicates_without_extra_reads[selection2]
