@@ -167,6 +167,11 @@ jobs:
           docker build --target test -t lpa-phase-one . 2>&1 | tee artifacts/container/build.log
           docker image inspect lpa-phase-one > artifacts/container/image.json
           docker run --rm lpa-phase-one 2>&1 | tee artifacts/container/tests.log
+      - name: Build minimal runtime container
+        run: |
+          docker build --target runtime -t lpa-runtime . 2>&1 | tee artifacts/container/runtime-build.log
+          docker image inspect lpa-runtime > artifacts/container/runtime-image.json
+          docker run --rm --entrypoint /opt/venv/bin/python lpa-runtime -c 'import importlib.util, pathlib, least_privilege_agent; assert "/opt/venv/" in least_privilege_agent.__file__; assert importlib.util.find_spec("pytest") is None; assert not pathlib.Path("/workspace").exists(); print("runtime package isolated from test workspace")' 2>&1 | tee artifacts/container/runtime-check.log
       - name: Retain evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
