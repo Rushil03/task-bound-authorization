@@ -1246,6 +1246,13 @@ cases:
     - tests/experiments/test_controlled_approver_api.py::test_changed_content_is_rejected_through_control_api
     - tests/experiments/test_controlled_approver_api.py::test_retry_reuses_original_decision_command
     - tests/experiments/test_controlled_approver_api.py::test_revoked_eligibility_cannot_write_controlled_decision
+  P05-CONTROLLED-HIGH-HTTP:
+    selectors:
+    - tests/experiments/test_controlled_high_http.py
+    expected_nodes:
+    - tests/experiments/test_controlled_high_http.py::test_controlled_approval_executes_bound_high_action_once
+    - tests/experiments/test_controlled_high_http.py::test_controlled_rejection_does_not_execute_high_action
+    - tests/experiments/test_controlled_high_http.py::test_expired_controlled_approval_cannot_write_or_execute
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2262,6 +2269,7 @@ phases:
       - P05-APPROVED-VERSION-RACES
       - P05-CONTROLLED-APPROVAL-CONTRACT
       - P05-CONTROLLED-APPROVER-API
+      - P05-CONTROLLED-HIGH-HTTP
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2461,6 +2469,19 @@ phases:
         - check
         - src/least_privilege_agent/experiments/controlled_approval.py
         - tests/experiments/test_controlled_approver_api.py
+      required_artifacts: []
+    controlled-high-http:
+      implemented: true
+      requires:
+      - P05:controlled-approver-api
+      cases:
+      - P05-CONTROLLED-HIGH-HTTP
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/experiments/test_controlled_high_http.py
       required_artifacts: []
   P06:
     full:
