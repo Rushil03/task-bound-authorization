@@ -7,6 +7,7 @@ from conftest import ACTIONS
 from least_privilege_agent.contracts.serialization import canonical_bytes
 
 
+@pytest.mark.gate_case("P02-RECEIPTS")
 def test_metadata_credential_cannot_execute_business_action(post, token, intent, db):
     result = post("/v1/operations", intent("write_file"), bearer=token("lpa-metadata"))
     assert result.status_code == 401
