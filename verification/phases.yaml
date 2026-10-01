@@ -1214,6 +1214,12 @@ cases:
     - tests/gateway/test_approval_invalidation.py::test_revocation_before_approval_resolution_cannot_resurrect_task
     - tests/gateway/test_approval_invalidation.py::test_revocation_after_approval_before_admission_cannot_consume
     - tests/gateway/test_approval_invalidation.py::test_revocation_after_admission_does_not_undo_effect_but_withholds_result
+  P05-INVALIDATION-RACES:
+    selectors:
+    - tests/gateway/test_approval_invalidation_races.py
+    expected_nodes:
+    - tests/gateway/test_approval_invalidation_races.py::test_approval_resolution_racing_revocation_never_resurrects_task
+    - tests/gateway/test_approval_invalidation_races.py::test_approved_consumption_racing_revocation_has_one_linearized_result
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2226,6 +2232,7 @@ phases:
       - P05-HIGH-ADMISSION
       - P05-POST-ADMISSION-INTEGRITY
       - P05-INVALIDATION-BOUNDARIES
+      - P05-INVALIDATION-RACES
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2370,6 +2377,19 @@ phases:
         - ruff
         - check
         - tests/gateway/test_approval_invalidation.py
+      required_artifacts: []
+    invalidation-races:
+      implemented: true
+      requires:
+      - P05:invalidation-boundaries
+      cases:
+      - P05-INVALIDATION-RACES
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - tests/gateway/test_approval_invalidation_races.py
       required_artifacts: []
   P06:
     full:
