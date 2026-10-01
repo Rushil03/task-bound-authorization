@@ -161,13 +161,14 @@ def test_resolver_uses_authenticated_actual_metadata_route(db, workflow, source)
     credentials = Credentials(
         issuer="test-issuer",
         gateway=ServiceKey("test-gateway", b"g" * 32),
+        metadata=ServiceKey("test-metadata", b"m" * 32),
         admin=ServiceKey("test-admin", b"a" * 32),
         clock=lambda: 100,
     )
     token = jwt.encode(
         {
             "iss": "test-issuer",
-            "aud": "lpa-tool",
+            "aud": "lpa-metadata",
             "sub": "test-controller",
             "run_id": "test-run",
             "jti": "test-token",
@@ -176,9 +177,9 @@ def test_resolver_uses_authenticated_actual_metadata_route(db, workflow, source)
             "nbf": 99,
             "exp": 200,
         },
-        b"g" * 32,
+        b"m" * 32,
         algorithm="HS256",
-        headers={"kid": "test-gateway", "typ": "lpa-service+jwt"},
+        headers={"kid": "test-metadata", "typ": "lpa-service+jwt"},
     )
     engine = Engine(db, cursor_key=b"c" * 32, clock=lambda: 100)
     selections = []

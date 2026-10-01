@@ -158,6 +158,7 @@ def run_local_demo(
             Credentials(
                 issuer="demo-tool-issuer",
                 gateway=gateway_key,
+                metadata=ServiceKey("demo-metadata-key", secrets.token_bytes(32)),
                 admin=ServiceKey("demo-admin-key", secrets.token_bytes(32)),
                 clock=lambda: clock[0],
             ),

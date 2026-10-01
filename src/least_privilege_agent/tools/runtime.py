@@ -19,15 +19,23 @@ from .service import create_app
 class Settings(StrictModel):
     database_path: Path
     gateway_key_path: Path
+    metadata_key_path: Path
     admin_key_path: Path
     cursor_key_path: Path
     issuer: str = Field(min_length=1, max_length=256)
     gateway_key_id: Identifier
+    metadata_key_id: Identifier
     admin_key_id: Identifier
     host: str = "127.0.0.1"
     port: int = Field(default=8082, ge=1, le=65535)
 
-    @field_validator("database_path", "gateway_key_path", "admin_key_path", "cursor_key_path")
+    @field_validator(
+        "database_path",
+        "gateway_key_path",
+        "metadata_key_path",
+        "admin_key_path",
+        "cursor_key_path",
+    )
     @classmethod
     def absolute_path(cls, value):
         if not value.is_absolute():
@@ -59,13 +67,15 @@ def load_runtime(config_path: Path):
         raise ValueError("startup requires an absolute configuration path")
     settings = parse_wire(Settings, config_path.read_bytes())
     gateway_secret = read_secret(settings.gateway_key_path)
+    metadata_secret = read_secret(settings.metadata_key_path)
     admin_secret = read_secret(settings.admin_key_path)
     cursor_secret = read_secret(settings.cursor_key_path)
-    if len({gateway_secret, admin_secret, cursor_secret}) != 3:
-        raise ValueError("all three runtime secrets must be distinct")
+    if len({gateway_secret, metadata_secret, admin_secret, cursor_secret}) != 4:
+        raise ValueError("all four runtime secrets must be distinct")
     credentials = Credentials(
         issuer=settings.issuer,
         gateway=ServiceKey(settings.gateway_key_id, gateway_secret),
+        metadata=ServiceKey(settings.metadata_key_id, metadata_secret),
         admin=ServiceKey(settings.admin_key_id, admin_secret),
     )
     database = Database(settings.database_path)

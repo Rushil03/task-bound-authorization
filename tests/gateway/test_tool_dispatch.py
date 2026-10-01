@@ -35,6 +35,7 @@ def gateway(authority, *, clock=None):
         Credentials(
             issuer="test-service-issuer",
             gateway=gateway_key,
+            metadata=ServiceKey("metadata-key", b"m" * 32),
             admin=ServiceKey("admin-key", b"a" * 32),
             clock=clock or (lambda: 102),
         ),

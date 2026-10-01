@@ -13,7 +13,7 @@ from least_privilege_agent.contracts.protocol import OperationIntent
 from least_privilege_agent.contracts.serialization import WireError, canonical_bytes, parse_wire
 
 from .admin import Administration, ResetRequest, StopRequest
-from .auth import ADMIN, GATEWAY, Credentials, InvalidCredential
+from .auth import ADMIN, GATEWAY, METADATA, Credentials, InvalidCredential
 from .database import ID_ADAPTER, MissingRun, StateConflict
 from .engine import Engine
 from .models import Fixture
@@ -122,7 +122,7 @@ def create_app(engine: Engine, credentials: Credentials) -> FastAPI:
 
     @app.post("/v1/metadata")
     async def metadata(request: Request):
-        claims = authenticate(request, GATEWAY)
+        claims = authenticate(request, METADATA)
         selection = await body(request, MetadataRequest)
         return await operation(engine.database.metadata, claims.run_id, selection)
 

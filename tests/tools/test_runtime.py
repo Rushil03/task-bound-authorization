@@ -21,7 +21,7 @@ pytestmark = pytest.mark.gate_case("P02-RECEIPTS")
 def runtime_config(tmp_path):
     paths = {}
     keys = {}
-    for purpose in ("gateway", "admin", "cursor"):
+    for purpose in ("gateway", "metadata", "admin", "cursor"):
         path = tmp_path / (purpose + ".key")
         secret = os.urandom(32)
         path.write_bytes(secret)
@@ -33,6 +33,7 @@ def runtime_config(tmp_path):
         **paths,
         "issuer": "urn:test-only:runtime",
         "gateway_key_id": "test-gateway",
+        "metadata_key_id": "test-metadata",
         "admin_key_id": "test-admin",
         "host": "127.0.0.1",
         "port": 8082,

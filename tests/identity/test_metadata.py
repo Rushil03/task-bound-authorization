@@ -31,6 +31,7 @@ def setup(tmp_path):
     credentials = Credentials(
         issuer="test-issuer",
         gateway=ServiceKey("test-gateway", b"g" * 32),
+        metadata=ServiceKey("test-metadata", b"m" * 32),
         admin=ServiceKey("test-admin", b"a" * 32),
         clock=clock,
     )
@@ -39,8 +40,10 @@ def setup(tmp_path):
         yield client, db, fixture
 
 
-def bearer(*, audience="lpa-tool", run_id="test-run", exp=200):
-    key_id, key = ("test-gateway", b"g" * 32)
+def bearer(*, audience="lpa-metadata", run_id="test-run", exp=200):
+    key_id, key = ("test-metadata", b"m" * 32)
+    if audience == "lpa-tool":
+        key_id, key = ("test-gateway", b"g" * 32)
     if audience == "lpa-fixture-admin":
         key_id, key = ("test-admin", b"a" * 32)
     return jwt.encode(
@@ -129,8 +132,9 @@ def test_selection_rejects_collection_unknown_and_duplicates_without_extra_reads
         (bearer(run_id="other-run"), 404),
         (bearer(exp=100), 401),
     ],
+    ids=("missing", "admin", "other-run", "expired"),
 )
-def test_metadata_requires_current_gateway_credential_and_run(setup, token, status):
+def test_metadata_requires_current_metadata_credential_and_run(setup, token, status):
     client, db, _ = setup
     before = db.snapshot_hash("test-run")
     headers = {"content-type": "application/json"}
@@ -143,6 +147,16 @@ def test_metadata_requires_current_gateway_credential_and_run(setup, token, stat
     )
     assert result.status_code == status
     assert db.snapshot_hash("test-run") == before
+
+
+def test_general_gateway_credential_cannot_read_scope_metadata(setup):
+    client, _, _ = setup
+    result = query(
+        client,
+        MetadataRequest(resources=("employee:001",)),
+        token=bearer(audience="lpa-tool"),
+    )
+    assert result.status_code == 401
 
 
 def test_stopped_run_cannot_supply_new_task_facts(setup):
