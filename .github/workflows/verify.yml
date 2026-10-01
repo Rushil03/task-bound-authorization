@@ -155,6 +155,8 @@ jobs:
         run: make verify-phase PHASE=P05 STAGE=controlled-high-http
       - name: Run provider-free workflow matrix
         run: uv run --locked python -m least_privilege_agent.cli demo-matrix --root . --state-dir artifacts/demo/matrix
+      - name: Run provider-free negative approval matrix
+        run: uv run --locked python -m least_privilege_agent.cli demo-approval-matrix --root . --state-dir artifacts/demo/approval-matrix
       - name: Validate topology declaration
         run: docker compose --profile scaffold config --quiet
       - name: Build and verify pinned test container

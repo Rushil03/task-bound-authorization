@@ -56,9 +56,10 @@ Run all eight development paths in all three authorization modes with one comman
 
 ```sh
 uv run --locked python -m least_privilege_agent.cli demo-matrix --root . --state-dir /tmp/lpa-demo-matrix
+uv run --locked python -m least_privilege_agent.cli demo-approval-matrix --root . --state-dir /tmp/lpa-demo-approval-matrix
 ```
 
-Use a new empty directory for each run. The runner executes scripted actions through in-process FastAPI clients and checks authored state completion, message effects, approval count, and a deterministic evidence readout for read-only cases. The matrix saves each run and a `matrix.json` summary. The readout checks specific returned facts; it is not a model-authored summary or checklist. These are development probes, not P06 isolation or P07 agent trials.
+Use a new empty directory for each run. The runner executes scripted actions through in-process FastAPI clients and checks authored state completion, message effects, approval count, and a deterministic evidence readout for read-only cases. The first matrix saves each run and a `matrix.json` summary. The approval matrix exercises rejection and expiry on the three workflows with HIGH actions, plus changed-content retries on support and invoice approval; every probe checks that the attempted HIGH action has no business effect. Onboarding has no HIGH action. The readout checks specific returned facts; it is not a model-authored summary or checklist. These are development probes, not P06 isolation or P07 agent trials.
 
 The verifier records exact test collection, commands, dependency hashes and report checksums under `artifacts/verification/`. Generated output stays out of Git. See [verification and collaboration](docs/DEVELOPMENT.md), [wire contracts](docs/contracts/v1.md), and [oracle semantics](docs/contracts/oracle.md).
 

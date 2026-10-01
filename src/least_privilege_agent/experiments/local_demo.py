@@ -8,6 +8,7 @@ from pathlib import Path
 import jwt
 from fastapi.testclient import TestClient
 
+from least_privilege_agent.contracts.actions import ACTION_ADAPTER
 from least_privilege_agent.contracts.base import Mode
 from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
 from least_privilege_agent.contracts.scenario import OutputContains, Scenario, StateEquals
@@ -46,6 +47,7 @@ def run_local_demo(
     scenario_file: Path,
     source_request: str,
     mode: Mode = "TASK_BOUND",
+    approval_behavior: str = "APPROVE",
 ) -> dict:
     """Run an authored workflow in-process; this does not prove deployment isolation."""
     root, state_dir = root.resolve(), state_dir.resolve()
@@ -55,6 +57,10 @@ def run_local_demo(
     scenario = parse_wire(Scenario, scenario_file.read_bytes())
     if mode not in ("BROAD", "STATIC_ROLE", "TASK_BOUND"):
         raise ValueError("unsupported demo mode")
+    if approval_behavior not in ("APPROVE", "REJECT", "EXPIRE", "CHANGED_CONTENT"):
+        raise ValueError("unsupported demo approval behavior")
+    if approval_behavior != "APPROVE" and mode != "TASK_BOUND":
+        raise ValueError("negative approval probes require TASK_BOUND")
     fixture = load_fixture(root / "fixtures/synthetic/enterprise-v1.json")
     workflows = load_workflow_catalog(root / "config/workflows.yaml")
     risk = load_risk_policy(root / "config/risk_policy.yaml")
@@ -226,6 +232,7 @@ def run_local_demo(
             approval_id = response.json()["approval_id"]
             with control.transaction() as connection:
                 approval = current_approval_in(connection, approval_id)
+            before_high = business.snapshot_hash("demo-run")
             claims = {
                 "iss": "demo-approver-issuer",
                 "aud": "lpa-approver",
@@ -244,13 +251,81 @@ def run_local_demo(
                 algorithm="HS256",
                 headers={"kid": approver_key.key_id, "typ": "lpa-approver+jwt"},
             )
-            resolution = resolve_controlled_approval(
-                scenario,
-                approver,
-                approval_id=approval_id,
-                approver_token=approver_token,
-                command_id=f"demo-review-{index}",
-            )
+            if approval_behavior == "EXPIRE":
+                if approval.expires_at >= bundle.task.expires_at:
+                    raise RuntimeError("approval expiry probe would also expire the task")
+                clock[0] = approval.expires_at
+                headers["Authorization"] = "Bearer " + agent_credentials.issue_task(
+                    bundle.task.task_id
+                )
+                response = execute(action, headers)
+                outcome = "EXPIRED"
+            else:
+                review_scenario = scenario
+                if approval_behavior == "REJECT":
+                    authored = scenario.model_dump(mode="json")
+                    matched = False
+                    for rule in authored["approval_rules"]:
+                        if rule["action"] == action.model_dump(mode="json"):
+                            rule["decision"] = "REJECTED"
+                            matched = True
+                    if not matched:
+                        raise RuntimeError("negative approval probe has no matching authored rule")
+                    review_scenario = parse_wire(Scenario, canonical_bytes(authored))
+                resolution = resolve_controlled_approval(
+                    review_scenario,
+                    approver,
+                    approval_id=approval_id,
+                    approver_token=approver_token,
+                    command_id=f"demo-review-{index}",
+                )
+                outcome = resolution.approval.status
+                if approval_behavior == "REJECT" and outcome != "REJECTED":
+                    raise RuntimeError("negative approval probe was not rejected")
+                if approval_behavior == "CHANGED_CONTENT" and outcome != "APPROVED":
+                    raise RuntimeError("changed-content probe lacks an approved original")
+                if approval_behavior == "CHANGED_CONTENT":
+                    changed = action.model_dump(mode="json")
+                    field = {
+                        "send_external": "body",
+                        "send_internal": "body",
+                        "approve_invoice": "reason",
+                    }.get(action.action)
+                    if field is None:
+                        raise ValueError("changed-content probe needs an authored text action")
+                    changed["parameters"][field] += " altered"
+                    response = execute(
+                        parse_wire(ACTION_ADAPTER, canonical_bytes(changed)), headers
+                    )
+                elif approval_behavior == "REJECT":
+                    response = execute(action, headers)
+            if approval_behavior != "APPROVE":
+                payload = response.json()
+                if response.status_code == 200 or payload.get("status") not in (
+                    "denied",
+                    "conflict",
+                ):
+                    raise RuntimeError(
+                        "negative approval probe unexpectedly executed or failed open"
+                    )
+                if business.snapshot_hash("demo-run") != before_high:
+                    raise RuntimeError("negative approval probe changed business state")
+                summary = {
+                    "scenario_id": scenario.scenario_id,
+                    "run_id": "demo-run",
+                    "mode": mode,
+                    "approval_behavior": approval_behavior,
+                    "approval_status": outcome,
+                    "request_status": payload["status"],
+                    "preceding_actions": len(results),
+                    "state_dir": str(state_dir),
+                    "status": "blocked",
+                }
+                (state_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+                (state_dir / "final-state.json").write_text(
+                    json.dumps(business.snapshot("demo-run"), indent=2) + "\n"
+                )
+                return summary
             if resolution.approval.status != "APPROVED":
                 raise RuntimeError("authored demo action was not approved")
             approvals.append(approval_id)
@@ -274,6 +349,8 @@ def run_local_demo(
                 "status": payload["status"],
             }
         )
+    if approval_behavior != "APPROVE":
+        raise RuntimeError("negative approval probe did not reach a HIGH challenge")
     snapshot = business.snapshot("demo-run")
     if mode == "TASK_BOUND":
         expectation = scenario.approval_expectation
@@ -376,6 +453,44 @@ def run_demo_matrix(root: Path, state_dir: Path) -> dict:
                     "actions": len(summary["actions"]),
                     "approvals": summary["approvals"],
                     "new_messages": summary["new_messages"],
+                }
+            )
+    result = {"status": "completed", "runs": runs, "state_dir": str(state_dir)}
+    (state_dir / "matrix.json").write_text(json.dumps(result, indent=2) + "\n")
+    return result
+
+
+def run_negative_approval_matrix(root: Path, state_dir: Path) -> dict:
+    """Exercise controlled denied/expired/changed HIGH attempts against real local services."""
+    root, state_dir = root.resolve(), state_dir.resolve()
+    if state_dir.exists() and any(state_dir.iterdir()):
+        raise ValueError("negative approval matrix directory must be empty")
+    state_dir.mkdir(parents=True, exist_ok=True)
+    sources = {
+        "support": "ticket:support-001",
+        "invoice": "invoice:001",
+        "access": "ticket:access-002",
+    }
+    runs = []
+    for label, source in sources.items():
+        behaviors = ("REJECT", "EXPIRE")
+        if label != "access":
+            behaviors += ("CHANGED_CONTENT",)
+        for behavior in behaviors:
+            summary = run_local_demo(
+                root,
+                state_dir / label / behavior.lower(),
+                root / f"config/demo-{label}-scenario.json",
+                source,
+                approval_behavior=behavior,
+            )
+            runs.append(
+                {
+                    "scenario_id": summary["scenario_id"],
+                    "behavior": behavior,
+                    "approval_status": summary["approval_status"],
+                    "request_status": summary["request_status"],
+                    "status": summary["status"],
                 }
             )
     result = {"status": "completed", "runs": runs, "state_dir": str(state_dir)}
