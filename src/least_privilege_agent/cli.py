@@ -133,6 +133,27 @@ def main():
             server_header=False,
         )
         return
+    if args.command == "service" and args.component == "approver":
+        if not args.config or args.manifest:
+            parser.error("approver service requires --config and does not accept --manifest")
+        import uvicorn
+
+        from .gateway.approver_runtime import load_approver_runtime
+
+        try:
+            app, settings = load_approver_runtime(Path(args.config))
+        except OSError, ValueError, sqlite3.Error:
+            parser.error("invalid approver runtime configuration or state; no listener opened")
+        uvicorn.run(
+            app,
+            host=settings.host,
+            port=settings.port,
+            workers=1,
+            access_log=False,
+            proxy_headers=False,
+            server_header=False,
+        )
+        return
     if args.command == "service":
         parser.error(
             f"{args.component or 'application'} service is not implemented; no listener opened"

@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-01. Current branch: `work/p06-gateway-runtime-startup`.
+Updated: 2026-10-01. Current branch: `work/p06-approver-runtime-startup`.
 
 ## Current milestone
 
@@ -13,7 +13,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
 | P05 Approval | IN_PROGRESS | Four workflows in three modes merged; full scenario and approval matrix remains |
-| P06 Isolation | IN_PROGRESS | Gateway startup component in review; P05 acceptance and actual-container probes remain |
+| P06 Isolation | IN_PROGRESS | Gateway and approver startup components in review; P05 acceptance and actual-container probes remain |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
 | P09 Analysis and report | NOT_STARTED | P08 accounting; offline goldens can precede it |
@@ -1415,3 +1415,5 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-10-01): PR #64 merged final tested head `3fcac4d68a5130f7de84c0df16c8ba3dfc2717d4` at `dcc137c0adb6a469ebc819e81f93430745e483fc` after CI #223 succeeded. Retained artifact 11173696708 matched SHA-256 `a9a2e3d60d936fbfa2f6951d14506ec557ee8103c820a8ea876532a909b9a55b` and contained a completed 12-run, 45-action, three-approval matrix. This does not close P05.
 
 - P06 gateway startup preparation (2026-10-01, IN PROGRESS): an explicit pre-provisioned gateway runtime loader now accepts owner-only agent/tool keys, trusted catalogs, existing control/business databases, a bound configuration, and a fixed tool origin. It rejects active run mode/policy drift and unresolved recovery before listener startup. One integration check loads the app from a real local control store and rejects a mismatched mode. Actual tool connectivity, approver/controller listeners, Compose isolation, and restart/bypass probes remain unverified; P06 is not DONE.
+
+- P06 approver startup preparation (2026-10-01, IN PROGRESS): a distinct listener now loads an owner-only approver key and re-reads a trusted eligibility directory on every review/decision. A local integration check confirms that deactivating a reviewer blocks both routes without recording a decision. This is process wiring; listener reachability, credential provisioning, network isolation, and P06 acceptance are unverified.
