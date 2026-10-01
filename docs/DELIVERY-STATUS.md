@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-09-30. Current branch: `work/p05-version-races`.
+Updated: 2026-09-30. Current branch: `work/p05-approval-predicate-contract`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, and revocation serialization are merged through PR #57. The current section verifies approved resource-version races; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, revocation serialization, and approved resource-version race checks are merged through PR #58. The current section adds independently authored controlled-approval predicates; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Concurrent invalidation merged; approved version races in progress |
+| P05 Approval | IN_PROGRESS | Approved version races merged; controlled predicate contract in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1359,3 +1359,7 @@ PR #58 verifies stale approved HIGH requests at behavioral head `8324fe91c1a0d77
 | Container test | 1,028 passed |
 
 The acceptance commit changes only this ledger and remains outside the tested behavioral closure. Full P05 remains unimplemented.
+
+- Section transition (2026-09-30): PR #58 merged expected head `9c8c19987be2f89b7c358e75090d7dcee2b875fe` at `c4ced266ee88fdeafd35006de6d400883b9335d5` after final-head CI #207 succeeded. Started `work/p05-approval-predicate-contract` from merged main. Approved version races are DONE as a component; full P05 remains IN_PROGRESS.
+
+- P05 controlled approval contract (2026-09-30, IN PROGRESS): scenarios can declare labeled, exact normalized action decisions with approval-count bounds. An independent evaluator rejects unmatched requests, changed content, and changed recipients by default and reports zero synthetic wait. This does not yet call the independent approver API or establish full controlled-mode workflow acceptance.

@@ -1226,6 +1226,17 @@ cases:
     expected_nodes:
     - tests/gateway/test_approved_version_races.py::test_version_change_after_high_admission_yields_no_business_effect
     - tests/gateway/test_approved_version_races.py::test_version_change_racing_high_admission_has_one_safe_outcome
+  P05-CONTROLLED-APPROVAL-CONTRACT:
+    selectors:
+    - tests/experiments/test_controlled_approval.py
+    expected_nodes:
+    - tests/experiments/test_controlled_approval.py::test_only_exact_authored_request_is_approved
+    - tests/experiments/test_controlled_approval.py::test_explicit_rejection_is_distinct_from_unmatched_request
+    - tests/experiments/test_controlled_approval.py::test_empty_rule_set_denies_by_default
+    - tests/experiments/test_controlled_approval.py::test_ambiguous_or_incomplete_scenario_rules_fail_validation[rules0-None]
+    - tests/experiments/test_controlled_approval.py::test_ambiguous_or_incomplete_scenario_rules_fail_validation[rules1-expectation1]
+    - tests/experiments/test_controlled_approval.py::test_ambiguous_or_incomplete_scenario_rules_fail_validation[rules2-expectation2]
+    - tests/experiments/test_controlled_approval.py::test_ambiguous_or_incomplete_scenario_rules_fail_validation[rules3-expectation3]
   P03-PRINCIPALS:
     selectors:
     - tests/identity/test_catalog.py::test_catalog_rejects_ambiguous_or_unresolved_authority
@@ -2240,6 +2251,7 @@ phases:
       - P05-INVALIDATION-BOUNDARIES
       - P05-INVALIDATION-RACES
       - P05-APPROVED-VERSION-RACES
+      - P05-CONTROLLED-APPROVAL-CONTRACT
       - P05-APPROVER-PREDICATES
       - P05-EXPIRY-REVOCATION
       - P05-FULL-WORKFLOWS
@@ -2410,6 +2422,21 @@ phases:
         - ruff
         - check
         - tests/gateway/test_approved_version_races.py
+      required_artifacts: []
+    controlled-approval-contract:
+      implemented: true
+      requires:
+      - P05:approved-version-races
+      cases:
+      - P05-CONTROLLED-APPROVAL-CONTRACT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/contracts/scenario.py
+        - src/least_privilege_agent/experiments
+        - tests/experiments/test_controlled_approval.py
       required_artifacts: []
   P06:
     full:
