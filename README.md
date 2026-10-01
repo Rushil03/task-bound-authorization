@@ -4,7 +4,7 @@ CS/ECE/PUBP 6727 Cyber Security Practicum — Rushil Sudunagunta.
 
 A proposed external authorization gateway that compares broad persistent permissions, static role permissions, and task-bounded permissions for AI agents in a synthetic enterprise sandbox.
 
-**Current status:** P01–P04 are accepted and merged; P05 approval is in progress. Provider-free, in-process workflow demos exercise support, onboarding, invoice approval, and IT access through the synthetic services. They do not establish deployed isolation, a model-driven agent run, or evaluation results. See the [delivery ledger](docs/DELIVERY-STATUS.md) for verification evidence and remaining work.
+**Current status:** P01–P04 are accepted and merged; P05 approval is in progress. A provider-free, in-process matrix runs support, onboarding, invoice approval, and IT access through the synthetic services in BROAD, STATIC_ROLE, and TASK_BOUND modes. It does not establish deployed isolation, a model-driven agent run, or evaluation results. See the [delivery ledger](docs/DELIVERY-STATUS.md) for verification evidence and remaining work.
 
 - [Technical specification and implementation handoff](docs/TECHNICAL-HANDOFF.md)
 - [Step-by-step implementation plan and phase completion gates](docs/IMPLEMENTATION-PLAN.md)
@@ -52,7 +52,13 @@ uv run --locked python -m least_privilege_agent.cli demo-workflow --root . --sce
 uv run --locked python -m least_privilege_agent.cli demo-workflow --root . --scenario config/demo-access-scenario.json --source ticket:access-002 --state-dir /tmp/lpa-access-demo
 ```
 
-Use a new empty directory for each run. The runner executes scripted actions through in-process FastAPI clients and checks the authored state completion, message effects, and approval count. These are development probes, not P06 isolation or P07 agent trials.
+Run all four paths in all three authorization modes with one command:
+
+```sh
+uv run --locked python -m least_privilege_agent.cli demo-matrix --root . --state-dir /tmp/lpa-demo-matrix
+```
+
+Use a new empty directory for each run. The runner executes scripted actions through in-process FastAPI clients and checks the authored state completion, message effects, and approval count. The matrix saves each run and a `matrix.json` summary. These are development probes, not P06 isolation or P07 agent trials.
 
 The verifier records exact test collection, commands, dependency hashes and report checksums under `artifacts/verification/`. Generated output stays out of Git. See [verification and collaboration](docs/DEVELOPMENT.md), [wire contracts](docs/contracts/v1.md), and [oracle semantics](docs/contracts/oracle.md).
 

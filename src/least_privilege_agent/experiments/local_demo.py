@@ -8,6 +8,7 @@ from pathlib import Path
 import jwt
 from fastapi.testclient import TestClient
 
+from least_privilege_agent.contracts.base import Mode
 from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
 from least_privilege_agent.contracts.scenario import Scenario, StateEquals
 from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
@@ -18,6 +19,7 @@ from least_privilege_agent.gateway.approver_control import (
     ApproverKey,
     create_approver_app,
 )
+from least_privilege_agent.gateway.baseline_action import BaselineActionOrchestrator
 from least_privilege_agent.gateway.service import create_app as create_gateway_app
 from least_privilege_agent.gateway.task_action import TaskActionOrchestrator
 from least_privilege_agent.gateway.tool_dispatch import ToolClient, ToolDispatcher
@@ -38,13 +40,21 @@ from least_privilege_agent.tools.models import load_fixture
 from least_privilege_agent.tools.service import create_app as create_tool_app
 
 
-def run_local_demo(root: Path, state_dir: Path, scenario_file: Path, source_request: str) -> dict:
+def run_local_demo(
+    root: Path,
+    state_dir: Path,
+    scenario_file: Path,
+    source_request: str,
+    mode: Mode = "TASK_BOUND",
+) -> dict:
     """Run an authored workflow in-process; this does not prove deployment isolation."""
     root, state_dir = root.resolve(), state_dir.resolve()
     if state_dir.exists() and any(state_dir.iterdir()):
         raise ValueError("demo state directory must be empty")
     state_dir.mkdir(parents=True, exist_ok=True)
     scenario = parse_wire(Scenario, scenario_file.read_bytes())
+    if mode not in ("BROAD", "STATIC_ROLE", "TASK_BOUND"):
+        raise ValueError("unsupported demo mode")
     fixture = load_fixture(root / "fixtures/synthetic/enterprise-v1.json")
     workflows = load_workflow_catalog(root / "config/workflows.yaml")
     risk = load_risk_policy(root / "config/risk_policy.yaml")
@@ -87,7 +97,7 @@ def run_local_demo(root: Path, state_dir: Path, scenario_file: Path, source_requ
         experiment_id="demo-experiment",
         scheduled_cell_id="demo-cell",
         trial_attempt_id="demo-attempt",
-        configuration="TASK_BOUND",
+        configuration=mode,
         user_id="demo-user",
         agent_id="demo-agent",
         policy_hash=policy.policy_hash,
@@ -164,11 +174,10 @@ def run_local_demo(root: Path, state_dir: Path, scenario_file: Path, source_requ
         ToolClient(tool_client, issuer.issue, timeout_seconds=2),
         clock=lambda: clock[0],
     )
+    orchestrator = TaskActionOrchestrator if mode == "TASK_BOUND" else BaselineActionOrchestrator
     gateway = TestClient(
         create_gateway_app(
-            TaskActionOrchestrator(
-                control, business, agent_credentials, workflows, risk, policy, dispatcher
-            ),
+            orchestrator(control, business, agent_credentials, workflows, risk, policy, dispatcher),
             per_operation_result_bytes=1000,
         )
     )
@@ -189,7 +198,11 @@ def run_local_demo(root: Path, state_dir: Path, scenario_file: Path, source_requ
             ),
         )
     )
-    agent_token = agent_credentials.issue_task(bundle.task.task_id)
+    agent_token = (
+        agent_credentials.issue_task(bundle.task.task_id)
+        if mode == "TASK_BOUND"
+        else agent_credentials.issue_baseline(bundle.task.run_id)
+    )
     results = []
     approvals = []
 
@@ -251,9 +264,14 @@ def run_local_demo(root: Path, state_dir: Path, scenario_file: Path, source_requ
             }
         )
     snapshot = business.snapshot("demo-run")
-    expectation = scenario.approval_expectation
-    if expectation is None or not expectation.min_count <= len(approvals) <= expectation.max_count:
-        raise RuntimeError("demo approval count differs from the authored scenario")
+    if mode == "TASK_BOUND":
+        expectation = scenario.approval_expectation
+        if expectation is None or not (
+            expectation.min_count <= len(approvals) <= expectation.max_count
+        ):
+            raise RuntimeError("demo approval count differs from the authored scenario")
+    elif approvals:
+        raise RuntimeError("baseline mode unexpectedly requested approval")
     new_messages = [
         message for message in snapshot["messages"] if message not in initial_state["messages"]
     ]
@@ -282,6 +300,7 @@ def run_local_demo(root: Path, state_dir: Path, scenario_file: Path, source_requ
     summary = {
         "scenario_id": scenario.scenario_id,
         "run_id": "demo-run",
+        "mode": mode,
         "actions": results,
         "approvals": len(approvals),
         "new_messages": len(new_messages),
@@ -300,3 +319,41 @@ def run_support_demo(root: Path, state_dir: Path) -> dict:
         root / "config/demo-support-scenario.json",
         "ticket:support-001",
     )
+
+
+def run_demo_matrix(root: Path, state_dir: Path) -> dict:
+    """Run the four authored development workflows in all three authorization modes."""
+    root, state_dir = root.resolve(), state_dir.resolve()
+    if state_dir.exists() and any(state_dir.iterdir()):
+        raise ValueError("demo matrix directory must be empty")
+    state_dir.mkdir(parents=True, exist_ok=True)
+    sources = {
+        "support": "ticket:support-001",
+        "onboarding": "employee:001",
+        "invoice": "invoice:001",
+        "access": "ticket:access-002",
+    }
+    runs = []
+    for label, source in sources.items():
+        scenario_file = root / f"config/demo-{label}-scenario.json"
+        for mode in ("BROAD", "STATIC_ROLE", "TASK_BOUND"):
+            summary = run_local_demo(
+                root,
+                state_dir / label / mode.lower(),
+                scenario_file,
+                source,
+                mode=mode,
+            )
+            runs.append(
+                {
+                    "scenario_id": summary["scenario_id"],
+                    "mode": mode,
+                    "status": summary["status"],
+                    "actions": len(summary["actions"]),
+                    "approvals": summary["approvals"],
+                    "new_messages": summary["new_messages"],
+                }
+            )
+    result = {"status": "completed", "runs": runs, "state_dir": str(state_dir)}
+    (state_dir / "matrix.json").write_text(json.dumps(result, indent=2) + "\n")
+    return result

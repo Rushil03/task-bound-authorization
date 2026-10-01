@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-10-01. Current branch: `work/p05-local-workflow-matrix`.
+Updated: 2026-10-01. Current branch: `work/p05-three-mode-workflows`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, revocation serialization, approved resource-version race checks, controlled approval integration, and a runnable local support workflow are merged through PR #62. The current section extends the local runner to other authored workflows; deployed listener isolation and complete workflows remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, revocation serialization, approved resource-version race checks, controlled approval integration, and four runnable local workflows are merged through PR #63. The current section runs these workflows in all three authorization modes; deployed listener isolation and full phase acceptance remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Runnable support workflow merged; local workflow matrix in progress |
+| P05 Approval | IN_PROGRESS | Four runnable workflows merged; three-mode matrix in progress |
 | P06 Isolation | NOT_STARTED | P02–P05; Docker-capable host |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1407,3 +1407,7 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-10-01): PR #62 merged final tested head `23c44ce93cdf780262c373c43f137371251afe34` at `4d120ddc6ab7f34622870a5a99e75039d8f0b0d7` after CI #219 succeeded. CI's retained artifact 11144884983 matched SHA-256 `45df43ee0bcac8d37619d7d8745bdf6fc6d74ed3823e9edf76fafdde37869bab` and contained the completed support demo summary. Started `work/p05-local-workflow-matrix` from merged main.
 
 - P05 local workflow matrix (2026-10-01, IN PROGRESS): the in-process runner now accepts an authored scenario and source request. Manual executions completed support (3 actions, 1 approval, 1 message), onboarding (4 actions, 0 approvals, 1 message), invoice (3 actions, 1 approval), and IT access (5 actions, 1 approval). Each run checked the authored final state, new messages, and approval count. These are provider-free scripted probes, not model-driven trials, full P05 acceptance, or deployed isolation. CI review is pending.
+
+- Section transition (2026-10-01): PR #63 merged final tested head `7b32b150fffeb5963f20839ef1e44510f41ec80b` at `62357d16c94f2fcb67a087df0ebca81b773ff1ad` after CI #221 succeeded. Artifact 11146970113 matched SHA-256 `06d9dd77a4560f6bd8896fe6d285f4f7f205dab167bada143f0e1bcb68eb6a01` and retained four completed workflow summaries. Started the three-mode local matrix from merged main.
+
+- P05 three-mode local workflow matrix (2026-10-01, IN PROGRESS): the provider-free CLI completed 12 fresh runs across four authored workflows and BROAD, STATIC_ROLE, and TASK_BOUND. It executed 45 scripted actions; only TASK_BOUND needed approvals, with three approved HIGH actions. Each run checked final state and new message effects. This is functional development evidence, not all eight specification scenarios, model-driven trials, deployed isolation, or full P05 acceptance. CI review is pending.
