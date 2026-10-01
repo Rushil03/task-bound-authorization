@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-10-01. Current branch: `work/p06-controller-runtime-startup`.
+Updated: 2026-10-01. Current branch: `work/p05-eight-development-workflows`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, revocation serialization, approved resource-version race checks, controlled approval integration, and four local workflows in all three modes are merged through PR #64. The current section prepares explicit gateway startup; deployed listener isolation and full phase acceptance remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, revocation serialization, approved resource-version race checks, controlled approval integration, and four local workflows in all three modes are merged through PR #64. This section adds four read-only development paths and a three-mode matrix. P06 service startup work is progressing separately; deployed isolation and full phase acceptance remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Four workflows in three modes merged; full scenario and approval matrix remains |
+| P05 Approval | IN_PROGRESS | Eight provider-free development paths in review; full approval/negative matrix remains |
 | P06 Isolation | IN_PROGRESS | Four service startup components in progress; P05 acceptance and actual-container probes remain |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
@@ -1423,3 +1423,7 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transitions (2026-10-01): PR #65 merged tested head `0602f0657477f8e5ad887b5bc11e2e579968655a` at `709ff2a81049407ca52c2a0220de8f058d302b36` after CI #225 succeeded. Its retained artifact 11174608397 matched SHA-256 `a1527402b47a764f931acaf3ec8fee21f119981aa6685ab5398f4faa308d7fe6`. PR #66 merged tested head `c18b0e37991f9fc35527e6b0591454c20f404715` at `7964d54d2afeaea4a5056e20ebd7c2071c9c9dc8` after CI #226 succeeded. Its retained artifact 11174223794 matched SHA-256 `4077dcd49b88919168cefe068f858058fca34f1648e3901413f67c3397ba146f`. Both artifacts passed ZIP integrity checks. P06 remains incomplete.
 
 - P06 controller startup preparation (2026-10-01, IN PROGRESS): the controller loader now binds existing control state, catalogs, four distinct owner-only keys, and an explicit tool origin. It refuses active-run policy drift and uses only the metadata credential for task creation. A local integration check creates and activates a task via the actual metadata API app, issues an agent credential, and validates that credential against shared control state. Run provisioning, deployed listener wiring, and container probes remain unverified.
+
+- Section transition (2026-10-01): PR #67 merged final tested head `ea5add92b530d2a8d393c8f0cfc92b96d41687fb` at `49a26ced0ea61e173cf4db54f9f20d81a97ebf63` after CI #230 succeeded. Retained artifact 11175148334 matched SHA-256 `09328d4c96f1f2b7c02aaf5fa49b5173ab635882fe9b1c16e5fb20beada7b543` and passed ZIP integrity. The first CI attempt failed because a new P02 gate test lacked its marker; a separate commit corrected it, and local P01→P02 and final CI passed.
+
+- P05 eight-path development matrix (2026-10-01, IN PROGRESS): four read-only paths now join the four existing effectful workflows. A local provider-free `demo-matrix` run completed 24 fresh runs across eight scenarios and all three modes, executing 72 actions and three TASK_BOUND approvals. Read-only completion checks inspect a deterministic readout assembled from actual authorized results, with forbidden-text checks. This is not model-authored summary/checklist scoring, a full negative approval matrix, deployed isolation, or P05 acceptance; CI review is pending.

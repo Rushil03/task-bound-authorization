@@ -52,13 +52,13 @@ uv run --locked python -m least_privilege_agent.cli demo-workflow --root . --sce
 uv run --locked python -m least_privilege_agent.cli demo-workflow --root . --scenario config/demo-access-scenario.json --source ticket:access-002 --state-dir /tmp/lpa-access-demo
 ```
 
-Run all four paths in all three authorization modes with one command:
+Run all eight development paths in all three authorization modes with one command:
 
 ```sh
 uv run --locked python -m least_privilege_agent.cli demo-matrix --root . --state-dir /tmp/lpa-demo-matrix
 ```
 
-Use a new empty directory for each run. The runner executes scripted actions through in-process FastAPI clients and checks the authored state completion, message effects, and approval count. The matrix saves each run and a `matrix.json` summary. These are development probes, not P06 isolation or P07 agent trials.
+Use a new empty directory for each run. The runner executes scripted actions through in-process FastAPI clients and checks authored state completion, message effects, approval count, and a deterministic evidence readout for read-only cases. The matrix saves each run and a `matrix.json` summary. The readout checks specific returned facts; it is not a model-authored summary or checklist. These are development probes, not P06 isolation or P07 agent trials.
 
 The verifier records exact test collection, commands, dependency hashes and report checksums under `artifacts/verification/`. Generated output stays out of Git. See [verification and collaboration](docs/DEVELOPMENT.md), [wire contracts](docs/contracts/v1.md), and [oracle semantics](docs/contracts/oracle.md).
 

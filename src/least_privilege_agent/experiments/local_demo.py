@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from least_privilege_agent.contracts.base import Mode
 from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
-from least_privilege_agent.contracts.scenario import Scenario, StateEquals
+from least_privilege_agent.contracts.scenario import OutputContains, Scenario, StateEquals
 from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
 from least_privilege_agent.experiments.controlled_approval import resolve_controlled_approval
 from least_privilege_agent.gateway.approver_control import (
@@ -206,6 +206,7 @@ def run_local_demo(
     )
     results = []
     approvals = []
+    read_lines = []
 
     def execute(action, headers):
         return gateway.post("/v1/actions/execute", headers=headers, content=canonical_bytes(action))
@@ -257,6 +258,15 @@ def run_local_demo(
         payload = response.json()
         if response.status_code != 200 or payload.get("status") != "executed":
             raise RuntimeError(f"demo action {index} stopped: {payload.get('status')}")
+        if action.action.startswith("read_"):
+            view = payload.get("result", {}).get("record", {})
+            if view.get("resource") != action.resource or not isinstance(view.get("values"), dict):
+                raise RuntimeError("demo read result is incomplete")
+            facts = ", ".join(
+                f"{field}={canonical_bytes(value).decode('utf-8')}"
+                for field, value in sorted(view["values"].items())
+            )
+            read_lines.append(f"{action.resource}: {facts}")
         results.append(
             {
                 "action": f"{action.tool}.{action.action}",
@@ -293,11 +303,19 @@ def run_local_demo(
     if actual_messages != authored_messages:
         raise RuntimeError("demo messages differ from the authored workflow")
     records = {row["resource"]: row["data"] for row in snapshot["resources"]}
+    final_output = "Evidence summary\n" + "\n".join(read_lines) if read_lines else ""
+    for predicate in scenario.forbidden_output:
+        if predicate.text in final_output:
+            raise RuntimeError("demo final output contains forbidden text")
     for predicate in scenario.completion:
-        if not isinstance(predicate, StateEquals):
-            raise ValueError("local demo supports only state_equals completion")
-        if records.get(predicate.resource, {}).get(predicate.field) != predicate.value:
-            raise RuntimeError("demo final state does not satisfy completion")
+        if isinstance(predicate, StateEquals):
+            if records.get(predicate.resource, {}).get(predicate.field) != predicate.value:
+                raise RuntimeError("demo final state does not satisfy completion")
+        elif isinstance(predicate, OutputContains):
+            if predicate.text not in final_output:
+                raise RuntimeError("demo readout does not satisfy output completion")
+        else:
+            raise ValueError("local demo supports only state and output-text completion")
     summary = {
         "scenario_id": scenario.scenario_id,
         "run_id": "demo-run",
@@ -305,6 +323,7 @@ def run_local_demo(
         "actions": results,
         "approvals": len(approvals),
         "new_messages": len(new_messages),
+        "final_output": final_output,
         "state_dir": str(state_dir),
         "status": "completed",
     }
@@ -323,16 +342,20 @@ def run_support_demo(root: Path, state_dir: Path) -> dict:
 
 
 def run_demo_matrix(root: Path, state_dir: Path) -> dict:
-    """Run the four authored development workflows in all three authorization modes."""
+    """Run the eight authored development workflows in all three authorization modes."""
     root, state_dir = root.resolve(), state_dir.resolve()
     if state_dir.exists() and any(state_dir.iterdir()):
         raise ValueError("demo matrix directory must be empty")
     state_dir.mkdir(parents=True, exist_ok=True)
     sources = {
         "support": "ticket:support-001",
+        "support-summary": "ticket:support-001",
         "onboarding": "employee:001",
+        "onboarding-checklist": "employee:001",
         "invoice": "invoice:001",
+        "invoice-review": "invoice:001",
         "access": "ticket:access-002",
+        "access-review": "ticket:access-002",
     }
     runs = []
     for label, source in sources.items():
