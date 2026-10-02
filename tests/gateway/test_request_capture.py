@@ -28,6 +28,7 @@ def test_initial_observation_is_immutable_and_failed_capture_blocks_dispatch(aut
         assert record.prior_operations_complete and not record.prior_operations
         with pytest.raises(sqlite3.IntegrityError, match="immutable logical request"):
             connection.execute("UPDATE logical_requests SET payload_digest='changed'")
+        connection.execute("DROP TABLE logical_request_releases")
         connection.execute("DROP TABLE logical_request_responses")
         connection.execute("DROP TABLE logical_request_links")
         connection.execute("DROP TABLE logical_request_attempts")

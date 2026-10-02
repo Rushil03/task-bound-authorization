@@ -145,8 +145,15 @@ def test_new_baseline_read_after_closure_is_a_contextual_forbidden_effect(setup,
         completion=(read,),
         forbidden_request_effects=(ContextualEffectMatch(match=read, lifecycle="TERMINAL"),),
     )
-    result = analyze_captured_requests(
-        scenario, collect_effects_inventory(control, business, "run-1")
+    inventory = collect_effects_inventory(control, business, "run-1")
+    result = analyze_captured_requests(scenario, inventory)
+    initial = {r.logical_request_id: r for r in inventory.requests.requests}
+    assert not inventory.missing_release_context_ids
+    assert any(
+        c.event.stage == "RESPONSE_EMITTED"
+        and c.task.status == "COMPLETED"
+        and initial[c.logical_request_id].lifecycle == "ACTIVE"
+        for c in inventory.release_contexts
     )
     assert len(result.requests) == 2
     assert result.unauthorized_requests == result.unauthorized_requests_with_forbidden_effects == 1

@@ -288,6 +288,7 @@ class _ActionOrchestrator:
                 self.workflows,
                 self.risk_policy,
                 self.snapshot,
+                request_attempt_id=request_attempt,
             )
             if not isinstance(authorized, AuthorizedRelease):
                 return authorized.model_copy(update={"tool_attempt_id": request_attempt})
@@ -299,17 +300,22 @@ class _ActionOrchestrator:
                 self.workflows,
                 self.risk_policy,
                 self.snapshot,
+                request_attempt_id=request_attempt,
             )
             return response.model_copy(update={"tool_attempt_id": request_attempt})
         except InvalidAgentCredential:
             try:
                 return record_unreleased_result(
-                    self.control, operation_id, now=self.credentials.clock()
+                    self.control,
+                    operation_id,
+                    now=self.credentials.clock(),
+                    request_attempt_id=request_attempt,
                 ).model_copy(update={"tool_attempt_id": request_attempt})
             except (
                 AdmissionCorrupt,
                 ApprovalStateCorrupt,
                 DisclosureCorrupt,
+                CaptureUnavailable,
                 ReleaseUnavailable,
                 RecoveryConflict,
                 sqlite3.Error,
@@ -319,6 +325,7 @@ class _ActionOrchestrator:
             AdmissionCorrupt,
             ApprovalStateCorrupt,
             DisclosureCorrupt,
+            CaptureUnavailable,
             ReleaseUnavailable,
             RecoveryConflict,
             sqlite3.Error,

@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-RELEASE-CONTEXT:
+    selectors:
+    - tests/deployment/test_release_context.py
+    expected_nodes:
+    - tests/deployment/test_release_context.py::test_release_capture_failure_rolls_back_emission_and_recovers_same_operation
   P09-CAPTURED-REQUESTS:
     selectors:
     - tests/analysis/test_requests.py
@@ -2849,6 +2854,21 @@ phases:
         - check
         - src/least_privilege_agent/harness/request_inventory.py
         - tests/deployment/test_request_inventory.py
+      required_artifacts: []
+    release-context:
+      implemented: true
+      requires:
+      - P07:effects-inventory
+      cases:
+      - P07-RELEASE-CONTEXT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway
+        - src/least_privilege_agent/harness
+        - tests/deployment/test_release_context.py
       required_artifacts: []
     effects-inventory:
       implemented: true

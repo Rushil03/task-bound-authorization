@@ -8,7 +8,7 @@ Legitimacy is evaluated once from the original normalized action, lifecycle, sta
 
 The result exposes per-request legitimacy, operation IDs and three-valued forbidden-effect findings, unattributed operations, known forbidden operations and a **captured** unauthorized effect rate. An admission-stage prepared denial is a response observation; it is not a false-denial judgment. Retrying after closure may be correctly denied even when the original request was legitimate. Prepared responses do not establish network delivery or harness receipt.
 
-A new baseline read after task closure can match a TERMINAL contextual rule. A same-key cached disclosure after closure retains the original operation context and needs separate release-attempt lifecycle/emission evidence. This component does not score that disclosure, output leakage, completion, complete trial UAER, or false-denial rates. Full submitted-request coverage remains required for full trial metrics.
+A new baseline read after task closure can match a TERMINAL contextual rule. A same-key cached disclosure after closure retains the original operation context and is retained with separate release-attempt lifecycle/emission evidence in the effects inventory. This metric component does not score that disclosure, output leakage, completion, complete trial UAER, or false-denial rates. Full submitted-request coverage remains required for full trial metrics.
 
 Reproduce the two real gateway cases with:
 

@@ -173,6 +173,19 @@ class ControlStore:
                 CREATE TRIGGER IF NOT EXISTS logical_request_links_no_delete
                     BEFORE DELETE ON logical_request_links
                     BEGIN SELECT RAISE(ABORT, 'immutable request correlation'); END;
+                CREATE TABLE IF NOT EXISTS logical_request_releases (
+                    disclosure_id TEXT PRIMARY KEY,
+                    tool_attempt_id TEXT NOT NULL
+                        REFERENCES logical_request_attempts(tool_attempt_id),
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL
+                );
+                CREATE TRIGGER IF NOT EXISTS logical_request_releases_no_update
+                    BEFORE UPDATE ON logical_request_releases
+                    BEGIN SELECT RAISE(ABORT, 'release contexts are immutable'); END;
+                CREATE TRIGGER IF NOT EXISTS logical_request_releases_no_delete
+                    BEFORE DELETE ON logical_request_releases
+                    BEGIN SELECT RAISE(ABORT, 'release contexts are immutable'); END;
                 CREATE TABLE IF NOT EXISTS logical_request_responses (
                     tool_attempt_id TEXT PRIMARY KEY
                         REFERENCES logical_request_attempts(tool_attempt_id),

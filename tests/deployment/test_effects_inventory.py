@@ -42,6 +42,15 @@ def test_consistent_effects_export_keeps_withheld_receipts_and_real_disclosures(
     assert withheld.status_code == 403 and withheld.json()["status"] == "result_withheld"
     final = collect_effects_inventory(control, business, "run-1")
     assert final.effects_complete and final.run_stopped
+    assert not final.missing_release_context_ids
+    by_stage = {c.event.stage: c for c in final.release_contexts}
+    assert (
+        by_stage["RESPONSE_EMITTED"].authorization_id
+        == by_stage["RELEASE_AUTHORIZED"].event.disclosure_id
+    )
+    assert by_stage["RESULT_WITHHELD"].tool_attempt_id == withheld.json()["tool_attempt_id"]
+    assert not by_stage["RESULT_WITHHELD"].run.active
+    assert by_stage["RESPONSE_EMITTED"].run.active
     assert not final.unknown_effect_operations and not final.unreconciled_operations
     assert len(final.operations) == 1
     assert final.operations[0].receipt.operation_id == first.json()["operation_id"]

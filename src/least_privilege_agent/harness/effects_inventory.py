@@ -8,13 +8,14 @@ from typing import Literal
 
 from pydantic import JsonValue, model_validator
 
-from least_privilege_agent.contracts.base import Digest, Identifier, VersionedModel
+from least_privilege_agent.contracts.base import MAX_WIRE_BYTES, Digest, Identifier, VersionedModel
 from least_privilege_agent.contracts.protocol import Decision, Disclosure, OperationIntent, Receipt
 from least_privilege_agent.contracts.scenario import Snapshot
 from least_privilege_agent.contracts.serialization import digest, parse_wire
 from least_privilege_agent.gateway.admissions import lookup_admission_in
 from least_privilege_agent.gateway.recovery_state import lookup_state_in
 from least_privilege_agent.gateway.release import _prior_authorized_bytes, _verify_emissions_in
+from least_privilege_agent.gateway.release_context import ReleaseContext
 from least_privilege_agent.gateway.request_capture import (
     MAX_CAPTURE_BYTES,
     MAX_CAPTURE_ROWS,
@@ -68,6 +69,7 @@ class RunEffectsInventory(VersionedModel):
     run_stopped: bool
     operations: tuple[CollectedOperation, ...]
     disclosures: tuple[Disclosure, ...]
+    release_contexts: tuple[ReleaseContext, ...] = ()
     final_state: Snapshot
     outbox_state: tuple[JsonValue, ...]
     payment_state: tuple[JsonValue, ...]
@@ -148,11 +150,53 @@ class RunEffectsInventory(VersionedModel):
                 or event.authorized_bytes != receipt.result_bytes
             ):
                 raise ValueError("disclosure differs from committed result")
+        contexts = {c.event.disclosure_id: c for c in self.release_contexts}
+        if len(contexts) != len(self.release_contexts):
+            raise ValueError("duplicate release boundary context")
+        attempts = {a.start.tool_attempt_id: a for a in self.requests.attempts}
+        events = {e.disclosure_id: e for e in self.disclosures}
+        for context in self.release_contexts:
+            attempt = attempts.get(context.tool_attempt_id)
+            if (
+                attempt is None
+                or context.logical_request_id != attempt.start.logical_request_id
+                or not attempt.start.binding_matches
+                or context.event != events.get(context.event.disclosure_id)
+                or context.event.recorded_at < attempt.start.started_at
+                or context.task.task_id != initial_requests[context.logical_request_id].task_id
+                or not any(
+                    link.stage == "ADMISSION"
+                    and link.operation_id == context.event.operation_id
+                    and link.recorded_at <= context.event.recorded_at
+                    for link in attempt.links
+                )
+            ):
+                raise ValueError("release context differs from captured admission/event")
+            if context.authorization_id is not None:
+                parent = contexts.get(context.authorization_id)
+                if (
+                    parent is None
+                    or parent.tool_attempt_id != context.tool_attempt_id
+                    or parent.event.stage != "RELEASE_AUTHORIZED"
+                    or parent.event.operation_id != context.event.operation_id
+                    or parent.event.recorded_at > context.event.recorded_at
+                ):
+                    raise ValueError("emission context differs from release authorization")
         return self
+
+    @property
+    def missing_release_context_ids(self):
+        captured = {c.event.disclosure_id for c in self.release_contexts}
+        return tuple(
+            sorted(e.disclosure_id for e in self.disclosures if e.disclosure_id not in captured)
+        )
 
 
 def _bound_control_sources(connection, run_id):
     queries = (
+        "SELECT count(*),COALESCE(sum(length(c.payload)),0) FROM logical_request_releases c "
+        "JOIN logical_request_attempts a ON a.tool_attempt_id=c.tool_attempt_id "
+        "JOIN logical_requests r ON r.logical_request_id=a.logical_request_id WHERE r.run_id=?",
         "SELECT count(*),COALESCE(sum(length(intent_payload)+length(decision_payload)),0) "
         "FROM admissions WHERE run_id=?",
         "SELECT count(*),COALESCE(sum(length(payload)),0) FROM proposals WHERE run_id=?",
@@ -278,6 +322,7 @@ def collect_effects_inventory(control, business, run_id):
                         control_status=None,
                     )
             disclosures = {}
+            emission_authorizations = {}
             task_ids = {
                 op.intent.proposal.authority.task_id for op in operations.values() if op.decision
             }
@@ -300,10 +345,32 @@ def collect_effects_inventory(control, business, run_id):
                         or row["task_id"] != operation.intent.proposal.authority.task_id
                     ):
                         raise CaptureUnavailable("collected disclosure association mismatch")
+                    if table == "response_emissions":
+                        emission_authorizations[event.disclosure_id] = row["authorization_id"]
                     prior = disclosures.get(event.disclosure_id)
                     if prior is not None and prior != event:
                         raise CaptureUnavailable("conflicting disclosure records")
                     disclosures[event.disclosure_id] = event
+            release_contexts = []
+            for row in connection.execute(
+                "SELECT c.disclosure_id,c.tool_attempt_id,c.payload_digest, "
+                "CASE WHEN length(c.payload)<=? THEN c.payload ELSE NULL END AS payload "
+                "FROM logical_request_releases c "
+                "JOIN logical_request_attempts a ON a.tool_attempt_id=c.tool_attempt_id "
+                "JOIN logical_requests r ON r.logical_request_id=a.logical_request_id "
+                "WHERE r.run_id=? ORDER BY c.disclosure_id",
+                (MAX_WIRE_BYTES, run_id),
+            ):
+                context = parse_wire(ReleaseContext, row["payload"])
+                if (
+                    context.event.disclosure_id != row["disclosure_id"]
+                    or context.tool_attempt_id != row["tool_attempt_id"]
+                    or digest(context) != row["payload_digest"]
+                    or context.authorization_id
+                    != emission_authorizations.get(context.event.disclosure_id)
+                ):
+                    raise CaptureUnavailable("release context stored association mismatch")
+                release_contexts.append(context)
             ordered = tuple(operations[key] for key in sorted(operations))
             unknown = tuple(key for key in sorted(operations) if operations[key].receipt is None)
             unreconciled = tuple(
@@ -318,6 +385,7 @@ def collect_effects_inventory(control, business, run_id):
                 run_stopped=not lifecycle.active,
                 operations=ordered,
                 disclosures=tuple(disclosures[key] for key in sorted(disclosures)),
+                release_contexts=tuple(release_contexts),
                 final_state=Snapshot(
                     records={
                         r["resource"]: r["data"] for r in snapshot["resources"] if not r["deleted"]
