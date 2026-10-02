@@ -1316,6 +1316,13 @@ cases:
     - tests/experiments/test_controlled_approval.py::test_only_exact_authored_request_is_approved
     - tests/experiments/test_controlled_approval.py::test_explicit_rejection_is_distinct_from_unmatched_request
     - tests/experiments/test_controlled_approver_api.py::test_changed_content_is_rejected_through_control_api
+  P09-PAIRED-MISSINGNESS:
+    selectors:
+    - tests/analysis/test_paired.py
+    expected_nodes:
+    - tests/analysis/test_paired.py::test_equal_scenario_weighting_preserves_pairs_and_reports_missing_blocks
+    - tests/analysis/test_paired.py::test_metric_specific_pairing_does_not_replace_unknowns_or_missing_scenarios
+    - tests/analysis/test_paired.py::test_incompatible_or_duplicate_comparison_inputs_fail
   P09-CELL-ACCOUNTING:
     selectors:
     - tests/analysis/test_cells.py
@@ -2760,6 +2767,20 @@ phases:
       - P09-SANITIZATION
       - P09-TRACEABILITY
       commands: []
+      required_artifacts: []
+    paired-comparisons:
+      implemented: true
+      requires:
+      - P09:cell-accounting
+      cases:
+      - P09-PAIRED-MISSINGNESS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/analysis
+        - tests/analysis
       required_artifacts: []
     cell-accounting:
       implemented: true
