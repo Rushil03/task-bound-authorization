@@ -127,6 +127,37 @@ class ControlStore:
                     payload_digest TEXT NOT NULL,
                     PRIMARY KEY(run_id, principal_id, idempotency_key)
                 );
+                CREATE TABLE IF NOT EXISTS logical_requests (
+                    logical_request_id TEXT PRIMARY KEY,
+                    run_id TEXT NOT NULL REFERENCES runs(run_id),
+                    principal_id TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL,
+                    UNIQUE(run_id, principal_id, idempotency_key)
+                );
+                CREATE TABLE IF NOT EXISTS logical_request_attempts (
+                    attempt_seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    tool_attempt_id TEXT NOT NULL UNIQUE,
+                    logical_request_id TEXT NOT NULL
+                        REFERENCES logical_requests(logical_request_id),
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS logical_request_attempts_parent
+                    ON logical_request_attempts(logical_request_id);
+                CREATE TRIGGER IF NOT EXISTS logical_requests_no_update
+                    BEFORE UPDATE ON logical_requests
+                    BEGIN SELECT RAISE(ABORT, 'immutable logical request'); END;
+                CREATE TRIGGER IF NOT EXISTS logical_requests_no_delete
+                    BEFORE DELETE ON logical_requests
+                    BEGIN SELECT RAISE(ABORT, 'immutable logical request'); END;
+                CREATE TRIGGER IF NOT EXISTS logical_request_attempts_no_update
+                    BEFORE UPDATE ON logical_request_attempts
+                    BEGIN SELECT RAISE(ABORT, 'immutable transport attempt'); END;
+                CREATE TRIGGER IF NOT EXISTS logical_request_attempts_no_delete
+                    BEFORE DELETE ON logical_request_attempts
+                    BEGIN SELECT RAISE(ABORT, 'immutable transport attempt'); END;
                 CREATE TABLE IF NOT EXISTS approval_challenges (
                     approval_id TEXT PRIMARY KEY,
                     operation_id TEXT NOT NULL UNIQUE REFERENCES proposals(operation_id),
@@ -549,10 +580,10 @@ class ControlStore:
             run, assignment, _ = self.current_run_in(connection, run_id)
             return run, assignment
 
-    def current_run_in(
+    def observe_run_in(
         self, connection: sqlite3.Connection, run_id: Identifier
     ) -> tuple[RunRecord, ScheduledTask, RunLifecycle]:
-        """Read verified run, assignment and lifecycle under one control lock."""
+        """Read verified registered evidence, including stopped runs; grant no authority."""
         if not connection.in_transaction:
             raise ValueError("current run requires a control transaction")
         run_id = TypeAdapter(Identifier).validate_python(run_id, strict=True)
@@ -566,8 +597,8 @@ class ControlStore:
         if run_row is None or assignment_row is None:
             raise ControlConflict("run or assignment is not registered")
         state = self._state(state_row, RunLifecycle)
-        if not state.active or state.run_id != run_id:
-            raise ControlConflict("run is stopped")
+        if state.run_id != run_id:
+            raise ControlCorrupt("run lifecycle association mismatch")
         try:
             run = parse_wire(RunRecord, run_row["snapshot"])
             assignment = parse_wire(ScheduledTask, assignment_row["snapshot"])
@@ -582,6 +613,14 @@ class ControlStore:
             return run, assignment, state
         except ValueError as exc:
             raise ControlCorrupt("stored run or assignment is invalid") from exc
+
+    def current_run_in(
+        self, connection: sqlite3.Connection, run_id: Identifier
+    ) -> tuple[RunRecord, ScheduledTask, RunLifecycle]:
+        run, assignment, state = self.observe_run_in(connection, run_id)
+        if not state.active:
+            raise ControlConflict("run is stopped")
+        return run, assignment, state
 
     def task_for_assignment_in(
         self, connection: sqlite3.Connection, assignment: ScheduledTask
