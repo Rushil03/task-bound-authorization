@@ -31,6 +31,7 @@ jobs:
           echo "$RUNNER_TEMP/uv-tool/bin" >> "$GITHUB_PATH"
       - name: Build minimal runtime container
         run: |
+          mkdir -p artifacts/container
           docker build --target runtime -t lpa-runtime . 2>&1 | tee artifacts/container/runtime-build.log
           docker image inspect lpa-runtime > artifacts/container/runtime-image.json
           docker run --rm --entrypoint /opt/venv/bin/python lpa-runtime -c 'import importlib.util, pathlib, least_privilege_agent; assert "/opt/venv/" in least_privilege_agent.__file__; assert importlib.util.find_spec("pytest") is None; assert not pathlib.Path("/workspace").exists(); print("runtime package isolated from test workspace")' 2>&1 | tee artifacts/container/runtime-check.log
