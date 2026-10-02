@@ -128,6 +128,21 @@ def provision_container(root: Path, state_dir: Path) -> dict:
         if name == "gateway":
             service["depends_on"] = {"tools-execution": {"condition": "service_healthy"}}
         services[name] = service
+    # Opt-in diagnostic boundary; P07 replaces its inert command with the trusted harness.
+    services["agent-origin"] = {
+        "image": "lpa-runtime",
+        "profiles": ["diagnostic"],
+        "user": f"{os.getuid()}:{os.getgid()}",
+        "read_only": True,
+        "cap_drop": ["ALL"],
+        "security_opt": ["no-new-privileges:true"],
+        "tmpfs": ["/tmp"],
+        "restart": "no",
+        "init": True,
+        "entrypoint": ["/opt/venv/bin/python"],
+        "command": ["-c", "import time; time.sleep(3600)"],
+        "networks": {"agent_data": {}, "provider": {}},
+    }
     compose = {
         "services": services,
         "networks": {
@@ -138,6 +153,10 @@ def provision_container(root: Path, state_dir: Path) -> dict:
                 ("control", "172.30.13.0/24"),
             )
         },
+    }
+    compose["networks"]["provider"] = {
+        "internal": False,
+        "ipam": {"config": [{"subnet": "172.30.14.0/24"}]},
     }
     compose_path = state_dir / "compose.yaml"
     with compose_path.open("x") as stream:

@@ -16,6 +16,15 @@ for host, port in (
     ("172.30.13.20", 8091),
     ("172.30.13.30", 8083),
     ("172.30.13.40", 8081),
+    ("172.30.11.1", 8080),
+    ("172.30.12.1", 8090),
+    ("172.30.13.1", 8091),
+    ("172.30.13.1", 8083),
+    ("172.30.13.1", 8081),
+    ("172.30.14.1", 8090),
+    ("172.30.14.1", 8091),
+    ("172.30.14.1", 8083),
+    ("172.30.14.1", 8081),
 ):
     try:
         with socket.create_connection((host, port), timeout=1):
@@ -54,6 +63,7 @@ print(
     json.dumps(
         {
             "network_bypass": "blocked",
+            "host_bridge_service_ports": "blocked-tested-addresses",
             "credentialless_action": "blocked",
             "private_mounts": "absent",
         }
