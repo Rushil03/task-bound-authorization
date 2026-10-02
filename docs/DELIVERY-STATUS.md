@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-01. Current branch: `work/p06-local-stack-provisioning`.
+Updated: 2026-10-01. Current branch: `work/p06-tool-listener-boundaries`.
 
 ## Current milestone
 
@@ -1453,3 +1453,9 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Phase transition (2026-10-01): PR #74 merged verified head `5806a01778bed868a4d091b09cf4a77e0010cb30` at `9ee6a862ae965220f79042a3d7941988128d85c1` after CI #250 succeeded. Full P05 passed 22 cases and 102 executions with no failures/skips. Retained artifact 11200655489 matched SHA-256 `e30eeb4e210d917263eb90d6cf3c1e7974771c69241e6b0a200449fe46dfb0da` and passed ZIP integrity. P05 is DONE within the synthetic, provider-free boundary.
 
 - P06 local provisioning (2026-10-01, IN PROGRESS): a fresh private directory receives eight distinct random keys, frozen catalogs/policy, seeded synthetic databases, and matching loopback service configurations. One integration case starts all four real subprocess listeners, creates/activates a task over controller HTTP, obtains its agent credential, executes support, blocks agent approval authority, approves through the independent listener, and verifies one committed HIGH receipt, one consumed approval, and replay without duplicate effects. The direct local case passes; same-head CI and gate review remain pending. Same-user loopback is not container isolation.
+
+- P06 tool listener preparation (2026-10-01, IN PROGRESS): strict runtime configuration now selects combined, execution, or control routes. A single real-socket integration case runs separate execution/control listeners against one database, verifies valid execution/receipt and seed/metadata paths, rejects credential substitution, and confirms absent cross-plane routes including reset and sealing. Local tools/deployment/verifier checks passed 266 cases. The existing combined listener remains only for local diagnostics; container-specific bindings, supervisor, and adversarial network/mount proof are not yet accepted.
+
+- Internal-route correction (2026-10-01): gateway/controller HTTP clients no longer inherit ambient proxies. The existing live-stack case now injects an unusable proxy. Reverting the fix reproduced controller HTTP 503 during task creation; restoring it passed the four focused runtime/listener cases. This verifies explicit internal routing without another unit-test matrix.
+
+- Section transition (2026-10-01): PR #75 merged verified head `859afecfb25cfb4559620e236866944c666e299b` at `9586c8422882a857fa7f9940d7d20115c44af3ca` after CI #253 succeeded. P06/local-stack collected and passed one required live-listener case; the pinned test image passed 1,050 tests including that case. Artifact 11207964758 matched SHA-256 `907f8a15dffa96d7cc7f56a30a565c72f01590d8d895006957abcf85f5eba872` and passed ZIP integrity. Loopback service wiring is accepted as a component; full P06 remains IN_PROGRESS.

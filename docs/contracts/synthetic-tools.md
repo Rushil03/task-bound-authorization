@@ -97,3 +97,11 @@ The startup JSON is a strict object with `database_path`, `gateway_key_path`, `m
 Health (`GET /health`) is public liveness only. Application data routes require service credentials. The process uses one Uvicorn worker and SQLite synchronization; Compose separation, container mounts, egress and secret-placement attacks remain P06 responsibilities.
 
 The test harness pins `httpx2` as recommended by [Starlette's TestClient documentation](https://starlette.dev/testclient/). The current locked Starlette version emits an upstream AnyIO alias deprecation warning during test-client import; it is visible and does not skip tests. The application does not use that deprecated alias.
+
+### Separate listener planes
+
+Tool startup accepts `listener_plane`: `combined` (default for existing local diagnostics), `execution`, or `control`. Execution registers only operation execution, receipt lookup, and sealing. Control registers only metadata and fixture seed/stop/reset/archive. Both expose `/health`; neither exposes generated API documentation. Routes from the other plane return 404 even with a valid credential. Registered routes retain their existing distinct JWT audience/key checks.
+
+For a multihomed tool container, start two single-worker tool processes with the same database and key configuration but different `host`, `port`, and `listener_plane`. Bind execution to the tool-network interface and control to the control-network interface. Do not bind either to `0.0.0.0`, publish its ports, or expose `combined` on the deployed network. The gateway's `tool_base_url` selects execution; the controller's selects control. The startup supervisor and actual-container mount/network probes remain P06 work.
+
+`tests/tools/test_listener_planes.py` opens two real loopback listeners against one synthetic database. It verifies control seed/metadata and execution/receipt positive controls, absent cross-plane routes, and rejection of metadata/execution credential substitution. `make verify-phase PHASE=P06 STAGE=tool-listeners` records this bounded component after P06/local-stack; it does not accept container isolation.

@@ -4,6 +4,7 @@ import ipaddress
 import os
 import stat
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator
 
@@ -26,6 +27,7 @@ class Settings(StrictModel):
     gateway_key_id: Identifier
     metadata_key_id: Identifier
     admin_key_id: Identifier
+    listener_plane: Literal["combined", "execution", "control"] = "combined"
     host: str = "127.0.0.1"
     port: int = Field(default=8082, ge=1, le=65535)
 
@@ -80,4 +82,8 @@ def load_runtime(config_path: Path):
     )
     database = Database(settings.database_path)
     database.initialize()
-    return create_app(Engine(database, cursor_key=cursor_secret), credentials), settings
+    return create_app(
+        Engine(database, cursor_key=cursor_secret),
+        credentials,
+        listener_plane=settings.listener_plane,
+    ), settings

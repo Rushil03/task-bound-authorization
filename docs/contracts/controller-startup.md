@@ -11,3 +11,5 @@ The strict JSON configuration requires absolute paths for `control_database_path
 At startup, the listener validates catalog and policy inputs, the existing control schema, and active-run policy hashes. For task creation, it signs a short-lived `lpa-metadata` token for the bound run, calls `POST /v1/metadata`, and parses the strict response before compiling the task. A tool metadata failure returns an unknown controller outcome without creating a new task. The metadata key and issuer must match the tool service configuration; task/baseline keys must match the gateway configuration. No service key belongs in the agent container.
 
 The local integration check creates a task through the actual tool API app, activates it, issues a task credential, and verifies that credential against the shared control state. Real listener reachability, startup ordering, and adversarial container probes remain P06 acceptance work.
+
+Internal metadata HTTP clients disable environment proxy and certificate configuration inheritance (`trust_env=False`); the explicit tool origin controls routing. HTTPS deployments must configure TLS trust explicitly.
