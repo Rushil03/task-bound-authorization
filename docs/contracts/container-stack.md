@@ -38,3 +38,5 @@ docker compose -p lpa-local -f /absolute/path/new-container-stack/compose.yaml d
 ```
 
 Bind-mounted private state remains for diagnosis; remove it only after it is no longer needed. Every new verification run uses new state and credentials.
+
+The actual-container script also substitutes eight distinctive randomly generated test-only signing/cursor key markers before startup. It keeps marker keys and issued bearer tokens in private memory and scans successful agent-origin responses, resolved Compose configuration, inspected container environment/mount/command configuration, service logs, and the exported summary for exact secret material. The log scan requires a real action HTTP entry as a positive control. Only the pass/fail summary is exported; keys, bearer tokens, raw logs, and response bodies are not retained. This covers the deployed synthetic services and diagnostic agent responses, not future provider prompts/transcripts.

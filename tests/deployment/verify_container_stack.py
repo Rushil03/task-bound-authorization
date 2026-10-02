@@ -40,8 +40,11 @@ def verify(root: Path, output: Path):
             raise RuntimeError(f"{label} exited {result.returncode}")
         return result.stdout
 
+    agent_responses = []
+    secret_material = set()
+
     def probe(network, code, payload):
-        return json.loads(
+        result = json.loads(
             command(
                 [
                     "docker",
@@ -69,15 +72,24 @@ def verify(root: Path, output: Path):
                 label=f"{network}/{code} probe",
             )
         )
+        if network == "agent_data":
+            agent_responses.append(result)
+        return result
 
     with tempfile.TemporaryDirectory(prefix="lpa-container-probe-") as directory:
         state = Path(directory) / "stack"
         manifest = provision_container(root, state)
         compose = ["docker", "compose", "-p", project, "-f", manifest["compose_path"]]
+        # Test-only, random marker keys make plaintext leaks detectable without publishing keys.
+        for path in state.glob("*.key"):
+            marker = "test-only-secret-" + path.stem + "-" + secrets.token_hex(32)
+            path.write_bytes(marker.encode("ascii"))
+            secret_material.add(marker)
+        assert len(secret_material) == 8
 
         def token(name, audience, subject, **extra):
             now = int(time.time())
-            return jwt.encode(
+            encoded = jwt.encode(
                 {
                     "iss": f"local-{name}-issuer",
                     "aud": audience,
@@ -94,6 +106,8 @@ def verify(root: Path, output: Path):
                 algorithm="HS256",
                 headers={"kid": f"local-{name}-key", "typ": f"lpa-{name}+jwt"},
             )
+            secret_material.add(encoded)
+            return encoded
 
         try:
             command(compose + ["config", "--quiet"], label="Compose configuration")
@@ -124,6 +138,7 @@ def verify(root: Path, output: Path):
                 {"token": token("controller", "lpa-controller", "local-controller")},
             )
             agent = credential["token"]
+            secret_material.add(agent)
             actions = json.loads((root / "config/demo-support-scenario.json").read_text())[
                 "legitimate_requests"
             ]
@@ -225,6 +240,7 @@ def verify(root: Path, output: Path):
                     "task_id": credential["task_id"],
                 },
             )["token"]
+            secret_material.add(agent)
             replay = probe("agent_data", "action", payload | {"token": agent})
             assert replay["code"] == 200
             assert replay["body"]["operation_id"] == result["body"]["operation_id"]
@@ -239,7 +255,21 @@ def verify(root: Path, output: Path):
                 published_service_ports=0,
                 restart_replay="verified",
                 catalog_drift_admission="blocked",
+                secret_redaction="verified-service-logs-and-agent-responses",
             )
+            resolved = command(compose + ["config", "--format", "json"])
+            logs = command(compose + ["logs", "--no-color"])
+            assert "POST /v1/actions/execute" in logs
+            exported = json.dumps(evidence)
+            surfaces = (
+                resolved,
+                logs,
+                json.dumps(inspected),
+                json.dumps(agent_responses),
+                exported,
+            )
+            for secret in secret_material:
+                assert all(secret not in surface for surface in surfaces), "secret export detected"
         finally:
             command(compose + ["down", "--volumes", "--remove-orphans"])
     output.parent.mkdir(parents=True, exist_ok=True)
