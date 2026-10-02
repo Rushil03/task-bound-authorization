@@ -38,6 +38,7 @@ def _counts(authority, approval_id):
     return status, admissions, reservations, journal, messages
 
 
+@pytest.mark.gate_case("P05-VERSION-CHANGE")
 def test_version_change_after_high_admission_yields_no_business_effect(authority):
     approval, proposal, agent = pending(authority)
     _resolve(authority, approval.approval_id, "approve-version", "APPROVED")
@@ -50,6 +51,7 @@ def test_version_change_after_high_admission_yields_no_business_effect(authority
     assert _counts(authority, approval.approval_id) == ("CONSUMED", 1, 1, 1, 0)
 
 
+@pytest.mark.gate_case("P05-VERSION-CHANGE")
 def test_version_change_racing_high_admission_has_one_safe_outcome(authority):
     approval, proposal, agent = pending(authority)
     _resolve(authority, approval.approval_id, "approve-racing-version", "APPROVED")

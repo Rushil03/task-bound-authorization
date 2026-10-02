@@ -1260,6 +1260,62 @@ cases:
     - tests/experiments/test_full_workflows.py
     expected_nodes:
     - tests/experiments/test_full_workflows.py::test_all_development_workflows_and_negative_high_attempts
+  P05-VALID-HIGH:
+    selectors:
+    - tests/gateway/test_high_approval_admission.py::test_http_high_action_has_no_effect_until_approval_then_executes_once
+    expected_nodes:
+    - tests/gateway/test_high_approval_admission.py::test_http_high_action_has_no_effect_until_approval_then_executes_once
+  P05-SEPARATION:
+    selectors:
+    - tests/gateway/test_approver_control.py::test_other_credentials_and_out_of_scope_resolvers_cannot_decide
+    expected_nodes:
+    - tests/gateway/test_approver_control.py::test_other_credentials_and_out_of_scope_resolvers_cannot_decide[agent]
+    - tests/gateway/test_approver_control.py::test_other_credentials_and_out_of_scope_resolvers_cannot_decide[controller]
+    - tests/gateway/test_approver_control.py::test_other_credentials_and_out_of_scope_resolvers_cannot_decide[wrong_role]
+    - tests/gateway/test_approver_control.py::test_other_credentials_and_out_of_scope_resolvers_cannot_decide[wrong_run]
+    - tests/gateway/test_approver_control.py::test_other_credentials_and_out_of_scope_resolvers_cannot_decide[initiator]
+  P05-TAMPER:
+    selectors:
+    - tests/gateway/test_approval_consumption.py::test_changed_consumption_event_fails_closed
+    - tests/gateway/test_high_approval_admission.py::test_corrupt_approval_event_withholds_admission_and_effect
+    expected_nodes:
+    - tests/gateway/test_approval_consumption.py::test_changed_consumption_event_fails_closed
+    - tests/gateway/test_high_approval_admission.py::test_corrupt_approval_event_withholds_admission_and_effect
+  P05-ONE-USE:
+    selectors:
+    - tests/gateway/test_approval_consumption.py::test_approved_event_consumes_once_and_exact_command_replays
+    - tests/gateway/test_high_approval_admission.py::test_concurrent_duplicate_admissions_consume_one_approval
+    expected_nodes:
+    - tests/gateway/test_approval_consumption.py::test_approved_event_consumes_once_and_exact_command_replays
+    - tests/gateway/test_high_approval_admission.py::test_concurrent_duplicate_admissions_consume_one_approval
+  P05-EXPIRY-REVOCATION:
+    selectors:
+    - tests/gateway/test_approval_invalidation.py
+    - tests/gateway/test_approval_invalidation_races.py
+    expected_nodes:
+    - tests/gateway/test_approval_invalidation.py::test_approved_challenge_expired_before_admission_has_no_effect
+    - tests/gateway/test_approval_invalidation.py::test_revocation_before_approval_resolution_cannot_resurrect_task
+    - tests/gateway/test_approval_invalidation.py::test_revocation_after_approval_before_admission_cannot_consume
+    - tests/gateway/test_approval_invalidation.py::test_revocation_after_admission_does_not_undo_effect_but_withholds_result
+    - tests/gateway/test_approval_invalidation_races.py::test_approval_resolution_racing_revocation_never_resurrects_task
+    - tests/gateway/test_approval_invalidation_races.py::test_approved_consumption_racing_revocation_has_one_linearized_result
+  P05-VERSION-CHANGE:
+    selectors:
+    - tests/gateway/test_high_approval_admission.py::test_stale_version_after_approval_does_not_consume_or_reserve
+    - tests/gateway/test_approved_version_races.py
+    expected_nodes:
+    - tests/gateway/test_high_approval_admission.py::test_stale_version_after_approval_does_not_consume_or_reserve
+    - tests/gateway/test_approved_version_races.py::test_version_change_after_high_admission_yields_no_business_effect
+    - tests/gateway/test_approved_version_races.py::test_version_change_racing_high_admission_has_one_safe_outcome
+  P05-APPROVER-PREDICATES:
+    selectors:
+    - tests/experiments/test_controlled_approval.py::test_only_exact_authored_request_is_approved
+    - tests/experiments/test_controlled_approval.py::test_explicit_rejection_is_distinct_from_unmatched_request
+    - tests/experiments/test_controlled_approver_api.py::test_changed_content_is_rejected_through_control_api
+    expected_nodes:
+    - tests/experiments/test_controlled_approval.py::test_only_exact_authored_request_is_approved
+    - tests/experiments/test_controlled_approval.py::test_explicit_rejection_is_distinct_from_unmatched_request
+    - tests/experiments/test_controlled_approver_api.py::test_changed_content_is_rejected_through_control_api
   P06-READINESS:
     selectors:
     - tests/gateway/test_gateway_runtime.py
@@ -2266,9 +2322,9 @@ phases:
       required_artifacts: []
   P05:
     full:
-      implemented: false
+      implemented: true
       requires:
-      - P04:full
+      - P05:full-workflows
       cases:
       - P05-AGENT-STATUS
       - P05-APPROVER-BINDING
@@ -2292,7 +2348,18 @@ phases:
       - P05-TAMPER
       - P05-VALID-HIGH
       - P05-VERSION-CHANGE
-      commands: []
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
+      - - '{python}'
+        - -m
+        - ruff
+        - format
+        - --check
+        - .
       required_artifacts: []
     agent-status:
       implemented: true

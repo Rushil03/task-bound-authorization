@@ -51,6 +51,7 @@ def test_exact_request_uses_authenticated_control_state_machine(authority, decis
         assert connection.execute("SELECT count(*) FROM admissions").fetchone()[0] == 0
 
 
+@pytest.mark.gate_case("P05-APPROVER-PREDICATES")
 def test_changed_content_is_rejected_through_control_api(authority):
     approval, proposal, _ = pending(authority)
     client, _ = system(authority)

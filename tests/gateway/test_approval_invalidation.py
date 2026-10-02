@@ -43,6 +43,7 @@ def _no_admission_or_effect(authority, approval_id):
         assert connection.execute("SELECT count(*) FROM operations").fetchone()[0] == 0
 
 
+@pytest.mark.gate_case("P05-EXPIRY-REVOCATION")
 def test_approved_challenge_expired_before_admission_has_no_effect(authority):
     approval, proposal, agent = pending(authority)
     _resolve(authority, approval.approval_id, "approve-expiring", "APPROVED")
@@ -52,6 +53,7 @@ def test_approved_challenge_expired_before_admission_has_no_effect(authority):
     _no_admission_or_effect(authority, approval.approval_id)
 
 
+@pytest.mark.gate_case("P05-EXPIRY-REVOCATION")
 def test_revocation_before_approval_resolution_cannot_resurrect_task(authority):
     approval, _, _ = pending(authority)
     _revoke(authority, now=102, command="revoke-pending")
@@ -60,6 +62,7 @@ def test_revocation_before_approval_resolution_cannot_resurrect_task(authority):
     _no_admission_or_effect(authority, approval.approval_id)
 
 
+@pytest.mark.gate_case("P05-EXPIRY-REVOCATION")
 def test_revocation_after_approval_before_admission_cannot_consume(authority):
     approval, proposal, agent = pending(authority)
     _resolve(authority, approval.approval_id, "approve-before-revoke", "APPROVED")
@@ -70,6 +73,7 @@ def test_revocation_after_approval_before_admission_cannot_consume(authority):
     _no_admission_or_effect(authority, approval.approval_id)
 
 
+@pytest.mark.gate_case("P05-EXPIRY-REVOCATION")
 def test_revocation_after_admission_does_not_undo_effect_but_withholds_result(authority):
     approval, proposal, agent = pending(authority)
     _resolve(authority, approval.approval_id, "approve-before-admission", "APPROVED")

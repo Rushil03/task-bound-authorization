@@ -65,6 +65,7 @@ def test_rejected_approval_cannot_admit_or_reserve(authority):
         assert connection.execute("SELECT count(*) FROM budget_reservations").fetchone()[0] == 0
 
 
+@pytest.mark.gate_case("P05-VERSION-CHANGE")
 def test_stale_version_after_approval_does_not_consume_or_reserve(authority):
     approval, proposal, agent = approved(authority)
     with authority[1].transaction() as connection:
@@ -97,6 +98,7 @@ def test_admission_insert_failure_rolls_back_consumption_and_reservation(authori
     assert admit(authority, agent, proposal).record.intent.approval_id == approval.approval_id
 
 
+@pytest.mark.gate_case("P05-ONE-USE")
 def test_concurrent_duplicate_admissions_consume_one_approval(authority):
     approval, proposal, agent = approved(authority)
 
@@ -115,6 +117,7 @@ def test_concurrent_duplicate_admissions_consume_one_approval(authority):
         assert connection.execute("SELECT count(*) FROM admissions").fetchone()[0] == 1
 
 
+@pytest.mark.gate_case("P05-VALID-HIGH")
 def test_http_high_action_has_no_effect_until_approval_then_executes_once(authority):
     agent = authority[2].issue_task(authority[3].task.task_id)
     http = client(authority)
@@ -162,6 +165,7 @@ def test_changed_content_cannot_use_an_approved_operation(authority):
     assert original.status_code == 200 and original.json()["status"] == "executed"
 
 
+@pytest.mark.gate_case("P05-TAMPER")
 def test_corrupt_approval_event_withholds_admission_and_effect(authority):
     agent = authority[2].issue_task(authority[3].task.task_id)
     http = client(authority)

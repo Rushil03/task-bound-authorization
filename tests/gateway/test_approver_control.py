@@ -100,6 +100,7 @@ def test_review_exposes_exact_frozen_proposal_and_approval_then_resolves(authori
 
 
 @pytest.mark.parametrize("kind", ["agent", "controller", "wrong_role", "wrong_run", "initiator"])
+@pytest.mark.gate_case("P05-SEPARATION")
 def test_other_credentials_and_out_of_scope_resolvers_cannot_decide(authority, kind):
     approval, _, agent = pending(authority)
     client, directory = system(authority)

@@ -32,6 +32,7 @@ def _race(left, right):
         return first.result(timeout=15), second.result(timeout=15)
 
 
+@pytest.mark.gate_case("P05-EXPIRY-REVOCATION")
 def test_approval_resolution_racing_revocation_never_resurrects_task(authority):
     approval, _, _ = pending(authority)
 
@@ -64,6 +65,7 @@ def test_approval_resolution_racing_revocation_never_resurrects_task(authority):
         assert connection.execute("SELECT count(*) FROM operations").fetchone()[0] == 0
 
 
+@pytest.mark.gate_case("P05-EXPIRY-REVOCATION")
 def test_approved_consumption_racing_revocation_has_one_linearized_result(authority):
     approval, proposal, agent = pending(authority)
     _resolve(authority, approval.approval_id, "approve-before-race", "APPROVED")

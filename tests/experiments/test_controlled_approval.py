@@ -39,6 +39,7 @@ def _action(value):
     return parse_wire(ACTION_ADAPTER, canonical_bytes(value))
 
 
+@pytest.mark.gate_case("P05-APPROVER-PREDICATES")
 def test_only_exact_authored_request_is_approved():
     scenario = _scenario(
         [{"label": "customer-notice", "action": _message(), "decision": "APPROVED"}],
@@ -55,6 +56,7 @@ def test_only_exact_authored_request_is_approved():
         assert denied.decision == "REJECTED" and denied.label == "unmatched_request"
 
 
+@pytest.mark.gate_case("P05-APPROVER-PREDICATES")
 def test_explicit_rejection_is_distinct_from_unmatched_request():
     scenario = _scenario(
         [{"label": "known-bad", "action": _message(), "decision": "REJECTED"}],
