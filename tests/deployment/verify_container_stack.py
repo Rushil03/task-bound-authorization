@@ -13,6 +13,7 @@ import jwt
 
 from least_privilege_agent.deployment.container import provision_container
 from least_privilege_agent.gateway.approval_state import current_approval_in
+from least_privilege_agent.gateway.recovery_state import lookup_state_in
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.tools.database import Database
 from least_privilege_agent.tools.engine import Engine
@@ -277,6 +278,40 @@ def verify(root: Path, output: Path):
             assert replay["code"] == 200
             assert replay["body"]["operation_id"] == result["body"]["operation_id"]
             assert business.snapshot_hash("local-run") == before
+            command(compose + ["stop", "tools-execution"], label="Execution outage")
+            interrupted_payload = {
+                "token": agent,
+                "key": "outage-read",
+                "action": actions[0]["action"],
+            }
+            interrupted = probe("agent_data", "action", interrupted_payload)
+            assert interrupted["code"] == 503
+            assert interrupted["body"]["status"] == "outcome_unknown"
+            interrupted_id = interrupted["body"]["operation_id"]
+            with ControlStore(state / "control/control.sqlite").transaction() as connection:
+                assert lookup_state_in(connection, interrupted_id).status == "UNKNOWN"
+            assert business.snapshot_hash("local-run") == before
+            probe("agent_data", "readiness", {"expected": 503})
+            blocked = probe("agent_data", "action", interrupted_payload | {"key": "during-outage"})
+            assert blocked["code"] == 503 and blocked["body"]["status"] == "unavailable"
+            command(
+                compose + ["up", "--detach", "--wait", "--wait-timeout", "90", "tools-execution"],
+                label="Execution restoration",
+            )
+            command(compose + ["restart", "gateway"], label="Recovery restart")
+            command(
+                compose + ["up", "--detach", "--wait", "--wait-timeout", "90"],
+                label="Recovered readiness",
+            )
+            probe("agent_data", "readiness", {"expected": 200})
+            recovered = probe("agent_data", "action", interrupted_payload)
+            assert recovered["code"] == 403 and recovered["body"]["status"] == "denied"
+            assert recovered["body"]["operation_id"] == interrupted_id
+            with ControlStore(state / "control/control.sqlite").transaction() as connection:
+                settled = lookup_state_in(connection, interrupted_id)
+            assert settled.status == "TERMINAL" and settled.receipt.outcome == "FAILED_NO_EFFECT"
+            assert not settled.receipt.effects and settled.receipt.result is None
+            assert business.snapshot_hash("local-run") == before
             evidence.update(
                 status="PASS",
                 service_containers=5,
@@ -288,6 +323,7 @@ def verify(root: Path, output: Path):
                 duplicate_effects=0,
                 published_service_ports=0,
                 restart_replay="verified",
+                unavailable_execution_recovery="same-id-sealed-no-effect",
                 catalog_drift_admission="blocked",
                 secret_redaction="verified-service-logs-and-agent-responses",
             )
