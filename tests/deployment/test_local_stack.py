@@ -18,6 +18,7 @@ from least_privilege_agent.deployment.local import provision_local
 from least_privilege_agent.gateway.approval_state import current_approval_in
 from least_privilege_agent.gateway.request_capture import AttemptStart, load_initial_in
 from least_privilege_agent.gateway.request_links import RequestLink
+from least_privilege_agent.gateway.request_outcomes import PreparedResponseObservation
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.tools.database import Database
 from least_privilege_agent.tools.engine import Engine
@@ -44,6 +45,7 @@ def free_port_block():
 @pytest.mark.gate_case("P06-LOCAL-STACK")
 @pytest.mark.gate_case("P07-INITIAL-REQUESTS")
 @pytest.mark.gate_case("P07-REQUEST-LINKS")
+@pytest.mark.gate_case("P07-PREPARED-RESPONSES")
 @pytest.mark.gate_case("P06-CREDENTIAL-BOUNDARIES")
 @pytest.mark.gate_case("P06-SECRET-REDACTION")
 def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, monkeypatch):
@@ -263,6 +265,21 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                         (start.tool_attempt_id,),
                     ).fetchall()
                     parsed_links = [parse_wire(RequestLink, link["payload"]) for link in links]
+                    prepared_response = parse_wire(
+                        PreparedResponseObservation,
+                        connection.execute(
+                            "SELECT payload FROM logical_request_responses WHERE tool_attempt_id=?",
+                            (start.tool_attempt_id,),
+                        ).fetchone()[0],
+                    )
+                    assert prepared_response.response_metadata.result is None
+                    assert (
+                        prepared_response.correlation.operation_id == result.json()["operation_id"]
+                    )
+                    expected_status = (
+                        "approval_required" if index == 2 and start == starts[0] else "executed"
+                    )
+                    assert prepared_response.response_metadata.status == expected_status
                     stages = {link.stage for link in parsed_links}
                     assert stages == {
                         "PROPOSAL",

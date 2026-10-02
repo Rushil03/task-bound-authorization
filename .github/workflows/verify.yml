@@ -41,6 +41,8 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=initial-requests
       - name: Verify durable captured attempt correlation
         run: make verify-phase PHASE=P07 STAGE=request-links
+      - name: Verify prepared response observations
+        run: make verify-phase PHASE=P07 STAGE=prepared-responses
       - name: Verify descriptive analysis intervals
         run: make verify-phase PHASE=P09 STAGE=intervals
       - name: Verify retry and missing-cell analysis accounting

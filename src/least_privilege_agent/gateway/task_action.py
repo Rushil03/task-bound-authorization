@@ -28,6 +28,7 @@ from least_privilege_agent.gateway.release import (
     record_unreleased_result,
 )
 from least_privilege_agent.gateway.request_capture import CaptureUnavailable, capture_request
+from least_privilege_agent.gateway.request_outcomes import record_prepared_response
 from least_privilege_agent.gateway.tool_dispatch import ToolDispatcher
 from least_privilege_agent.identity.credentials import AgentCredentials, InvalidAgentCredential
 from least_privilege_agent.identity.store import ControlStore
@@ -107,10 +108,12 @@ class _ActionOrchestrator:
                 tool_attempt_id=request_attempt,
             )
         if not compatible:
-            return ActionResponse(
-                status="conflict",
-                stage="admission",
-                tool_attempt_id=request_attempt,
+            return self._observe_response(
+                ActionResponse(
+                    status="conflict",
+                    stage="admission",
+                    tool_attempt_id=request_attempt,
+                )
             )
         if readiness is not None:
             try:
@@ -118,18 +121,37 @@ class _ActionOrchestrator:
             except Exception:
                 available = False
             if not available:
-                return ActionResponse(
-                    status="unavailable",
-                    stage="admission",
-                    tool_attempt_id=request_attempt,
+                return self._observe_response(
+                    ActionResponse(
+                        status="unavailable",
+                        stage="admission",
+                        tool_attempt_id=request_attempt,
+                    )
                 )
-        return self._execute_action(
-            token,
-            idempotency_key,
-            action,
-            max_result_bytes=max_result_bytes,
-            tool_attempt_id=request_attempt,
+        return self._observe_response(
+            self._execute_action(
+                token,
+                idempotency_key,
+                action,
+                max_result_bytes=max_result_bytes,
+                tool_attempt_id=request_attempt,
+            )
         )
+
+    def _observe_response(self, response: ActionResponse) -> ActionResponse:
+        try:
+            record_prepared_response(self.control, response, now=self.credentials.clock())
+            return response
+        except ValueError, RuntimeError, sqlite3.Error:
+            # Effects may already exist. Missing response evidence must stop fresh retries.
+            return ActionResponse(
+                status="outcome_unknown",
+                stage=response.stage,
+                tool_attempt_id=response.tool_attempt_id,
+                operation_id=response.operation_id,
+                decision_id=response.decision_id,
+                do_not_retry_as_new_operation=True,
+            )
 
     def _execute_action(
         self,
