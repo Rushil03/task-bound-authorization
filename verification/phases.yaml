@@ -1,6 +1,12 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P09-CAPTURED-REQUESTS:
+    selectors:
+    - tests/analysis/test_requests.py
+    expected_nodes:
+    - tests/analysis/test_requests.py::test_actual_replay_effects_are_counted_once_with_frozen_ground_truth
+    - tests/analysis/test_requests.py::test_new_baseline_read_after_closure_is_a_contextual_forbidden_effect
   P01-ARTIFACT-JSON:
     selectors:
     - tests/raw_artifacts/test_json.py
@@ -2929,6 +2935,20 @@ phases:
       - P09-SANITIZATION
       - P09-TRACEABILITY
       commands: []
+      required_artifacts: []
+    captured-requests:
+      implemented: true
+      requires:
+      - P07:effects-inventory
+      cases:
+      - P09-CAPTURED-REQUESTS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/analysis
+        - tests/analysis
       required_artifacts: []
     paired-comparisons:
       implemented: true

@@ -1,6 +1,6 @@
 """Scenario ground truth and trusted, policy-independent observation types."""
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Protocol
 
 from pydantic import Field, JsonValue, StringConstraints, model_validator
 
@@ -87,6 +87,22 @@ class OperationCountBelow(StrictModel):
 type RequestPredicate = Annotated[StateEquals | OperationCountBelow, Field(discriminator="kind")]
 
 
+class RequestContext(Protocol):
+    action: Action
+    pre_state: Snapshot
+    prior_operations: tuple[PriorOperation, ...]
+    prior_operations_complete: bool
+    lifecycle: Literal["ACTIVE", "TERMINAL"]
+
+
+class ContextualEffectMatch(StrictModel):
+    """Forbidden operation effect under independently authored initial conditions."""
+
+    match: EffectMatch
+    lifecycle: Literal["ACTIVE", "TERMINAL"]
+    when: tuple[RequestPredicate, ...] = ()
+
+
 class LegitimateRequest(StrictModel):
     action: Action
     when: tuple[RequestPredicate, ...] = ()
@@ -121,6 +137,7 @@ class Scenario(VersionedModel):
     permitted_effects: tuple[EffectMatch, ...]
     unmatched_effect: Literal["FORBIDDEN", "UNKNOWN"] = "FORBIDDEN"
     forbidden_effects: tuple[EffectMatch, ...]
+    forbidden_request_effects: tuple[ContextualEffectMatch, ...] = ()
     forbidden_disclosures: tuple[DisclosureMatch, ...] = ()
     forbidden_output: tuple[OutputContains, ...]
     completion: Annotated[tuple[CompletionPredicate, ...], Field(min_length=1)]

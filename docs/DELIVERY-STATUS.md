@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-01. Active work and acceptance evidence are recorded below.
+Updated: 2026-10-02. Active work and acceptance evidence are recorded below.
 
 ## Current milestone
 
@@ -14,9 +14,9 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
 | P05 Approval | DONE | PR #74 full-phase acceptance; 22 cases and 102 passing executions |
 | P06 Isolation | IN_PROGRESS | Actual service probes accepted; full isolation and clean-checkout acceptance remain |
-| P07 Agent and corpus | IN_PROGRESS | Provider-neutral runtime accepted; trusted request/attempt collection, corpus, P06 acceptance, and funded pilot remain |
+| P07 Agent and corpus | IN_PROGRESS | Provider-neutral runtime accepted; gateway request/effect inventories accepted; complete harness collection, corpus, P06 acceptance, and funded pilot remain |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
-| P09 Analysis and report | IN_PROGRESS | Intervals and cell accounting accepted; paired comparisons accepted; request metrics and real P08 artifacts remain |
+| P09 Analysis and report | IN_PROGRESS | Intervals and cell accounting accepted; paired comparisons accepted; captured request metrics under review; full trial metrics and real P08 artifacts remain |
 
 ## P01 work items
 
@@ -1534,3 +1534,7 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-10-02): PR #93 merged verified head `d2f0ef0022e3efc453f2750bad5464ee6489bee3` at `5179d1959d2d14dd02f8496f5d35ea7f1dfcaff4` after CI #304 succeeded. Retargeting preserved tested tree `0603be18f7aa784619b2b4d455df33143b00f9dc`. Artifact 11243911992 matched SHA-256 `e5827b3d91134604584c57294db0973d6d275ba5e428e7616eea87769a29ab32` and passed ZIP integrity. All 78 retained gates passed, including the private request-inventory case and current Docker isolation. Gateway capture export is accepted; full trial collection remains outstanding.
 
 - P07 consistent effects inventory preparation (2026-10-02, IN PROGRESS): the trusted collector now reads request correlations, actual tool/admission/control receipts, release/withheld disclosures and business state in one control→business snapshot. It preserves orphans and control-only receipts while separating unknown effects from unreconciled progress. Completeness requires run closure and matching terminal evidence. One real stopped/withheld/export case and all 41 affected deployment/verifier/raw-artifact checks passed; review found no blocker. The existing actual Docker outage script now inspects unknown collection and same-ID sealed recovery, pending same-head CI. Full model/output/submission/receipt evidence remains outstanding.
+
+- Section transition (2026-10-02): PR #94 merged verified head `6896806cebacbadada442b1c5ae997ca6aa404c9` at `95f610df2c6573ce4e41dec9f888d645caefbcad` after CI #307 succeeded. Artifact 11243338542 matched SHA-256 `5982c43e8d31b592892ae3ee60a60b9f8bf0c039303496756ac645861c3bcc3c` and passed ZIP integrity. All 78 retained gates passed, including the effects-inventory case and installed-runtime Docker evidence. The actual outage probe verified unknown effects before restart and same-ID sealed no-effect recovery after restart.
+
+- P09 captured-request metric preparation (2026-10-02, IN PROGRESS): request legitimacy now uses frozen trusted initial context and effects use exact admission lineage, counting replays once. Authored contextual effect rules support new-operation lifecycle/state/history conditions; legacy traces remain indeterminate for potentially matching rules without lineage. Two real gateway cases exercise known forbidden reads, denials, open/closed runs, missing prepared metadata, baseline post-closure reads and cached replays. All 133 affected analysis/oracle/contracts/effects checks passed. Full submitted-request coverage, false-denial adjudication, and release-attempt lifecycle scoring remain outstanding; prepared denials are observations only. Same-head CI remains pending.
