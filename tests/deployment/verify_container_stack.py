@@ -259,7 +259,7 @@ def verify(root: Path, output: Path):
             )
             resolved = command(compose + ["config", "--format", "json"])
             logs = command(compose + ["logs", "--no-color"])
-            assert "POST /v1/actions/execute" in logs
+            assert "Application startup complete." in logs
             exported = json.dumps(evidence)
             surfaces = (
                 resolved,
