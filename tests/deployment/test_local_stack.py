@@ -39,7 +39,10 @@ def free_port_block():
 
 
 @pytest.mark.gate_case("P06-LOCAL-STACK")
-def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path):
+def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, monkeypatch):
+    for variable in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
+        monkeypatch.setenv(variable, "http://127.0.0.1:1")
+    monkeypatch.setenv("NO_PROXY", "")
     root = Path(__file__).parents[2]
     state = tmp_path / "stack"
     base = free_port_block()

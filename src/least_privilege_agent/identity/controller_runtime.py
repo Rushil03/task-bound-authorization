@@ -139,7 +139,7 @@ def load_controller_runtime(config_path: Path, *, client=None, clock=None):
     )
     own_client = client is None
     if client is None:
-        client = httpx.Client(base_url=settings.tool_base_url, timeout=5)
+        client = httpx.Client(base_url=settings.tool_base_url, timeout=5, trust_env=False)
 
     def fetch_metadata(run_id, selection):
         result = client.post(

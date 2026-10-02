@@ -123,7 +123,7 @@ def load_gateway_runtime(config_path: Path):
         subject=settings.tool_subject,
         key=ServiceKey(settings.tool_gateway_key_id, gateway_secret),
     )
-    client = httpx.Client(base_url=settings.tool_base_url, timeout=5)
+    client = httpx.Client(base_url=settings.tool_base_url, timeout=5, trust_env=False)
     dispatcher = ToolDispatcher(control, ToolClient(client, issuer.issue, timeout_seconds=5))
     try:
         with control.transaction() as connection:
