@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-01. Current branch: `work/p06-tool-listener-boundaries`.
+Updated: 2026-10-01. Current branch: `work/p06-container-stack`.
 
 ## Current milestone
 
@@ -1459,3 +1459,7 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Internal-route correction (2026-10-01): gateway/controller HTTP clients no longer inherit ambient proxies. The existing live-stack case now injects an unusable proxy. Reverting the fix reproduced controller HTTP 503 during task creation; restoring it passed the four focused runtime/listener cases. This verifies explicit internal routing without another unit-test matrix.
 
 - Section transition (2026-10-01): PR #75 merged verified head `859afecfb25cfb4559620e236866944c666e299b` at `9586c8422882a857fa7f9940d7d20115c44af3ca` after CI #253 succeeded. P06/local-stack collected and passed one required live-listener case; the pinned test image passed 1,050 tests including that case. Artifact 11207964758 matched SHA-256 `907f8a15dffa96d7cc7f56a30a565c72f01590d8d895006957abcf85f5eba872` and passed ZIP integrity. Loopback service wiring is accepted as a component; full P06 remains IN_PROGRESS.
+
+- P06 container stack preparation (2026-10-01, IN PROGRESS): non-root provisioning now generates private service-specific mounts, three internal service networks, explicit interface bindings, two tool listener containers, and startup checks without published ports. Forty local deployment/verifier/bootstrap checks passed. A test-only Docker probe exercises the authenticated support flow from an agent-network container, HIGH approval/receipt binding, replay, direct network/DNS bypass, private paths, and actual service mount/security inspection. Docker is unavailable locally; actual execution and artifact review are pending CI. Provider/harness provisioning and full P06 remain outstanding.
+
+- Section transition (2026-10-01): PR #76 merged verified head `ad8279881b2082f21705a9bdc1025139743f3f5e` at `b1c445976be90ec719cf941cfa5efd74c31f2944` after CI #255 succeeded. P06/local-stack, tool-listeners, and gateway-readiness each passed their required case; the pinned test image passed 1,051 tests. Artifact 11208499188 matched SHA-256 `99ff81bba196a54fbf7803ef288c28ab48b175e3a6292be6b02ceefd995c26a6` and passed ZIP integrity. Listener/proxy separation is accepted as a component; full P06 remains IN_PROGRESS.
