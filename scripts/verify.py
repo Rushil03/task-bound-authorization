@@ -348,7 +348,7 @@ def run_offline(root, registry):
     selectors = [
         str(p) for name in ("harness", "analysis") if (p := root / "tests" / name).exists()
     ]
-    extra_code = 0
+    extra_code = int(any(gate["status"] != "PASS" for gate in gates.values()))
     if selectors:
         source_commit = git(root, "rev-parse", "HEAD")
         run_id = uuid4().hex

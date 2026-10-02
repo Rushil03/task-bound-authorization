@@ -364,6 +364,9 @@ def test_offline_graph_runs_shared_components_once_from_clean_checkout(miniature
         if index > 1:
             stage["requires"].append(f"P{index - 1:02}:full")
         config["phases"].setdefault(phase, {})["full"] = stage
+    config["phases"]["P01"]["contracts"]["commands"].append(
+        ["{python}", "-c", "from pathlib import Path; assert not Path('artifacts/fail').exists()"]
+    )
     registry = Registry.model_validate(config)
     assert offline_order(registry) == [("P01", "contracts")] + [
         (f"P{index:02}", "full") for index in range(1, 7)
@@ -372,6 +375,11 @@ def test_offline_graph_runs_shared_components_once_from_clean_checkout(miniature
     assert extra_code == 0 and all(result["status"] == "PASS" for result in results)
     assert len(list((root / "artifacts/verification").glob("*/*/*/gate.json"))) == 7
     compatible_evidence(root, results[-1], "P06", "full", dependency_manifest(root))
+    (root / "artifacts/fail").touch()
+    replay_results, replay_code = run_offline(root, registry)
+    # Old valid evidence can satisfy full gates, but cannot erase a fresh component failure.
+    assert all(result["status"] == "PASS" for result in replay_results)
+    assert replay_code == 1
     config["phases"]["P01"]["contracts"]["requires"] = ["P06:full"]
     with pytest.raises(GateError, match="cyclic"):
         offline_order(Registry.model_validate(config))
