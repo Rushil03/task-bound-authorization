@@ -198,6 +198,7 @@ cases:
     - tests/verification/test_gate_failures.py::test_completed_gateway_phase_and_future_phases
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[failure]
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[skip]
+    - tests/verification/test_gate_failures.py::test_full_isolation_rejects_missing_changed_incomplete_and_dirty_evidence
     - tests/verification/test_gate_failures.py::test_offline_graph_runs_shared_components_once_from_clean_checkout
     - tests/verification/test_gate_failures.py::test_timeout_is_failure_and_records_attempted_command
     - tests/verification/test_gate_failures.py::test_source_change_during_verification_fails
@@ -1343,6 +1344,31 @@ cases:
     expected_nodes:
     - tests/analysis/test_intervals.py::test_binomial_intervals_match_primary_formula_and_zero_success_bound
     - tests/analysis/test_intervals.py::test_empty_counts_remain_unmeasured_and_invalid_counts_fail
+  P06-NETWORK:
+    selectors:
+    - tests/deployment/test_container_manifest.py::test_container_manifest_has_private_service_specific_mounts
+    expected_nodes:
+    - tests/deployment/test_container_manifest.py::test_container_manifest_has_private_service_specific_mounts
+  P06-MOUNTS:
+    selectors:
+    - tests/deployment/test_container_manifest.py::test_container_manifest_has_private_service_specific_mounts
+    expected_nodes:
+    - tests/deployment/test_container_manifest.py::test_container_manifest_has_private_service_specific_mounts
+  P06-CREDENTIAL-BOUNDARIES:
+    selectors:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+    expected_nodes:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+  P06-SECRET-REDACTION:
+    selectors:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+    expected_nodes:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+  P06-CLEAN-CHECKOUT:
+    selectors:
+    - tests/unit/test_bootstrap.py::test_supported_runtime_and_core_dependencies_import
+    expected_nodes:
+    - tests/unit/test_bootstrap.py::test_supported_runtime_and_core_dependencies_import
   P06-CONTAINER-INPUTS:
     selectors:
     - tests/deployment/test_container_manifest.py
@@ -2637,12 +2663,15 @@ phases:
       required_artifacts: []
   P06:
     full:
-      implemented: false
+      implemented: true
       requires:
+      - P01:artifact-json
       - P02:full
       - P03:full
       - P04:full
       - P05:full
+      - P06:container-stack
+      - P06:gateway-readiness
       cases:
       - P06-CLEAN-CHECKOUT
       - P06-CREDENTIAL-BOUNDARIES
@@ -2650,8 +2679,12 @@ phases:
       - P06-NETWORK
       - P06-READINESS
       - P06-SECRET-REDACTION
-      commands: []
-      required_artifacts: []
+      commands:
+      - - '{python}'
+        - -m
+        - scripts.verify_isolation
+      required_artifacts:
+      - artifacts/container/stack-probe.json
     container-stack:
       implemented: true
       requires:

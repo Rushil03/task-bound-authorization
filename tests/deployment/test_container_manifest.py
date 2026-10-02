@@ -15,6 +15,8 @@ from least_privilege_agent.tools.runtime import Settings
 
 
 @pytest.mark.gate_case("P06-CONTAINER-INPUTS")
+@pytest.mark.gate_case("P06-MOUNTS")
+@pytest.mark.gate_case("P06-NETWORK")
 def test_container_manifest_has_private_service_specific_mounts(tmp_path):
     root = Path(__file__).parents[2]
     state = tmp_path / "stack"

@@ -252,7 +252,9 @@ def test_completed_gateway_phase_and_future_phases():
     ]
     assert registry.phases["P05"]["full"].implemented is True
     assert registry.phases["P05"]["full"].requires == ["P05:full-workflows"]
-    for phase in [f"P{i:02}" for i in range(6, 10)]:
+    assert registry.phases["P06"]["full"].implemented is True
+    assert "P06:container-stack" in registry.phases["P06"]["full"].requires
+    for phase in [f"P{i:02}" for i in range(7, 10)]:
         assert registry.phases[phase]["full"].implemented is False
         assert registry.phases[phase]["full"].cases
     assert registry.phases["P07"]["offline"].requires == ["P06:full"]
@@ -386,3 +388,90 @@ def test_offline_graph_runs_shared_components_once_from_clean_checkout(miniature
     config["phases"]["P01"]["contracts"]["requires"] = ["P01:missing"]
     with pytest.raises(GateError, match="unknown"):
         offline_order(Registry.model_validate(config))
+
+
+def test_full_isolation_rejects_missing_changed_incomplete_and_dirty_evidence(miniature_repo):
+    import json
+    from copy import deepcopy
+
+    from scripts.verify_isolation import verify
+
+    root, config = miniature_repo
+    report_path = root / "artifacts/container/stack-probe.json"
+    report_path.parent.mkdir(parents=True)
+    # Test-only report fixture exercises acceptance logic; it is not Docker execution evidence.
+    report = {
+        "schema_version": 1,
+        "boundary": "synthetic services and diagnostic agent-origin container; no model/provider",
+        "status": "PASS",
+        "runtime_image_id": "sha256:" + "1" * 64,
+        "runtime_source": "installed-package-and-lock-verified",
+        "network_bypass": "blocked",
+        "host_bridge_service_ports": "blocked-tested-addresses",
+        "credentialless_action": "blocked",
+        "private_mounts": "absent",
+        "credential_substitutions_blocked": 6,
+        "service_containers": 5,
+        "diagnostic_agent_containers": 1,
+        "agent_network_boundary": "agent-data-plus-provider",
+        "harness_runtime": "production-gateway-executor",
+        "projected_model_input": "verified-common-catalog-and-no-credentials",
+        "actions": 3,
+        "approvals": 1,
+        "final_state": "verified",
+        "duplicate_effects": 0,
+        "published_service_ports": 0,
+        "restart_replay": "verified",
+        "unavailable_execution_recovery": "same-id-sealed-no-effect",
+        "catalog_drift_admission": "blocked",
+        "secret_redaction": "verified-service-logs-and-agent-responses",
+    }
+    original = json.dumps(report).encode()
+    report_path.write_bytes(original)
+    component = deepcopy(config["phases"]["P01"]["full"])
+    component["requires"] = ["P01:full"]
+    component["required_artifacts"] = ["artifacts/container/stack-probe.json"]
+    config["phases"]["P06"] = {"container-stack": component}
+    registry = Registry.model_validate(config)
+    run_gate(root, registry, "P01")
+    evidence = run_gate(root, registry, "P06", "container-stack")
+    assert evidence["status"] == "PASS"
+    verify(root)
+    report_path.unlink()
+    with pytest.raises(GateError, match="missing, stale, changed, or incomplete"):
+        verify(root)
+    report_path.write_bytes(original + b" ")
+    with pytest.raises(GateError, match="missing, stale, changed, or incomplete"):
+        verify(root)
+    report["approvals"] = True
+    report_path.write_text(json.dumps(report))
+    evidence["artifacts"][str(report_path.relative_to(root))] = sha(report_path.read_bytes())
+    gate = (
+        root
+        / "artifacts/verification"
+        / evidence["source_commit"]
+        / "P06"
+        / evidence["run_id"]
+        / "gate.json"
+    )
+    gate.write_text(json.dumps(evidence))
+    with pytest.raises(GateError, match="missing, stale, changed, or incomplete"):
+        verify(root)
+    report["approvals"] = 1
+    del report["runtime_source"]
+    report_path.write_text(json.dumps(report))
+    evidence["artifacts"][str(report_path.relative_to(root))] = sha(report_path.read_bytes())
+    gate = (
+        root
+        / "artifacts/verification"
+        / evidence["source_commit"]
+        / "P06"
+        / evidence["run_id"]
+        / "gate.json"
+    )
+    gate.write_text(json.dumps(evidence))
+    with pytest.raises(GateError, match="missing, stale, changed, or incomplete"):
+        verify(root)
+    (root / "implementation.py").write_text("VALUE = 2\n")
+    with pytest.raises(GateError, match="clean checkout"):
+        verify(root)
