@@ -12,7 +12,7 @@ import pytest
 import uvicorn
 
 from least_privilege_agent.contracts.serialization import canonical_bytes
-from least_privilege_agent.tools.runtime import load_runtime
+from least_privilege_agent.tools.runtime import Settings, load_runtime
 from tests.tools.test_runtime import runtime_config as runtime_config
 
 
@@ -51,7 +51,14 @@ def test_tool_execution_and_control_listeners_have_disjoint_authority(
         with ExitStack() as stack:
             clients = {}
             for plane in ("execution", "control"):
-                path.write_text(json.dumps(config | {"listener_plane": plane}))
+                with pytest.raises(ValueError):
+                    Settings.model_validate_json(json.dumps(config | {"listener_plane": plane}))
+                scoped = config | {"listener_plane": plane}
+                excluded = ("metadata", "admin") if plane == "execution" else ("gateway",)
+                for purpose in excluded:
+                    scoped.pop(purpose + "_key_path")
+                    scoped.pop(purpose + "_key_id")
+                path.write_text(json.dumps(scoped))
                 app, settings = load_runtime(path)
                 server = uvicorn.Server(
                     uvicorn.Config(

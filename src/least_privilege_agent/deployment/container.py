@@ -47,6 +47,10 @@ def provision_container(root: Path, state_dir: Path) -> dict:
     container_configs = {}
     for name, config in configs.items():
         component = "tools" if name.startswith("tools-") else name
+        excluded = {"tools-execution": ("metadata", "admin"), "tools-control": ("gateway",)}
+        for purpose in excluded.get(name, ()):
+            config.pop(purpose + "_key_path")
+            config.pop(purpose + "_key_id")
         mounts = []
 
         def mount(source, target, *, writable=False, mounts=mounts):

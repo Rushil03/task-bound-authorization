@@ -106,20 +106,25 @@ class Credentials:
         self,
         *,
         issuer: str,
-        gateway: ServiceKey,
-        metadata: ServiceKey,
-        admin: ServiceKey,
+        gateway: ServiceKey | None = None,
+        metadata: ServiceKey | None = None,
+        admin: ServiceKey | None = None,
         clock=None,
     ):
         if not issuer or len(issuer) > 256:
             raise ValueError("an explicit service issuer is required")
-        if (
-            len({gateway.key_id, metadata.key_id, admin.key_id}) != 3
-            or len({gateway.secret, metadata.secret, admin.secret}) != 3
+        keys = {
+            audience: key
+            for audience, key in ((GATEWAY, gateway), (METADATA, metadata), (ADMIN, admin))
+            if key is not None
+        }
+        if not keys or (
+            len({key.key_id for key in keys.values()}) != len(keys)
+            or len({key.secret for key in keys.values()}) != len(keys)
         ):
-            raise ValueError("gateway, metadata and fixture-admin keys must be distinct")
+            raise ValueError("configured service keys must be nonempty and distinct")
         self.issuer = issuer
-        self.keys = {GATEWAY: gateway, METADATA: metadata, ADMIN: admin}
+        self.keys = keys
         self.clock = clock or (lambda: int(time.time()))
 
     def authenticate(self, token: str, audience: str) -> Claims:
