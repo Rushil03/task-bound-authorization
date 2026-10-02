@@ -110,7 +110,7 @@ class _ActionOrchestrator:
             return ActionResponse(
                 status="approval_required",
                 stage="admission",
-                tool_attempt_id=challenge.decision.tool_attempt_id,
+                tool_attempt_id=request_attempt,
                 operation_id=challenge.approval.operation_id,
                 decision_id=challenge.decision.decision_id,
                 approval_id=challenge.approval.approval_id,
@@ -146,7 +146,8 @@ class _ActionOrchestrator:
             )
         operation_id = admitted.record.intent.proposal.operation_id
         decision = admitted.record.decision
-        attempt_id = decision.tool_attempt_id
+        # Replay retains the original decision; this response belongs to the fresh transport.
+        attempt_id = request_attempt
         try:
             with self.control.transaction() as connection:
                 state = lookup_state_in(connection, operation_id)
@@ -193,7 +194,7 @@ class _ActionOrchestrator:
                 self.snapshot,
             )
             if not isinstance(authorized, AuthorizedRelease):
-                return authorized
+                return authorized.model_copy(update={"tool_attempt_id": request_attempt})
             response, _ = self._emit_result(
                 self.control,
                 self.credentials,
@@ -203,12 +204,12 @@ class _ActionOrchestrator:
                 self.risk_policy,
                 self.snapshot,
             )
-            return response
+            return response.model_copy(update={"tool_attempt_id": request_attempt})
         except InvalidAgentCredential:
             try:
                 return record_unreleased_result(
                     self.control, operation_id, now=self.credentials.clock()
-                )
+                ).model_copy(update={"tool_attempt_id": request_attempt})
             except (
                 AdmissionCorrupt,
                 ApprovalStateCorrupt,
