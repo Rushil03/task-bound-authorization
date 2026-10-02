@@ -15,6 +15,7 @@ class IsolationReport(BaseModel):
     schema_version: Literal[1]
     boundary: Literal["synthetic services and diagnostic agent-origin container; no model/provider"]
     status: Literal["PASS"]
+    runtime_source: Literal["installed-package-and-lock-verified"]
     runtime_image_id: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
     network_bypass: Literal["blocked"]
     host_bridge_service_ports: Literal["blocked-tested-addresses"]

@@ -1,12 +1,14 @@
 """Actual-container service and agent-origin probes; never run against production."""
 
 import argparse
+import hashlib
 import json
 import os
 import secrets
 import subprocess
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 
 import jwt
@@ -159,6 +161,7 @@ def verify(root: Path, output: Path):
                 project + "_provider",
             }
             for container in inspected:
+                assert container["Image"] == evidence["runtime_image_id"]
                 component = container["Config"]["Labels"]["com.docker.compose.service"]
                 destinations = {mount["Destination"] for mount in container["Mounts"]}
                 forbidden_keys = {
@@ -178,6 +181,36 @@ def verify(root: Path, output: Path):
                     for mount in container["Mounts"]
                     if mount["Type"] == "bind"
                 )
+            runtime = json.loads(
+                command(
+                    [
+                        "docker",
+                        "exec",
+                        boundary["Id"],
+                        "/opt/venv/bin/python",
+                        "-c",
+                        (root / "tests/deployment/probes/runtime_identity.py").read_text(),
+                    ],
+                    label="Installed runtime identity",
+                )
+            )
+            package = root / "src/least_privilege_agent"
+            expected_files = {
+                str(path.relative_to(package)): hashlib.sha256(path.read_bytes()).hexdigest()
+                for path in package.rglob("*")
+                if path.is_file() and "__pycache__" not in path.parts
+            }
+            assert runtime["files"] == expected_files
+            assert runtime["python"] == [3, 14, 7]
+            locked = {
+                item["name"]: item["version"]
+                for item in tomllib.loads((root / "uv.lock").read_text())["package"]
+            }
+            for name, version in runtime["distributions"].items():
+                normalized = name.lower().replace("_", "-").replace(".", "-")
+                assert locked.get(normalized) == version
+            assert not {"pytest", "ruff"}.intersection(runtime["distributions"])
+            evidence["runtime_source"] = "installed-package-and-lock-verified"
             credential = probe(
                 "control",
                 "controller",

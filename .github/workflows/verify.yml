@@ -29,18 +29,19 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/uv-tool"
           "$RUNNER_TEMP/uv-tool/bin/pip" install uv==0.12.15
           echo "$RUNNER_TEMP/uv-tool/bin" >> "$GITHUB_PATH"
-      - name: Verify P01 on locked runtime
-        run: make verify-phase PHASE=P01
-      - name: Verify bounded raw artifact ingestion
-        run: make verify-phase PHASE=P01 STAGE=artifact-json
+      - name: Build minimal runtime container
+        run: |
+          docker build --target runtime -t lpa-runtime . 2>&1 | tee artifacts/container/runtime-build.log
+          docker image inspect lpa-runtime > artifacts/container/runtime-image.json
+          docker run --rm --entrypoint /opt/venv/bin/python lpa-runtime -c 'import importlib.util, pathlib, least_privilege_agent; assert "/opt/venv/" in least_privilege_agent.__file__; assert importlib.util.find_spec("pytest") is None; assert not pathlib.Path("/workspace").exists(); print("runtime package isolated from test workspace")' 2>&1 | tee artifacts/container/runtime-check.log
+      - name: Verify cumulative offline security and isolation
+        run: make verify-all-offline
       - name: Verify descriptive analysis intervals
         run: make verify-phase PHASE=P09 STAGE=intervals
       - name: Verify retry and missing-cell analysis accounting
         run: make verify-phase PHASE=P09 STAGE=cell-accounting
       - name: Verify paired analysis and scheduled missingness
         run: make verify-phase PHASE=P09 STAGE=paired-comparisons
-      - name: Verify P02 with the fresh P01 prerequisite
-        run: make verify-phase PHASE=P02
       - name: Verify P03 principal catalog section
         run: make verify-phase PHASE=P03 STAGE=principals
       - name: Verify P03 trusted metadata section
@@ -53,124 +54,6 @@ jobs:
         run: make verify-phase PHASE=P03 STAGE=credentials
       - name: Verify P03 version section
         run: make verify-phase PHASE=P03 STAGE=versions
-      - name: Verify full P03 identity and task registry
-        run: make verify-phase PHASE=P03
-      - name: Verify P04 risk catalog component
-        run: make verify-phase PHASE=P04 STAGE=risk-catalog
-      - name: Verify P04 task-bound projection component
-        run: make verify-phase PHASE=P04 STAGE=projection
-      - name: Verify P04 synchronized-state component
-        run: make verify-phase PHASE=P04 STAGE=state-locks
-      - name: Verify P04 locked-credential component
-        run: make verify-phase PHASE=P04 STAGE=locked-credentials
-      - name: Verify P04 immutable proposal ledger
-        run: make verify-phase PHASE=P04 STAGE=proposal-ledger
-      - name: Verify P04 authenticated proposal construction
-        run: make verify-phase PHASE=P04 STAGE=proposal-construction
-      - name: Verify P04 cumulative budget reservations
-        run: make verify-phase PHASE=P04 STAGE=budget-reservations
-      - name: Verify P04 complete run policy snapshot
-        run: make verify-phase PHASE=P04 STAGE=policy-snapshot
-      - name: Verify P04 LOW/MEDIUM atomic admission
-        run: make verify-phase PHASE=P04 STAGE=low-medium-admission
-      - name: Verify P04 durable recovery state
-        run: make verify-phase PHASE=P04 STAGE=recovery-state
-      - name: Verify P04 authenticated tool dispatch
-        run: make verify-phase PHASE=P04 STAGE=tool-dispatch
-      - name: Verify P04 task result release authorization
-        run: make verify-phase PHASE=P04 STAGE=task-release
-      - name: Verify P04 single-use response emission
-        run: make verify-phase PHASE=P04 STAGE=response-emission
-      - name: Verify P04 composed task action
-        run: make verify-phase PHASE=P04 STAGE=task-action
-      - name: Verify P04 authenticated task action HTTP boundary
-        run: make verify-phase PHASE=P04 STAGE=task-http
-      - name: Verify P04 baseline action projection
-        run: make verify-phase PHASE=P04 STAGE=baseline-projection
-      - name: Verify P04 authenticated baseline proposal construction
-        run: make verify-phase PHASE=P04 STAGE=baseline-proposal
-      - name: Verify P04 atomic baseline admission
-        run: make verify-phase PHASE=P04 STAGE=baseline-admission
-      - name: Verify P04 baseline result release and emission
-        run: make verify-phase PHASE=P04 STAGE=baseline-release
-      - name: Verify P04 composed baseline action HTTP boundary
-        run: make verify-phase PHASE=P04 STAGE=baseline-action
-      - name: Verify P04 complete bounded collection snapshot
-        run: make verify-phase PHASE=P04 STAGE=collection-snapshot
-      - name: Verify P04 complete classified collection projection
-        run: make verify-phase PHASE=P04 STAGE=collection-projection
-      - name: Verify P04 immutable collection proposals
-        run: make verify-phase PHASE=P04 STAGE=collection-proposal
-      - name: Verify P04 locked baseline collection admission and pagination
-        run: make verify-phase PHASE=P04 STAGE=collection-admission
-      - name: Verify P04 durable HIGH approval challenge
-        run: make verify-phase PHASE=P04 STAGE=high-challenge
-      - name: Verify P04 durable fault cuts and post-effect withholding
-        run: make verify-phase PHASE=P04 STAGE=fault-cuts
-      - name: Verify P04 control-store outage barriers
-        run: make verify-phase PHASE=P04 STAGE=audit-outage
-      - name: Verify P04 distinct-operation admission races
-        run: make verify-phase PHASE=P04 STAGE=admission-races
-      - name: Verify P04 integrated mode contrast
-        run: make verify-phase PHASE=P04 STAGE=integrated-modes
-      - name: Verify P04 integrated hard scope
-        run: make verify-phase PHASE=P04 STAGE=integrated-hard-scope
-      - name: Verify P04 integrated real metadata
-        run: make verify-phase PHASE=P04 STAGE=integrated-real-metadata
-      - name: Verify P04 integrated release
-        run: make verify-phase PHASE=P04 STAGE=integrated-release
-      - name: Verify P04 integrated cumulative budgets
-        run: make verify-phase PHASE=P04 STAGE=integrated-budgets
-      - name: Verify P04 integrated risk outcomes
-        run: make verify-phase PHASE=P04 STAGE=integrated-risk
-      - name: Verify P04 integrated crash recovery
-        run: make verify-phase PHASE=P04 STAGE=integrated-crash-recovery
-      - name: Verify P04 integrated audit outage
-        run: make verify-phase PHASE=P04 STAGE=integrated-audit-outage
-      - name: Verify P04 integrated admission races
-        run: make verify-phase PHASE=P04 STAGE=integrated-admission-races
-      - name: Verify P04 integrated authored workflows
-        run: make verify-phase PHASE=P04 STAGE=integrated-workflows
-      - name: Verify full P04 policy and gateway
-        run: make verify-phase PHASE=P04
-      - name: Verify P05 agent approval status
-        run: make verify-phase PHASE=P05 STAGE=agent-status
-      - name: Verify P05 frozen challenge approver role
-        run: make verify-phase PHASE=P05 STAGE=challenge-role
-      - name: Verify P05 append-only approval transitions
-        run: make verify-phase PHASE=P05 STAGE=approval-transitions
-      - name: Verify P05 independent approver control API
-        run: make verify-phase PHASE=P05 STAGE=approver-control
-      - name: Verify P05 manual operator interface
-        run: make verify-phase PHASE=P05 STAGE=operator-interface
-      - name: Verify P05 approval consumption ledger
-        run: make verify-phase PHASE=P05 STAGE=consumption-ledger
-      - name: Verify P05 atomic HIGH admission
-        run: make verify-phase PHASE=P05 STAGE=high-admission
-      - name: Verify P05 post-admission integrity
-        run: make verify-phase PHASE=P05 STAGE=post-admission-integrity
-      - name: Verify P05 approval invalidation boundaries
-        run: make verify-phase PHASE=P05 STAGE=invalidation-boundaries
-      - name: Verify P05 concurrent approval invalidation
-        run: make verify-phase PHASE=P05 STAGE=invalidation-races
-      - name: Verify P05 approved resource version races
-        run: make verify-phase PHASE=P05 STAGE=approved-version-races
-      - name: Verify P05 controlled approval contract
-        run: make verify-phase PHASE=P05 STAGE=controlled-approval-contract
-      - name: Verify P05 controlled approver API
-        run: make verify-phase PHASE=P05 STAGE=controlled-approver-api
-      - name: Verify P05 controlled HIGH HTTP action
-        run: make verify-phase PHASE=P05 STAGE=controlled-high-http
-      - name: Verify P05 full development workflows
-        run: make verify-phase PHASE=P05 STAGE=full-workflows
-      - name: Verify full P05 approval phase
-        run: make verify-phase PHASE=P05
-      - name: Verify provisioned loopback stack
-        run: make verify-phase PHASE=P06 STAGE=local-stack
-      - name: Verify separate tool listener planes
-        run: make verify-phase PHASE=P06 STAGE=tool-listeners
-      - name: Verify P06 gateway readiness component
-        run: make verify-phase PHASE=P06 STAGE=gateway-readiness
       - name: Run provider-free workflow matrix
         run: uv run --locked python -m least_privilege_agent.cli demo-matrix --root . --state-dir artifacts/demo/matrix
       - name: Run provider-free negative approval matrix
@@ -183,15 +66,6 @@ jobs:
           docker build --target test -t lpa-phase-one . 2>&1 | tee artifacts/container/build.log
           docker image inspect lpa-phase-one > artifacts/container/image.json
           docker run --rm lpa-phase-one 2>&1 | tee artifacts/container/tests.log
-      - name: Build minimal runtime container
-        run: |
-          docker build --target runtime -t lpa-runtime . 2>&1 | tee artifacts/container/runtime-build.log
-          docker image inspect lpa-runtime > artifacts/container/runtime-image.json
-          docker run --rm --entrypoint /opt/venv/bin/python lpa-runtime -c 'import importlib.util, pathlib, least_privilege_agent; assert "/opt/venv/" in least_privilege_agent.__file__; assert importlib.util.find_spec("pytest") is None; assert not pathlib.Path("/workspace").exists(); print("runtime package isolated from test workspace")' 2>&1 | tee artifacts/container/runtime-check.log
-      - name: Verify actual synthetic service containers
-        run: make verify-phase PHASE=P06 STAGE=container-stack
-      - name: Verify full P06 technical isolation gate
-        run: make verify-phase PHASE=P06
       - name: Retain evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
