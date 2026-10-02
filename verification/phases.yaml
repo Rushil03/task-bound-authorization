@@ -1395,6 +1395,11 @@ cases:
     - tests/deployment/test_request_inventory.py
     expected_nodes:
     - tests/deployment/test_request_inventory.py::test_private_inventory_keeps_missing_attempts_and_checksum_custody
+  P07-EFFECTS-INVENTORY:
+    selectors:
+    - tests/deployment/test_effects_inventory.py
+    expected_nodes:
+    - tests/deployment/test_effects_inventory.py::test_consistent_effects_export_keeps_withheld_receipts_and_real_disclosures
   P06-CONTAINER-INPUTS:
     selectors:
     - tests/deployment/test_container_manifest.py
@@ -2838,6 +2843,22 @@ phases:
         - check
         - src/least_privilege_agent/harness/request_inventory.py
         - tests/deployment/test_request_inventory.py
+      required_artifacts: []
+    effects-inventory:
+      implemented: true
+      requires:
+      - P07:request-inventory
+      cases:
+      - P07-EFFECTS-INVENTORY
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness/effects_inventory.py
+        - src/least_privilege_agent/harness/request_inventory.py
+        - tests/deployment/test_effects_inventory.py
+        - tests/deployment/verify_container_stack.py
       required_artifacts: []
     full:
       implemented: false

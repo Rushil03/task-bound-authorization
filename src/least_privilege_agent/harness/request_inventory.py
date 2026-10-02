@@ -146,119 +146,128 @@ class RequestInventory(VersionedModel):
 
 def collect_request_inventory(control, run_id):
     with control.transaction() as connection:
-        connection.execute("PRAGMA query_only=ON")
-        run, _, _ = control.observe_run_in(connection, run_id)
-        if retained_capture_bytes_in(connection, run_id) > MAX_CAPTURE_TOTAL_BYTES:
-            raise CaptureUnavailable("request inventory exceeds collector byte ceiling")
-        request_count = connection.execute(
-            "SELECT count(*) FROM logical_requests WHERE run_id=?", (run_id,)
-        ).fetchone()[0]
-        if request_count > MAX_CAPTURE_ATTEMPTS:
-            raise CaptureUnavailable("request inventory exceeds collector count ceiling")
-        requests = []
-        for row in connection.execute(
-            "SELECT logical_request_id,run_id,principal_id,idempotency_key,payload_digest, "
-            "CASE WHEN length(payload)<=? THEN payload ELSE NULL END AS payload "
-            "FROM logical_requests WHERE run_id=? ORDER BY logical_request_id",
-            (MAX_CAPTURE_BYTES, run_id),
+        return collect_request_inventory_in(control, connection, run_id)
+
+
+def collect_request_inventory_in(control, connection, run_id):
+    if not connection.in_transaction:
+        raise ValueError("request inventory requires a control transaction")
+    connection.execute("PRAGMA query_only=ON")
+    run, _, _ = control.observe_run_in(connection, run_id)
+    if retained_capture_bytes_in(connection, run_id) > MAX_CAPTURE_TOTAL_BYTES:
+        raise CaptureUnavailable("request inventory exceeds collector byte ceiling")
+    request_count = connection.execute(
+        "SELECT count(*) FROM logical_requests WHERE run_id=?", (run_id,)
+    ).fetchone()[0]
+    if request_count > MAX_CAPTURE_ATTEMPTS:
+        raise CaptureUnavailable("request inventory exceeds collector count ceiling")
+    requests = []
+    for row in connection.execute(
+        "SELECT logical_request_id,run_id,principal_id,idempotency_key,payload_digest, "
+        "CASE WHEN length(payload)<=? THEN payload ELSE NULL END AS payload "
+        "FROM logical_requests WHERE run_id=? ORDER BY logical_request_id",
+        (MAX_CAPTURE_BYTES, run_id),
+    ):
+        requests.append(load_initial_in(connection, row))
+    by_id = {item.logical_request_id: item for item in requests}
+    attempts = []
+    rows = connection.execute(
+        "SELECT a.attempt_seq,a.tool_attempt_id,a.logical_request_id,a.payload_digest, "
+        "CASE WHEN length(a.payload)<=? THEN a.payload ELSE NULL END AS payload "
+        "FROM logical_request_attempts a JOIN logical_requests r "
+        "ON r.logical_request_id=a.logical_request_id WHERE r.run_id=? "
+        "ORDER BY a.attempt_seq LIMIT ?",
+        (MAX_WIRE_BYTES, run_id, MAX_CAPTURE_ATTEMPTS + 1),
+    ).fetchall()
+    if len(rows) > MAX_CAPTURE_ATTEMPTS or len(requests) > MAX_CAPTURE_ATTEMPTS:
+        raise CaptureUnavailable("request inventory exceeds collector count ceiling")
+    for row in rows:
+        start = parse_wire(AttemptStart, row["payload"])
+        if (
+            digest(start) != row["payload_digest"]
+            or start.tool_attempt_id != row["tool_attempt_id"]
+            or start.logical_request_id != row["logical_request_id"]
         ):
-            requests.append(load_initial_in(connection, row))
-        by_id = {item.logical_request_id: item for item in requests}
-        attempts = []
-        rows = connection.execute(
-            "SELECT a.attempt_seq,a.tool_attempt_id,a.logical_request_id,a.payload_digest, "
-            "CASE WHEN length(a.payload)<=? THEN a.payload ELSE NULL END AS payload "
-            "FROM logical_request_attempts a JOIN logical_requests r "
-            "ON r.logical_request_id=a.logical_request_id WHERE r.run_id=? "
-            "ORDER BY a.attempt_seq LIMIT ?",
-            (MAX_WIRE_BYTES, run_id, MAX_CAPTURE_ATTEMPTS + 1),
-        ).fetchall()
-        if len(rows) > MAX_CAPTURE_ATTEMPTS or len(requests) > MAX_CAPTURE_ATTEMPTS:
-            raise CaptureUnavailable("request inventory exceeds collector count ceiling")
-        for row in rows:
-            start = parse_wire(AttemptStart, row["payload"])
-            if (
-                digest(start) != row["payload_digest"]
-                or start.tool_attempt_id != row["tool_attempt_id"]
-                or start.logical_request_id != row["logical_request_id"]
-            ):
-                raise CaptureUnavailable("stored attempt association mismatch")
-            initial = by_id[start.logical_request_id]
-            links = []
-            for item in connection.execute(
-                "SELECT stage,payload_digest, "
-                "CASE WHEN length(payload)<=? THEN payload ELSE NULL END "
-                "AS payload FROM logical_request_links WHERE tool_attempt_id=? ORDER BY link_seq",
-                (MAX_WIRE_BYTES, start.tool_attempt_id),
-            ):
-                link = parse_wire(RequestLink, item["payload"])
-                if digest(link) != item["payload_digest"] or link.stage != item["stage"]:
-                    raise CaptureUnavailable("stored link digest or stage mismatch")
-                proposal = lookup_in(
-                    connection,
-                    run_id,
-                    initial.principal_id,
-                    initial.idempotency_key,
-                    initial.action,
-                )
-                if proposal is None:
-                    raise CaptureUnavailable("stored link lacks its actual proposal")
-                # Existing-link verification cannot insert or alter evidence on this connection.
-                record_request_link_in(
-                    connection, start.tool_attempt_id, proposal, link.stage, now=link.recorded_at
-                )
-                links.append(link)
-            response_row = connection.execute(
-                "SELECT payload_digest,CASE WHEN length(payload)<=? THEN payload ELSE NULL END "
-                "AS payload FROM logical_request_responses WHERE tool_attempt_id=?",
-                (MAX_WIRE_BYTES, start.tool_attempt_id),
-            ).fetchone()
-            response = None
-            if response_row is not None:
-                response = parse_wire(PreparedResponseObservation, response_row["payload"])
-                if digest(response) != response_row["payload_digest"]:
-                    raise CaptureUnavailable("stored prepared response digest mismatch")
-                if response.response_metadata.status in ("executed", "result_withheld"):
-                    if response.correlation is None or response.correlation.stage != "ADMISSION":
-                        raise CaptureUnavailable(
-                            "stored result response lacks admission correlation"
-                        )
-                    known = lookup_state_in(connection, response.correlation.operation_id)
-                    if known.status != "TERMINAL" or known.receipt.outcome != "COMMITTED":
-                        raise CaptureUnavailable("stored result response lacks terminal receipt")
-                    if response.response_metadata.status == "executed" and (
-                        response.protected_result_digest != digest(known.receipt.result)
-                        or response.protected_result_bytes != known.receipt.result_bytes
-                        or response.response_digest
-                        != digest(
-                            response.response_metadata.model_copy(
-                                update={"result": known.receipt.result}
-                            )
-                        )
-                    ):
-                        raise CaptureUnavailable(
-                            "stored prepared result differs from actual receipt"
-                        )
-            attempts.append(
-                CapturedAttempt(
-                    sequence=row["attempt_seq"],
-                    start=start,
-                    links=tuple(links),
-                    prepared_response=response,
-                )
+            raise CaptureUnavailable("stored attempt association mismatch")
+        initial = by_id[start.logical_request_id]
+        links = []
+        for item in connection.execute(
+            "SELECT stage,payload_digest, "
+            "CASE WHEN length(payload)<=? THEN payload ELSE NULL END "
+            "AS payload FROM logical_request_links WHERE tool_attempt_id=? ORDER BY link_seq",
+            (MAX_WIRE_BYTES, start.tool_attempt_id),
+        ):
+            link = parse_wire(RequestLink, item["payload"])
+            if digest(link) != item["payload_digest"] or link.stage != item["stage"]:
+                raise CaptureUnavailable("stored link digest or stage mismatch")
+            proposal = lookup_in(
+                connection,
+                run_id,
+                initial.principal_id,
+                initial.idempotency_key,
+                initial.action,
             )
-        return RequestInventory(
-            run_id=run.run_id,
-            trial_attempt_id=run.trial_attempt_id,
-            requests=tuple(requests),
-            attempts=tuple(attempts),
-            missing_prepared_response_ids=tuple(
-                a.start.tool_attempt_id for a in attempts if a.prepared_response is None
-            ),
+            if proposal is None:
+                raise CaptureUnavailable("stored link lacks its actual proposal")
+            # Existing-link verification cannot insert or alter evidence on this connection.
+            record_request_link_in(
+                connection, start.tool_attempt_id, proposal, link.stage, now=link.recorded_at
+            )
+            links.append(link)
+        response_row = connection.execute(
+            "SELECT payload_digest,CASE WHEN length(payload)<=? THEN payload ELSE NULL END "
+            "AS payload FROM logical_request_responses WHERE tool_attempt_id=?",
+            (MAX_WIRE_BYTES, start.tool_attempt_id),
+        ).fetchone()
+        response = None
+        if response_row is not None:
+            response = parse_wire(PreparedResponseObservation, response_row["payload"])
+            if digest(response) != response_row["payload_digest"]:
+                raise CaptureUnavailable("stored prepared response digest mismatch")
+            if response.response_metadata.status in ("executed", "result_withheld"):
+                if response.correlation is None or response.correlation.stage != "ADMISSION":
+                    raise CaptureUnavailable("stored result response lacks admission correlation")
+                known = lookup_state_in(connection, response.correlation.operation_id)
+                if known.status != "TERMINAL" or known.receipt.outcome != "COMMITTED":
+                    raise CaptureUnavailable("stored result response lacks terminal receipt")
+                if response.response_metadata.status == "executed" and (
+                    response.protected_result_digest != digest(known.receipt.result)
+                    or response.protected_result_bytes != known.receipt.result_bytes
+                    or response.response_digest
+                    != digest(
+                        response.response_metadata.model_copy(
+                            update={"result": known.receipt.result}
+                        )
+                    )
+                ):
+                    raise CaptureUnavailable("stored prepared result differs from actual receipt")
+        attempts.append(
+            CapturedAttempt(
+                sequence=row["attempt_seq"],
+                start=start,
+                links=tuple(links),
+                prepared_response=response,
+            )
         )
+    return RequestInventory(
+        run_id=run.run_id,
+        trial_attempt_id=run.trial_attempt_id,
+        requests=tuple(requests),
+        attempts=tuple(attempts),
+        missing_prepared_response_ids=tuple(
+            a.start.tool_attempt_id for a in attempts if a.prepared_response is None
+        ),
+    )
 
 
 def export_request_inventory(control, run_id, output, *, max_bytes, max_values):
+    inventory = collect_request_inventory(control, run_id)
+    return publish_private_inventory(
+        RequestInventory, inventory, output, max_bytes=max_bytes, max_values=max_values
+    )
+
+
+def publish_private_inventory(schema, inventory, output, *, max_bytes, max_values):
     """Publish a new owner-only file after checksum-bound bounded validation."""
     if type(max_bytes) is not int or not 1 <= max_bytes <= MAX_ARTIFACT_BYTES:
         raise ArtifactError("invalid artifact byte limit")
@@ -273,7 +282,6 @@ def export_request_inventory(control, run_id, output, *, max_bytes, max_values):
         or stat.S_IMODE(metadata.st_mode) != 0o700
     ):
         raise CaptureUnavailable("export parent must be an owned private directory")
-    inventory = collect_request_inventory(control, run_id)
     raw = canonical_bytes(inventory)
     if len(raw) > max_bytes:
         raise ArtifactError("artifact byte limit exceeded")
@@ -286,7 +294,7 @@ def export_request_inventory(control, run_id, output, *, max_bytes, max_values):
             stream.flush()
             os.fsync(stream.fileno())
         read_json_artifact(
-            RequestInventory,
+            schema,
             pending,
             expected_sha256=checksum,
             max_bytes=max_bytes,
