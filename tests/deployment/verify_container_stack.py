@@ -26,7 +26,7 @@ def verify(root: Path, output: Path):
         "status": "RUNNING",
     }
 
-    def command(args, *, payload=None, timeout=120):
+    def command(args, *, payload=None, timeout=120, label="Docker command"):
         result = subprocess.run(
             args,
             input=json.dumps(payload) if payload is not None else None,
@@ -37,7 +37,7 @@ def verify(root: Path, output: Path):
         )
         if result.returncode:
             # Never echo stdin, tokens, service output, or exception representations into artifacts.
-            raise RuntimeError(f"container verification command exited {result.returncode}")
+            raise RuntimeError(f"{label} exited {result.returncode}")
         return result.stdout
 
     def probe(network, code, payload):
@@ -66,6 +66,7 @@ def verify(root: Path, output: Path):
                     (Path(__file__).parent / "probes" / f"{code}.py").read_text(),
                 ],
                 payload=payload,
+                label=f"{network}/{code} probe",
             )
         )
 
@@ -95,8 +96,11 @@ def verify(root: Path, output: Path):
             )
 
         try:
-            command(compose + ["config", "--quiet"])
-            command(compose + ["up", "--detach", "--wait", "--wait-timeout", "90"])
+            command(compose + ["config", "--quiet"], label="Compose configuration")
+            command(
+                compose + ["up", "--detach", "--wait", "--wait-timeout", "90"],
+                label="Compose startup",
+            )
             evidence["runtime_image_id"] = command(
                 ["docker", "image", "inspect", "lpa-runtime", "--format", "{{.Id}}"]
             ).strip()
