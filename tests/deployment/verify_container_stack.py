@@ -16,6 +16,7 @@ import jwt
 from least_privilege_agent.deployment.container import provision_container
 from least_privilege_agent.gateway.approval_state import current_approval_in
 from least_privilege_agent.gateway.recovery_state import lookup_state_in
+from least_privilege_agent.harness.effects_inventory import collect_effects_inventory
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.tools.database import Database
 from least_privilege_agent.tools.engine import Engine
@@ -340,6 +341,12 @@ def verify(root: Path, output: Path):
             with ControlStore(state / "control/control.sqlite").transaction() as connection:
                 assert lookup_state_in(connection, interrupted_id).status == "UNKNOWN"
             assert business.snapshot_hash("local-run") == before
+            interrupted_inventory = collect_effects_inventory(
+                ControlStore(state / "control/control.sqlite"), business, "local-run"
+            )
+            assert interrupted_id in interrupted_inventory.unknown_effect_operations
+            assert interrupted_id in interrupted_inventory.unreconciled_operations
+            assert not interrupted_inventory.effects_complete
             probe("agent_data", "readiness", {"expected": 503})
             blocked = probe("agent_data", "action", interrupted_payload | {"key": "during-outage"})
             assert blocked["code"] == 503 and blocked["body"]["status"] == "unavailable"
@@ -361,6 +368,17 @@ def verify(root: Path, output: Path):
             assert settled.status == "TERMINAL" and settled.receipt.outcome == "FAILED_NO_EFFECT"
             assert not settled.receipt.effects and settled.receipt.result is None
             assert business.snapshot_hash("local-run") == before
+            recovered_inventory = collect_effects_inventory(
+                ControlStore(state / "control/control.sqlite"), business, "local-run"
+            )
+            collected = next(
+                op
+                for op in recovered_inventory.operations
+                if op.intent.proposal.operation_id == interrupted_id
+            )
+            assert collected.receipt == settled.receipt and collected.receipt_source == "BOTH"
+            assert interrupted_id not in recovered_inventory.unknown_effect_operations
+            assert interrupted_id not in recovered_inventory.unreconciled_operations
             evidence.update(
                 status="PASS",
                 service_containers=5,

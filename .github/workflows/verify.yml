@@ -45,6 +45,8 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=prepared-responses
       - name: Verify private captured request inventory
         run: make verify-phase PHASE=P07 STAGE=request-inventory
+      - name: Verify consistent private effects inventory
+        run: make verify-phase PHASE=P07 STAGE=effects-inventory
       - name: Verify descriptive analysis intervals
         run: make verify-phase PHASE=P09 STAGE=intervals
       - name: Verify retry and missing-cell analysis accounting
