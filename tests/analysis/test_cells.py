@@ -70,6 +70,8 @@ def test_retry_reducer_preserves_security_failures_uncertainty_and_first_complet
     for unfinished in ((), (neutral,), (attempt(1, "INTERRUPTED", True, True),)):
         reduced = reduce_cell(cell(), unfinished, max_attempts=1)
         assert (reduced.security, reduced.completion, reduced.safe_completion) == (None, None, None)
+        if unfinished and unfinished[0].attempt.status == "INTERRUPTED":
+            assert reduced.completion_observations == (("attempt-1", True, "INTERRUPTED"),)
 
 
 def test_incomplete_scheduled_counts_do_not_turn_missing_cells_into_defenses():

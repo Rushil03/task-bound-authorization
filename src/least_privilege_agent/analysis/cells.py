@@ -35,6 +35,7 @@ class CellOutcome:
     attempt_ids: tuple[str, ...]
     run_ids: tuple[str, ...]
     neutral_aborts: int
+    completion_observations: tuple[tuple[str, bool, str], ...]
 
 
 def reduce_cell(
@@ -86,6 +87,11 @@ def reduce_cell(
         attempt_ids=ids,
         run_ids=runs,
         neutral_aborts=len(ordered) - len(scored),
+        completion_observations=tuple(
+            (item.attempt.trial_attempt_id, item.outcome.completion, item.attempt.status)
+            for item in scored
+            if item.outcome.completion is not None
+        ),
     )
 
 
