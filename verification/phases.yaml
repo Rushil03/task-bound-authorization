@@ -1369,6 +1369,13 @@ cases:
     - tests/unit/test_bootstrap.py::test_supported_runtime_and_core_dependencies_import
     expected_nodes:
     - tests/unit/test_bootstrap.py::test_supported_runtime_and_core_dependencies_import
+  P07-INITIAL-REQUESTS:
+    selectors:
+    - tests/gateway/test_request_capture.py
+    - tests/deployment/test_local_stack.py
+    expected_nodes:
+    - tests/gateway/test_request_capture.py::test_initial_observation_is_immutable_and_failed_capture_blocks_dispatch
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
   P06-CONTAINER-INPUTS:
     selectors:
     - tests/deployment/test_container_manifest.py
@@ -2753,6 +2760,21 @@ phases:
         - tests/gateway/test_gateway_runtime.py
       required_artifacts: []
   P07:
+    initial-requests:
+      implemented: true
+      requires:
+      - P06:full
+      cases:
+      - P07-INITIAL-REQUESTS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/request_capture.py
+        - tests/gateway/test_request_capture.py
+        - tests/deployment/test_local_stack.py
+      required_artifacts: []
     full:
       implemented: false
       requires:

@@ -1,6 +1,7 @@
 """Compose mode-specific admission with common recovery and protected response gates."""
 
 import sqlite3
+from collections.abc import Callable
 from uuid import uuid4
 
 from least_privilege_agent.contracts.actions import Action
@@ -26,6 +27,7 @@ from least_privilege_agent.gateway.release import (
     emit_task_result,
     record_unreleased_result,
 )
+from least_privilege_agent.gateway.request_capture import CaptureUnavailable, capture_request
 from least_privilege_agent.gateway.tool_dispatch import ToolDispatcher
 from least_privilege_agent.identity.credentials import AgentCredentials, InvalidAgentCredential
 from least_privilege_agent.identity.store import ControlStore
@@ -71,9 +73,75 @@ class _ActionOrchestrator:
         action: Action,
         *,
         max_result_bytes: PositiveCount,
+        readiness: Callable[[], bool] | None = None,
+    ) -> ActionResponse:
+        request_attempt = _new_id()
+        try:
+            claims = self.authenticate(token)
+            compatible = capture_request(
+                self.control,
+                self.business,
+                self.credentials,
+                claims,
+                idempotency_key,
+                action,
+                max_result_bytes,
+                request_attempt,
+            )
+        except InvalidAgentCredential:
+            return ActionResponse(
+                status="invalid_credential",
+                stage="admission",
+                tool_attempt_id=request_attempt,
+            )
+        except ProposalConflict:
+            return ActionResponse(
+                status="conflict",
+                stage="admission",
+                tool_attempt_id=request_attempt,
+            )
+        except CaptureUnavailable, ValueError, RuntimeError, sqlite3.Error:
+            return ActionResponse(
+                status="unavailable",
+                stage="admission",
+                tool_attempt_id=request_attempt,
+            )
+        if not compatible:
+            return ActionResponse(
+                status="conflict",
+                stage="admission",
+                tool_attempt_id=request_attempt,
+            )
+        if readiness is not None:
+            try:
+                available = readiness()
+            except Exception:
+                available = False
+            if not available:
+                return ActionResponse(
+                    status="unavailable",
+                    stage="admission",
+                    tool_attempt_id=request_attempt,
+                )
+        return self._execute_action(
+            token,
+            idempotency_key,
+            action,
+            max_result_bytes=max_result_bytes,
+            tool_attempt_id=request_attempt,
+        )
+
+    def _execute_action(
+        self,
+        token: str,
+        idempotency_key: Identifier,
+        action: Action,
+        *,
+        max_result_bytes: PositiveCount,
+        tool_attempt_id: Identifier,
     ) -> ActionResponse:
         """Return only a result that passed a fresh release and emission check."""
-        request_attempt = _new_id()
+        request_attempt = tool_attempt_id
         prepared = None
         try:
             prepared = self._prepare(
@@ -246,8 +314,8 @@ class TaskActionOrchestrator(_ActionOrchestrator):
     _authorize_release = staticmethod(authorize_task_release)
     _emit_result = staticmethod(emit_task_result)
 
-    def authenticate(self, token: str) -> None:
-        self.credentials.authenticate_task(token)
+    def authenticate(self, token: str):
+        return self.credentials.authenticate_task(token)
 
     def approval_status(self, token: str, approval_id: Identifier) -> str | None:
         claims = self.credentials.authenticate_task(token)

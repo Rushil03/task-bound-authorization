@@ -102,8 +102,6 @@ def create_app(
             return _error("invalid_credential")
         except sqlite3.Error, RuntimeError:
             return _error("unavailable")
-        if not await ready_now():
-            return _error("unavailable")
         keys = request.headers.getlist("idempotency-key")
         try:
             if len(keys) != 1:
@@ -137,6 +135,7 @@ def create_app(
             idempotency_key,
             action,
             max_result_bytes=per_operation_result_bytes,
+            readiness=readiness,
         )
         return _response(result)
 

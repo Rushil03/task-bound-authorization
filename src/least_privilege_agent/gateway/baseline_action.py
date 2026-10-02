@@ -14,5 +14,5 @@ class BaselineActionOrchestrator(_ActionOrchestrator):
     _authorize_release = staticmethod(authorize_baseline_release)
     _emit_result = staticmethod(emit_baseline_result)
 
-    def authenticate(self, token: str) -> None:
-        self.credentials.authenticate_baseline(token)
+    def authenticate(self, token: str):
+        return self.credentials.authenticate_baseline(token)

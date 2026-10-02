@@ -13,8 +13,10 @@ import jwt
 import pytest
 
 from least_privilege_agent.contracts.actions import ACTION_ADAPTER
+from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
 from least_privilege_agent.deployment.local import provision_local
 from least_privilege_agent.gateway.approval_state import current_approval_in
+from least_privilege_agent.gateway.request_capture import AttemptStart, load_initial_in
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.tools.database import Database
 from least_privilege_agent.tools.engine import Engine
@@ -39,6 +41,7 @@ def free_port_block():
 
 
 @pytest.mark.gate_case("P06-LOCAL-STACK")
+@pytest.mark.gate_case("P07-INITIAL-REQUESTS")
 @pytest.mark.gate_case("P06-CREDENTIAL-BOUNDARIES")
 @pytest.mark.gate_case("P06-SECRET-REDACTION")
 def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, monkeypatch):
@@ -160,6 +163,32 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         reviewer = token("approver", "lpa-approver", "local-reviewer", role="support_supervisor")
         business = Database(state / "business.sqlite")
         initial = business.snapshot("local-run")
+        outside = {
+            "tool": "hr",
+            "action": "read_payroll",
+            "resource": "payroll:001",
+            "parameters": {"fields": ["amount_minor"]},
+        }
+        denied = post(base, "/v1/actions/execute", agent, outside, **{"Idempotency-Key": "outside"})
+        assert denied.status_code == 403 and denied.json()["operation_id"] is None
+        assert business.snapshot("local-run") == initial
+        with ControlStore(state / "control.sqlite").transaction() as connection:
+            row = connection.execute(
+                "SELECT * FROM logical_requests WHERE idempotency_key='outside'"
+            ).fetchone()
+            original = load_initial_in(connection, row)
+            assert original.action == parse_wire(ACTION_ADAPTER, canonical_bytes(outside))
+            assert original.pre_state.complete and original.prior_operations_complete
+            assert not original.prior_operations
+            assert connection.execute("SELECT count(*) FROM proposals").fetchone()[0] == 0
+        conflicting = post(
+            base,
+            "/v1/actions/execute",
+            agent,
+            actions[0]["action"],
+            **{"Idempotency-Key": "outside"},
+        )
+        assert conflicting.status_code == 409
         for index, request in enumerate(actions):
             headers = {"Idempotency-Key": f"socket-action-{index}"}
             before = business.snapshot_hash("local-run")
@@ -207,6 +236,45 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             replay = post(base, "/v1/actions/execute", agent, request["action"], **headers)
             assert replay.status_code == 200, replay.text
             assert business.snapshot_hash("local-run") == after
+            with ControlStore(state / "control.sqlite").transaction() as connection:
+                row = connection.execute(
+                    "SELECT * FROM logical_requests WHERE idempotency_key=?",
+                    (f"socket-action-{index}",),
+                ).fetchone()
+                frozen = load_initial_in(connection, row)
+                attempts = connection.execute(
+                    "SELECT * FROM logical_request_attempts WHERE logical_request_id=?",
+                    (frozen.logical_request_id,),
+                ).fetchall()
+                starts = [parse_wire(AttemptStart, item["payload"]) for item in attempts]
+                assert len(starts) == (3 if index == 2 else 2)
+                assert {start.tool_attempt_id for start in starts}.issuperset(
+                    {
+                        result.json()["tool_attempt_id"],
+                        replay.json()["tool_attempt_id"],
+                    }
+                )
+                assert all(start.binding_matches for start in starts)
+                assert frozen.action == parse_wire(
+                    ACTION_ADAPTER, canonical_bytes(request["action"])
+                )
+                assert frozen.lifecycle == "ACTIVE"
+                if index == 2:
+                    assert len(frozen.prior_operations) == 2
+                    assert frozen.prior_operations_complete
+        with ControlStore(state / "control.sqlite").transaction() as connection:
+            row = connection.execute(
+                "SELECT * FROM logical_requests WHERE idempotency_key='outside'"
+            ).fetchone()
+            assert load_initial_in(connection, row) == original
+            starts = connection.execute(
+                "SELECT payload FROM logical_request_attempts WHERE logical_request_id=?",
+                (original.logical_request_id,),
+            ).fetchall()
+            assert sorted(parse_wire(AttemptStart, row[0]).binding_matches for row in starts) == [
+                False,
+                True,
+            ]
         from least_privilege_agent.harness.runtime import load_harness, model_input
 
         credential_path = tmp_path / "agent.token"

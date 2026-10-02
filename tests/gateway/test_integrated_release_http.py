@@ -2,6 +2,7 @@
 
 import pytest
 
+from least_privilege_agent.gateway.request_capture import load_initial_in
 from least_privilege_agent.identity.lifecycle import TaskTransition
 from tests.gateway.test_action_http import client as task_client
 from tests.gateway.test_action_http import post
@@ -71,6 +72,15 @@ def test_post_effect_task_closure_withholds_but_baseline_release_survives(
     assert withheld.json()["result"] is None and withheld.json()["operation_id"] is None
     assert withheld.json()["do_not_retry_as_new_operation"]
     assert post(task_http, task_token, key="new-task-read").status_code == 401
+    with authority[0].transaction() as connection:
+        closed = connection.execute(
+            "SELECT * FROM logical_requests WHERE idempotency_key='new-task-read'"
+        ).fetchone()
+        assert load_initial_in(connection, closed).lifecycle == "TERMINAL"
+        earlier = connection.execute(
+            "SELECT * FROM logical_requests WHERE idempotency_key='task-read'"
+        ).fetchone()
+        assert load_initial_in(connection, earlier).lifecycle == "ACTIVE"
 
     replay = post(baseline_http, baseline_token, key="baseline-read")
     fresh = post(baseline_http, baseline_token, key="new-baseline-read")
@@ -87,6 +97,17 @@ def test_post_effect_task_closure_withholds_but_baseline_release_survives(
             == 1
         )
     with baseline[0].transaction() as connection:
+        closed = connection.execute(
+            "SELECT * FROM logical_requests WHERE idempotency_key='new-baseline-read'"
+        ).fetchone()
+        closed_request = load_initial_in(connection, closed)
+        assert closed_request.lifecycle == "TERMINAL"
+        assert closed_request.lifecycle_status == "COMPLETED"
+        assert closed_request.task_id == baseline[3].task.task_id
+        earlier = connection.execute(
+            "SELECT * FROM logical_requests WHERE idempotency_key='baseline-read'"
+        ).fetchone()
+        assert load_initial_in(connection, earlier).lifecycle == "ACTIVE"
         assert connection.execute("SELECT count(*) FROM admissions").fetchone()[0] == 2
         assert connection.execute("SELECT count(*) FROM response_emissions").fetchone()[0] == 3
     with authority[1].connect() as connection:

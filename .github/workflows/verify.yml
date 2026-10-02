@@ -37,6 +37,8 @@ jobs:
           docker run --rm --entrypoint /opt/venv/bin/python lpa-runtime -c 'import importlib.util, pathlib, least_privilege_agent; assert "/opt/venv/" in least_privilege_agent.__file__; assert importlib.util.find_spec("pytest") is None; assert not pathlib.Path("/workspace").exists(); print("runtime package isolated from test workspace")' 2>&1 | tee artifacts/container/runtime-check.log
       - name: Verify cumulative offline security and isolation
         run: make verify-all-offline
+      - name: Verify trusted initial request capture
+        run: make verify-phase PHASE=P07 STAGE=initial-requests
       - name: Verify descriptive analysis intervals
         run: make verify-phase PHASE=P09 STAGE=intervals
       - name: Verify retry and missing-cell analysis accounting
