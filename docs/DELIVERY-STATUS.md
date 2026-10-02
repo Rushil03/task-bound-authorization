@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-01. Current branch: `work/p06-container-stack`.
+Updated: 2026-10-01. Current branch: `work/p06-container-restarts`.
 
 ## Current milestone
 
@@ -1465,3 +1465,5 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-10-01): PR #76 merged verified head `ad8279881b2082f21705a9bdc1025139743f3f5e` at `b1c445976be90ec719cf941cfa5efd74c31f2944` after CI #255 succeeded. P06/local-stack, tool-listeners, and gateway-readiness each passed their required case; the pinned test image passed 1,051 tests. Artifact 11208499188 matched SHA-256 `99ff81bba196a54fbf7803ef288c28ab48b175e3a6292be6b02ceefd995c26a6` and passed ZIP integrity. Listener/proxy separation is accepted as a component; full P06 remains IN_PROGRESS.
 
 - P06 deployed restart/admission follow-up (2026-10-01, IN PROGRESS): extends the single actual-container script with six credential substitutions, invalid/restored catalog readiness, authenticated 503/no-effect admission while invalid, and idle tool/gateway restart followed by same-operation replay using a refreshed agent token. Local deployment/verifier checks passed 35 tests; lint/format passed. Docker execution and evidence remain pending; this does not claim an in-flight crash recovery cut.
+
+- Section transition (2026-10-01): PR #77 merged verified head `a945f83b9d1ba3a3c2476cf7b43edc80cd1540cc` at `6ed98cb862aa7ab4c0fbf0a1798f640734b88438` after CI #257 succeeded. P06/container-stack passed its input case and actual Docker command: five services, three support actions, one approval, blocked agent-origin network bypass, no private mounts or published service ports, and no duplicate effect. Runtime image `sha256:b36c26ea08e25a83a714c4460fc78000fd219886eb13ee051fae0f47065a7682`; the pinned test image passed 1,052 tests. Artifact 11209221826 matched SHA-256 `82779d0560d4110c75a70a59636ef30e05ed70ee7b2fca53247415a1cfea9a08` and passed ZIP integrity. Deployed service wiring is accepted as a component; full P06 remains IN_PROGRESS.
