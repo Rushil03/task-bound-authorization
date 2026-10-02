@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import secrets
+import shutil
 import subprocess
 import tempfile
 import time
@@ -379,6 +380,71 @@ def verify(root: Path, output: Path):
             assert collected.receipt == settled.receipt and collected.receipt_source == "BOTH"
             assert interrupted_id not in recovered_inventory.unknown_effect_operations
             assert interrupted_id not in recovered_inventory.unreconciled_operations
+            from least_privilege_agent.contracts.serialization import parse_wire
+            from least_privilege_agent.harness.command_inventory import collect_host_run_commands
+            from least_privilege_agent.harness.runtime import ToolCommand
+            from least_privilege_agent.harness.submissions import HostLedger, submit_host_command
+
+            host_private = state / "host-evidence"
+            host_private.mkdir(mode=0o700)
+            ledger = HostLedger(host_private)
+            control_store = ControlStore(state / "control/control.sqlite")
+            worker = [
+                shutil.which("docker"),
+                "exec",
+                "-i",
+                agent_container,
+                "/opt/venv/bin/python",
+                "-m",
+                "least_privilege_agent.cli",
+                "harness-worker",
+                "--config",
+                "/runtime/harness.json",
+            ]
+            submitted_command = parse_wire(
+                ToolCommand,
+                json.dumps(
+                    {
+                        "idempotency_key": "container-action-0",
+                        "action": actions[0]["action"],
+                    }
+                ),
+            )
+            host_observed, host_reply = submit_host_command(
+                control_store,
+                ledger,
+                "local-run",
+                submitted_command,
+                worker_argv=worker,
+                controller_actor="local-controller",
+                deadline_seconds=30,
+            )
+            assert host_observed.status == "OBSERVED" and host_reply.body.status == "executed"
+            host_capture = collect_host_run_commands(control_store, business, ledger, "local-run")
+            assert host_capture.matched_gateway_attempt_ids == (host_observed.tool_attempt_id,)
+            assert (
+                host_capture.unmatched_gateway_attempt_ids
+                and not host_capture.closed_capture_coverage
+            )
+            host_missing, missing_reply = submit_host_command(
+                control_store,
+                ledger,
+                "local-run",
+                submitted_command,
+                worker_argv=worker,
+                controller_actor="local-controller",
+                deadline_seconds=30,
+                max_worker_bytes=128,
+            )
+            assert host_missing.status == "UNCERTAIN" and missing_reply is None
+            host_capture = collect_host_run_commands(
+                control_store, business, HostLedger(host_private), "local-run"
+            )
+            assert host_capture.unmatched_submission_ids == (host_missing.submission_id,)
+            boundary_after = json.loads(command(["docker", "inspect", agent_container]))[0]
+            assert len(boundary_after["Mounts"]) == 3
+            assert all(str(host_private) != mount["Source"] for mount in boundary_after["Mounts"])
+            assert business.snapshot_hash("local-run") == before
             evidence.update(
                 status="PASS",
                 service_containers=5,
