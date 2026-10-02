@@ -16,7 +16,7 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 | P06 Isolation | IN_PROGRESS | Actual service probes accepted; full isolation and clean-checkout acceptance remain |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
-| P09 Analysis and report | IN_PROGRESS | Intervals and cell accounting accepted; paired comparisons in review; request metrics and real P08 artifacts remain |
+| P09 Analysis and report | IN_PROGRESS | Intervals and cell accounting accepted; paired comparisons accepted; request metrics and real P08 artifacts remain |
 
 ## P01 work items
 
@@ -1481,3 +1481,5 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - P06 deployed secret inspection (2026-10-01, IN PROGRESS): the existing actual-container probe now uses eight distinctive random test-only key markers and privately checks them plus issued bearer tokens against agent responses, Compose/container configuration, service logs with a startup positive control, and the exported summary. Local deployment/verifier checks pass 35 cases; actual Docker execution remains pending CI. Future provider prompt/transcript redaction is outside this component.
 
 - Redaction probe correction (2026-10-01): the first Docker run correctly rejected an invalid log positive control: service CLI intentionally disables access logging, so no action access line exists. The probe now requires a real service startup entry and retains the actual HTTP response checks. No log configuration is weakened; final Docker evidence remains pending.
+
+- Accepted follow-ups (2026-10-01): PR #81 merged head `12c001822aa0dfaaf35473859b5fbc011eb389d3` at `8504e359d0ac23d7b0fcb5e0cff513bab16fb0e5` after CI #266 passed; artifact 11210163787 matched SHA-256 `bab1659dce2cc1f3f5f259808e10a1f744c8e1a497c77618ab63b25d5673a957`. PR #82 merged head `672f21133683235b5d36acc744c3f296d5f4fe24` at `3ff937014e3121abc00016c1f62fc5cfdcce6347` after CI #267 passed; artifact 11209802763 matched SHA-256 `71077ad56872a9ed30e7a2db3875da2dd407eac7fdfea24b04a814727579b61b`. Both archives passed integrity and actual Docker probes. Fresh replay transport IDs and the three paired-comparison goldens are accepted components; full P06/P09 remain incomplete.
