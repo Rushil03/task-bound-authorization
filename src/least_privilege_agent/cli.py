@@ -65,7 +65,12 @@ def main():
                 result = execute_command(settings, command)
                 sys.stdout.buffer.write(canonical_bytes(result) + b"\n")
                 sys.stdout.buffer.flush()
-                if args.command == "harness-action":
+                if args.command == "harness-action" or result["body"]["status"] in {
+                    "outcome_unknown",
+                    "result_withheld",
+                    "unavailable",
+                    "invalid_credential",
+                }:
                     return
             if args.command == "harness-action":
                 raise HarnessError("one tool command is required")
