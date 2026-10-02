@@ -4,7 +4,7 @@ Updated: 2026-10-01. Active work and acceptance evidence are recorded below.
 
 ## Current milestone
 
-P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR #74 accepted the full P05 gate: 22 required cases and 102 passing executions, including all eight development workflows in three modes, approval denial paths, and required races. P06 is IN_PROGRESS: runtime image minimization and gateway readiness are merged; local stack provisioning is the current slice. Container network, mount, and credential isolation remain unaccepted. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR #74 accepted the full P05 gate: 22 required cases and 102 passing executions, including all eight development workflows in three modes, approval denial paths, and required races. P06 is IN_PROGRESS: local provisioning and actual container network, mount, credential, catalog-readiness, and idle-restart probes are accepted components. Full agent/provider isolation, in-flight crash cuts, redaction, and independent clean-checkout acceptance remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -13,10 +13,10 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
 | P05 Approval | DONE | PR #74 full-phase acceptance; 22 cases and 102 passing executions |
-| P06 Isolation | IN_PROGRESS | Image/readiness components merged; provisioning and actual-container probes remain |
+| P06 Isolation | IN_PROGRESS | Actual service probes accepted; full isolation and clean-checkout acceptance remain |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
-| P09 Analysis and report | IN_PROGRESS | Interval primitives in review; metrics/pairing goldens and real P08 artifacts remain |
+| P09 Analysis and report | IN_PROGRESS | Intervals and cell accounting accepted; paired comparisons in review; request metrics and real P08 artifacts remain |
 
 ## P01 work items
 
@@ -1475,3 +1475,5 @@ The acceptance commit changes only this ledger and remains outside the tested be
 
 - Section transition (2026-10-01): PR #79 merged verified head `5db55f2c5d2ef21c6a1fd8f3b2fb9230c02fb940` at `090e195b5cceb70f38328eb717802c300aae809a` after CI #262 succeeded. P09/intervals passed both required goldens; existing actual-container verification remained PASS and the pinned test image passed 1,054 tests. Artifact 11210210650 matched SHA-256 `9409a3c1b71d17bd2a9ba6f26d70519b05bbd14510ac5e5aecbde3f69add58ee` and passed ZIP integrity. Descriptive intervals are accepted as an offline component; no measured experiment or complete P09 report is claimed.
 - P09 paired-comparison preparation (2026-10-01, IN PROGRESS): the candidate comparison now accepts explicit frozen scenario/repetition declarations, compares TASK_BOUND minus STATIC_ROLE only on metric-determinate matched blocks, weights scenarios equally, and resamples pairs within scenario. Missing blocks are counted against the declared schedule; a scenario with no pairs makes the aggregate unmeasured rather than changing weights. Duplicate/cross-version/shared-attempt inputs fail. Three compact hand-calculated goldens pass locally. The plan now explicitly requires trusted action/operation lineage before request-level UAER can be calculated; the current minimal Trace does not provide it. Full analysis-offline and P09 remain incomplete.
+
+- Section transition (2026-10-01): PR #80 merged verified head `1249f24bda5038392709a105b6af85568b1c751b` at `5e33c9d4f92698e45f229712123a86de94ea8c8f` after CI #264 succeeded. P09/cell-accounting passed its three goldens and actual Docker probes remained passing. Artifact 11210461096 matched SHA-256 `ac92d0fe457b744ac7154e1057e9cbddff9477b4182493dcbce4b6e9a7c9458e` and passed ZIP integrity. Full P09 remains IN_PROGRESS.
