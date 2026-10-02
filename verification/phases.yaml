@@ -1390,6 +1390,11 @@ cases:
     expected_nodes:
     - tests/gateway/test_request_capture.py::test_failed_response_capture_preserves_effect_and_same_operation_recovery
     - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+  P07-REQUEST-INVENTORY:
+    selectors:
+    - tests/deployment/test_request_inventory.py
+    expected_nodes:
+    - tests/deployment/test_request_inventory.py::test_private_inventory_keeps_missing_attempts_and_checksum_custody
   P06-CONTAINER-INPUTS:
     selectors:
     - tests/deployment/test_container_manifest.py
@@ -2819,6 +2824,20 @@ phases:
         - src/least_privilege_agent/gateway/request_outcomes.py
         - tests/gateway/test_request_capture.py
         - tests/deployment/test_local_stack.py
+      required_artifacts: []
+    request-inventory:
+      implemented: true
+      requires:
+      - P07:prepared-responses
+      cases:
+      - P07-REQUEST-INVENTORY
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness/request_inventory.py
+        - tests/deployment/test_request_inventory.py
       required_artifacts: []
     full:
       implemented: false
