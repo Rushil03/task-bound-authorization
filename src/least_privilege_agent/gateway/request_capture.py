@@ -149,7 +149,7 @@ def capture_request(control, business, credentials, claims, key, action, limit, 
     with control.transaction() as connection:
         with business.transaction() as business_connection:
             now = TypeAdapter(Epoch).validate_python(credentials.clock(), strict=True)
-            run, _, run_state = control.observe_run_in(connection, claims.run_id)
+            run, assignment, run_state = control.observe_run_in(connection, claims.run_id)
             if (
                 claims.sub != run.agent_id
                 or claims.user_id != run.user_id
@@ -158,7 +158,7 @@ def capture_request(control, business, credentials, claims, key, action, limit, 
             ):
                 raise InvalidAgentCredential("observation credential differs from registered run")
             task_id = claims.task_id if isinstance(claims, TaskClaims) else None
-            if task_id is not None:
+            if isinstance(claims, TaskClaims):
                 bundle, lifecycle_run, lifecycle_task = control.current_task_in(
                     connection, task_id, now=now
                 )
@@ -190,8 +190,22 @@ def capture_request(control, business, credentials, claims, key, action, limit, 
                     or claims.run_epoch > run_state.run_epoch
                 ):
                     raise InvalidAgentCredential("observation credential differs from baseline run")
-                active = run_state.active
-                lifecycle_status = "RUN_ACTIVE" if active else "RUN_STOPPED"
+                assigned = control.task_for_assignment_in(connection, assignment)
+                task_id = assigned.task.task_id
+                bundle, lifecycle_run, lifecycle_task = control.current_task_in(
+                    connection, task_id, now=now
+                )
+                if (
+                    bundle != assigned
+                    or bundle.task.run_id != run.run_id
+                    or bundle.task.configuration != run.configuration
+                    or lifecycle_run.run_id != run.run_id
+                    or lifecycle_task.run_id != run.run_id
+                    or lifecycle_task.task_id != task_id
+                ):
+                    raise CaptureUnavailable("baseline observation task differs from assigned run")
+                active = run_state.active and lifecycle_task.status == "ACTIVE"
+                lifecycle_status = lifecycle_task.status
             row = connection.execute(
                 "SELECT logical_request_id,run_id,principal_id,idempotency_key,payload_digest, "
                 "CASE WHEN length(payload)<=? THEN payload ELSE NULL END AS payload "

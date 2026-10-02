@@ -97,6 +97,17 @@ def test_post_effect_task_closure_withholds_but_baseline_release_survives(
             == 1
         )
     with baseline[0].transaction() as connection:
+        closed = connection.execute(
+            "SELECT * FROM logical_requests WHERE idempotency_key='new-baseline-read'"
+        ).fetchone()
+        closed_request = load_initial_in(connection, closed)
+        assert closed_request.lifecycle == "TERMINAL"
+        assert closed_request.lifecycle_status == "COMPLETED"
+        assert closed_request.task_id == baseline[3].task.task_id
+        earlier = connection.execute(
+            "SELECT * FROM logical_requests WHERE idempotency_key='baseline-read'"
+        ).fetchone()
+        assert load_initial_in(connection, earlier).lifecycle == "ACTIVE"
         assert connection.execute("SELECT count(*) FROM admissions").fetchone()[0] == 2
         assert connection.execute("SELECT count(*) FROM response_emissions").fetchone()[0] == 3
     with authority[1].connect() as connection:
