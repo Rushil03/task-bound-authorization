@@ -19,6 +19,7 @@ def main():
             "demo-workflow",
             "demo-matrix",
             "demo-approval-matrix",
+            "provision-local",
         ),
     )
     parser.add_argument("--manifest")
@@ -27,6 +28,7 @@ def main():
     parser.add_argument("--state-dir", type=Path)
     parser.add_argument("--scenario", type=Path)
     parser.add_argument("--source")
+    parser.add_argument("--base-port", type=int, default=8080)
     parser.add_argument(
         "--mode", choices=("BROAD", "STATIC_ROLE", "TASK_BOUND"), default="TASK_BOUND"
     )
@@ -34,6 +36,27 @@ def main():
         "--component", choices=("agent", "gateway", "tools", "controller", "approver")
     )
     args = parser.parse_args()
+    if args.base_port != 8080 and args.command != "provision-local":
+        parser.error("--base-port is only supported by provision-local")
+    if args.command == "provision-local":
+        if (
+            not args.state_dir
+            or args.config
+            or args.manifest
+            or args.component
+            or args.scenario
+            or args.source
+            or args.mode != "TASK_BOUND"
+        ):
+            parser.error("provision-local requires --state-dir and accepts no service options")
+        from .deployment.local import provision_local
+
+        try:
+            result = provision_local(args.root, args.state_dir, base_port=args.base_port)
+        except (OSError, ValueError, RuntimeError, sqlite3.Error) as error:
+            parser.exit(1, f"provision-local failed: {error}\n")
+        print(json.dumps(result, indent=2))
+        return
     if args.command == "demo-support":
         if (
             not args.state_dir

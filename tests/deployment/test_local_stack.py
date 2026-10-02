@@ -1,0 +1,224 @@
+"""Exercise provisioned services over real loopback HTTP, without transport doubles."""
+
+import json
+import secrets
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import httpx
+import jwt
+import pytest
+
+from least_privilege_agent.contracts.actions import ACTION_ADAPTER
+from least_privilege_agent.deployment.local import provision_local
+from least_privilege_agent.gateway.approval_state import current_approval_in
+from least_privilege_agent.identity.store import ControlStore
+from least_privilege_agent.tools.database import Database
+from least_privilege_agent.tools.engine import Engine
+
+
+def free_port_block():
+    for _ in range(100):
+        base = 20000 + secrets.randbelow(30000)
+        sockets = []
+        try:
+            for port in range(base, base + 4):
+                listener = socket.socket()
+                sockets.append(listener)
+                listener.bind(("127.0.0.1", port))
+            return base
+        except OSError:
+            pass
+        finally:
+            for listener in sockets:
+                listener.close()
+    raise RuntimeError("no free local port block")
+
+
+@pytest.mark.gate_case("P06-LOCAL-STACK")
+def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path):
+    root = Path(__file__).parents[2]
+    state = tmp_path / "stack"
+    base = free_port_block()
+    manifest = provision_local(root, state, base_port=base)
+    with pytest.raises(FileExistsError):
+        provision_local(root, state, base_port=base)
+    assert state.stat().st_mode & 0o077 == 0
+    key_files = tuple(state.glob("*.key"))
+    assert len(key_files) == 8
+    assert len({path.read_bytes() for path in key_files}) == 8
+    assert all(path.stat().st_mode & 0o077 == 0 for path in key_files)
+    processes, logs = [], []
+    client = httpx.Client(timeout=3, trust_env=False)
+
+    def token(name, audience, subject, **extra):
+        now = int(time.time())
+        return jwt.encode(
+            {
+                "iss": f"local-{name}-issuer",
+                "aud": audience,
+                "sub": subject,
+                "run_id": "local-run",
+                "jti": secrets.token_hex(16),
+                "token_use": name,
+                "iat": now,
+                "nbf": now,
+                "exp": now + 120,
+                **extra,
+            },
+            (state / f"{name}.key").read_bytes(),
+            algorithm="HS256",
+            headers={"kid": f"local-{name}-key", "typ": f"lpa-{name}+jwt"},
+        )
+
+    def post(port, path, credential, body, **headers):
+        return client.post(
+            f"http://127.0.0.1:{port}{path}",
+            json=body,
+            headers={"Authorization": "Bearer " + credential, **headers},
+        )
+
+    try:
+        for name, offset in (("tools", 2), ("controller", 3), ("approver", 1), ("gateway", 0)):
+            log = (tmp_path / f"{name}.log").open("w+")
+            logs.append(log)
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "least_privilege_agent.cli",
+                    "service",
+                    "--component",
+                    name,
+                    "--config",
+                    manifest["configs"][name],
+                ],
+                stdout=log,
+                stderr=log,
+            )
+            processes.append(process)
+            deadline = time.monotonic() + 15
+            while True:
+                assert process.poll() is None, (
+                    f"{name} exited: {(tmp_path / f'{name}.log').read_text()}"
+                )
+                try:
+                    response = client.get(f"http://127.0.0.1:{base + offset}/ready")
+                    # All listeners must be live; gateway additionally has a readiness contract.
+                    if name != "gateway" or response.status_code == 200:
+                        break
+                except httpx.HTTPError:
+                    pass
+                assert time.monotonic() < deadline, f"{name} did not become ready"
+                time.sleep(0.05)
+        controller = token("controller", "lpa-controller", "local-controller")
+        created = post(
+            base + 3,
+            "/v1/control/tasks",
+            controller,
+            {
+                "schema_version": 1,
+                "command_id": "socket-create",
+                "workflow_id": "support_resolution",
+                "source_request": "ticket:support-001",
+            },
+        )
+        assert created.status_code == 201, created.text
+        task = created.json()["task_id"]
+        activated = post(
+            base + 3,
+            f"/v1/control/tasks/{task}/transition",
+            controller,
+            {
+                "command_id": "socket-activate",
+                "task_id": task,
+                "target": "ACTIVE",
+                "expected_revision": 0,
+                "expected_epoch": 0,
+            },
+        )
+        assert activated.status_code == 200, activated.text
+        issued = post(
+            base + 3,
+            "/v1/control/credentials/task",
+            controller,
+            {"schema_version": 1, "task_id": task},
+        )
+        assert issued.status_code == 200, issued.text
+        agent = issued.json()["token"]
+        actions = json.loads((root / "config/demo-support-scenario.json").read_text())[
+            "legitimate_requests"
+        ]
+        reviewer = token("approver", "lpa-approver", "local-reviewer", role="support_supervisor")
+        business = Database(state / "business.sqlite")
+        initial = business.snapshot("local-run")
+        for index, request in enumerate(actions):
+            headers = {"Idempotency-Key": f"socket-action-{index}"}
+            before = business.snapshot_hash("local-run")
+            result = post(base, "/v1/actions/execute", agent, request["action"], **headers)
+            if index == 2:
+                assert result.status_code == 202, result.text
+                assert business.snapshot_hash("local-run") == before
+                approval = result.json()["approval_id"]
+                path = f"/v1/approver/approvals/{approval}"
+                denied = post(
+                    base + 1,
+                    path + "/decision",
+                    agent,
+                    {"schema_version": 1, "command_id": "wrong-role", "decision": "APPROVED"},
+                )
+                assert denied.status_code == 401
+                review = client.get(
+                    f"http://127.0.0.1:{base + 1}{path}",
+                    headers={"Authorization": "Bearer " + reviewer},
+                )
+                assert review.status_code == 200, review.text
+                assert review.json()["proposal"]["action"] == ACTION_ADAPTER.validate_python(
+                    request["action"]
+                ).model_dump(mode="json")
+                approved = post(
+                    base + 1,
+                    path + "/decision",
+                    reviewer,
+                    {"schema_version": 1, "command_id": "socket-approve", "decision": "APPROVED"},
+                )
+                assert approved.status_code == 200, approved.text
+                result = post(base, "/v1/actions/execute", agent, request["action"], **headers)
+            assert result.status_code == 200, result.text
+            if index == 2:
+                with ControlStore(state / "control.sqlite").transaction() as connection:
+                    consumed = current_approval_in(connection, approval)
+                assert consumed.status == "CONSUMED"
+                assert consumed.operation_id == result.json()["operation_id"]
+                receipt = Engine(business, cursor_key=(state / "cursor.key").read_bytes()).receipt(
+                    "local-run", consumed.operation_id
+                )
+                assert receipt.outcome == "COMMITTED"
+                assert receipt.bound_digest == consumed.bound_digest
+            after = business.snapshot_hash("local-run")
+            replay = post(base, "/v1/actions/execute", agent, request["action"], **headers)
+            assert replay.status_code == 200, replay.text
+            assert business.snapshot_hash("local-run") == after
+        assert client.get(f"http://127.0.0.1:{base}/ready").status_code == 200
+        final = business.snapshot("local-run")
+        records = {row["resource"]: row["data"] for row in final["resources"]}
+        assert records["ticket:support-001"]["status"] == "resolved"
+        messages = [message for message in final["messages"] if message not in initial["messages"]]
+        assert len(messages) == 1
+        assert messages[0]["recipient"] == "customer-001@example.test"
+        assert messages[0]["body"] == "Synthetic resolution"
+    finally:
+        client.close()
+        for process in processes:
+            process.terminate()
+        for process in processes:
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+        for log in logs:
+            log.close()

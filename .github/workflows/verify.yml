@@ -157,6 +157,8 @@ jobs:
         run: make verify-phase PHASE=P05 STAGE=full-workflows
       - name: Verify full P05 approval phase
         run: make verify-phase PHASE=P05
+      - name: Verify provisioned loopback stack
+        run: make verify-phase PHASE=P06 STAGE=local-stack
       - name: Verify P06 gateway readiness component
         run: make verify-phase PHASE=P06 STAGE=gateway-readiness
       - name: Run provider-free workflow matrix
