@@ -26,9 +26,17 @@ def test_container_manifest_has_private_service_specific_mounts(tmp_path):
         "approver",
         "tools-execution",
         "tools-control",
+        "agent-origin",
     }
-    assert set(compose["networks"]) == {"agent_data", "tool_data", "control"}
-    assert all(network["internal"] for network in compose["networks"].values())
+    assert set(compose["networks"]) == {"agent_data", "tool_data", "control", "provider"}
+    assert all(
+        compose["networks"][name]["internal"] for name in ("agent_data", "tool_data", "control")
+    )
+    assert compose["networks"]["provider"]["internal"] is False
+    boundary = compose["services"]["agent-origin"]
+    assert boundary["profiles"] == ["diagnostic"]
+    assert set(boundary["networks"]) == {"agent_data", "provider"}
+    assert "volumes" not in boundary and "environment" not in boundary and "ports" not in boundary
     expected_keys = {
         "gateway": {"task.key", "baseline.key", "gateway.key"},
         "controller": {"task.key", "baseline.key", "controller.key", "metadata.key"},
@@ -44,6 +52,8 @@ def test_container_manifest_has_private_service_specific_mounts(tmp_path):
         "tools-control": Settings,
     }
     for name, service in compose["services"].items():
+        if name == "agent-origin":
+            continue
         config_path = Path(manifest["configs"][name])
         settings = parse_wire(models[name], config_path.read_bytes())
         config = json.loads(config_path.read_bytes())

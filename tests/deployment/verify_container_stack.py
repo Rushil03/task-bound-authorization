@@ -43,31 +43,47 @@ def verify(root: Path, output: Path):
     agent_responses = []
     secret_material = set()
 
+    agent_container = None
+
     def probe(network, code, payload):
+        code_text = (Path(__file__).parent / "probes" / f"{code}.py").read_text()
+        if network == "agent_data":
+            assert agent_container is not None
+            args = [
+                "docker",
+                "exec",
+                "-i",
+                agent_container,
+                "/opt/venv/bin/python",
+                "-c",
+                code_text,
+            ]
+        else:
+            args = [
+                "docker",
+                "run",
+                "--rm",
+                "-i",
+                "--network",
+                project + "_" + network,
+                "--user",
+                f"{os.getuid()}:{os.getgid()}",
+                "--read-only",
+                "--cap-drop",
+                "ALL",
+                "--security-opt",
+                "no-new-privileges:true",
+                "--tmpfs",
+                "/tmp",
+                "--entrypoint",
+                "/opt/venv/bin/python",
+                "lpa-runtime",
+                "-c",
+                code_text,
+            ]
         result = json.loads(
             command(
-                [
-                    "docker",
-                    "run",
-                    "--rm",
-                    "-i",
-                    "--network",
-                    project + "_" + network,
-                    "--user",
-                    f"{os.getuid()}:{os.getgid()}",
-                    "--read-only",
-                    "--cap-drop",
-                    "ALL",
-                    "--security-opt",
-                    "no-new-privileges:true",
-                    "--tmpfs",
-                    "/tmp",
-                    "--entrypoint",
-                    "/opt/venv/bin/python",
-                    "lpa-runtime",
-                    "-c",
-                    (Path(__file__).parent / "probes" / f"{code}.py").read_text(),
-                ],
+                args,
                 payload=payload,
                 label=f"{network}/{code} probe",
             )
@@ -79,7 +95,16 @@ def verify(root: Path, output: Path):
     with tempfile.TemporaryDirectory(prefix="lpa-container-probe-") as directory:
         state = Path(directory) / "stack"
         manifest = provision_container(root, state)
-        compose = ["docker", "compose", "-p", project, "-f", manifest["compose_path"]]
+        compose = [
+            "docker",
+            "compose",
+            "--profile",
+            "diagnostic",
+            "-p",
+            project,
+            "-f",
+            manifest["compose_path"],
+        ]
         # Test-only, random marker keys make plaintext leaks detectable without publishing keys.
         for path in state.glob("*.key"):
             marker = "test-only-secret-" + path.stem + "-" + secrets.token_hex(32)
@@ -120,7 +145,14 @@ def verify(root: Path, output: Path):
             ).strip()
             ids = command(compose + ["ps", "--quiet"]).split()
             inspected = json.loads(command(["docker", "inspect", *ids]))
-            assert len(inspected) == 5
+            assert len(inspected) == 6
+            agent_container = command(compose + ["ps", "--quiet", "agent-origin"]).strip()
+            boundary = next(item for item in inspected if item["Id"] == agent_container)
+            assert not any(item["Type"] == "bind" for item in boundary["Mounts"])
+            assert set(boundary["NetworkSettings"]["Networks"]) == {
+                project + "_agent_data",
+                project + "_provider",
+            }
             for container in inspected:
                 assert container["HostConfig"]["ReadonlyRootfs"]
                 assert "ALL" in container["HostConfig"]["CapDrop"]
@@ -248,6 +280,8 @@ def verify(root: Path, output: Path):
             evidence.update(
                 status="PASS",
                 service_containers=5,
+                diagnostic_agent_containers=1,
+                agent_network_boundary="agent-data-plus-provider",
                 actions=3,
                 approvals=approvals,
                 final_state="verified",
