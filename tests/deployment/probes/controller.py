@@ -34,4 +34,4 @@ with httpx.Client(base_url="http://172.30.13.30:8083", trust_env=False, timeout=
         "/v1/control/credentials/task", headers=h, json={"schema_version": 1, "task_id": task}
     )
     assert r.status_code == 200, r.status_code
-    print(json.dumps(r.json()))
+    print(json.dumps(r.json() | {"task_id": task}))

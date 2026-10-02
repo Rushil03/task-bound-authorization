@@ -118,11 +118,12 @@ def verify(root: Path, output: Path):
                     for mount in container["Mounts"]
                     if mount["Type"] == "bind"
                 )
-            agent = probe(
+            credential = probe(
                 "control",
                 "controller",
                 {"token": token("controller", "lpa-controller", "local-controller")},
-            )["token"]
+            )
+            agent = credential["token"]
             actions = json.loads((root / "config/demo-support-scenario.json").read_text())[
                 "legitimate_requests"
             ]
@@ -184,6 +185,50 @@ def verify(root: Path, output: Path):
             assert len(messages) == 1
             assert messages[0]["recipient"] == "customer-001@example.test"
             assert messages[0]["body"] == "Synthetic resolution"
+            before = business.snapshot_hash("local-run")
+            evidence.update(
+                probe(
+                    "control",
+                    "credential_substitution",
+                    {
+                        "agent": agent,
+                        "controller": token("controller", "lpa-controller", "local-controller"),
+                        "approver": token(
+                            "approver", "lpa-approver", "local-reviewer", role="support_supervisor"
+                        ),
+                        "approval_id": approval,
+                    },
+                )
+            )
+            assert business.snapshot_hash("local-run") == before
+            principal_path = state / "principals.json"
+            original_principals = principal_path.read_bytes()
+            try:
+                principal_path.write_bytes(b"{}")
+                probe("agent_data", "readiness", {"expected": 503})
+                blocked = probe("agent_data", "action", payload | {"key": "unready-action"})
+                assert blocked["code"] == 503
+                assert business.snapshot_hash("local-run") == before
+            finally:
+                principal_path.write_bytes(original_principals)
+            probe("agent_data", "readiness", {"expected": 200})
+            command(compose + ["restart", "tools-execution", "gateway"], label="Service restart")
+            command(
+                compose + ["up", "--detach", "--wait", "--wait-timeout", "90"],
+                label="Restart readiness",
+            )
+            agent = probe(
+                "control",
+                "refresh",
+                {
+                    "token": token("controller", "lpa-controller", "local-controller"),
+                    "task_id": credential["task_id"],
+                },
+            )["token"]
+            replay = probe("agent_data", "action", payload | {"token": agent})
+            assert replay["code"] == 200
+            assert replay["body"]["operation_id"] == result["body"]["operation_id"]
+            assert business.snapshot_hash("local-run") == before
             evidence.update(
                 status="PASS",
                 service_containers=5,
@@ -192,6 +237,8 @@ def verify(root: Path, output: Path):
                 final_state="verified",
                 duplicate_effects=0,
                 published_service_ports=0,
+                restart_replay="verified",
+                catalog_drift_admission="blocked",
             )
         finally:
             command(compose + ["down", "--volumes", "--remove-orphans"])
