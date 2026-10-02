@@ -443,6 +443,21 @@ def test_full_isolation_rejects_missing_changed_incomplete_and_dirty_evidence(mi
     report_path.write_bytes(original + b" ")
     with pytest.raises(GateError, match="missing, stale, changed, or incomplete"):
         verify(root)
+    report["approvals"] = True
+    report_path.write_text(json.dumps(report))
+    evidence["artifacts"][str(report_path.relative_to(root))] = sha(report_path.read_bytes())
+    gate = (
+        root
+        / "artifacts/verification"
+        / evidence["source_commit"]
+        / "P06"
+        / evidence["run_id"]
+        / "gate.json"
+    )
+    gate.write_text(json.dumps(evidence))
+    with pytest.raises(GateError, match="missing, stale, changed, or incomplete"):
+        verify(root)
+    report["approvals"] = 1
     del report["runtime_source"]
     report_path.write_text(json.dumps(report))
     evidence["artifacts"][str(report_path.relative_to(root))] = sha(report_path.read_bytes())

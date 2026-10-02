@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from least_privilege_agent.raw_artifacts.json import read_json_artifact
 from scripts.verify import GateError, compatible_evidence, dependency_manifest, git
@@ -36,6 +36,23 @@ class IsolationReport(BaseModel):
     unavailable_execution_recovery: Literal["same-id-sealed-no-effect"]
     catalog_drift_admission: Literal["blocked"]
     secret_redaction: Literal["verified-service-logs-and-agent-responses"]
+
+    @field_validator(
+        "schema_version",
+        "credential_substitutions_blocked",
+        "service_containers",
+        "diagnostic_agent_containers",
+        "actions",
+        "approvals",
+        "duplicate_effects",
+        "published_service_ports",
+        mode="before",
+    )
+    @classmethod
+    def integer_counts(cls, value):
+        if type(value) is not int:
+            raise ValueError("isolation proof counts require integers")
+        return value
 
 
 def verify(root):
