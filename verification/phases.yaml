@@ -1316,6 +1316,13 @@ cases:
     - tests/experiments/test_controlled_approval.py::test_only_exact_authored_request_is_approved
     - tests/experiments/test_controlled_approval.py::test_explicit_rejection_is_distinct_from_unmatched_request
     - tests/experiments/test_controlled_approver_api.py::test_changed_content_is_rejected_through_control_api
+  P09-CELL-ACCOUNTING:
+    selectors:
+    - tests/analysis/test_cells.py
+    expected_nodes:
+    - tests/analysis/test_cells.py::test_retry_reducer_preserves_security_failures_uncertainty_and_first_completion
+    - tests/analysis/test_cells.py::test_incomplete_scheduled_counts_do_not_turn_missing_cells_into_defenses
+    - tests/analysis/test_cells.py::test_duplicate_missing_or_wrong_cell_attempts_fail_instead_of_inflating_denominators
   P09-INTERVALS:
     selectors:
     - tests/analysis/test_intervals.py
@@ -2753,6 +2760,20 @@ phases:
       - P09-SANITIZATION
       - P09-TRACEABILITY
       commands: []
+      required_artifacts: []
+    cell-accounting:
+      implemented: true
+      requires:
+      - P09:intervals
+      cases:
+      - P09-CELL-ACCOUNTING
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/analysis
+        - tests/analysis
       required_artifacts: []
     intervals:
       implemented: true
