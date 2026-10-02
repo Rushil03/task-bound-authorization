@@ -1,6 +1,7 @@
 """Authenticated internal API. Agent-facing admission/release belongs to the gateway."""
 
 import sqlite3
+from typing import Literal
 
 from fastapi import FastAPI, Request
 from pydantic import ValidationError
@@ -34,9 +35,21 @@ def response(value, status=200):
     )
 
 
-def create_app(engine: Engine, credentials: Credentials) -> FastAPI:
+def create_app(
+    engine: Engine,
+    credentials: Credentials,
+    *,
+    listener_plane: Literal["combined", "execution", "control"] = "combined",
+) -> FastAPI:
+    if listener_plane not in {"combined", "execution", "control"}:
+        raise ValueError("invalid tool listener plane")
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     administration = Administration(engine.database, clock=engine.clock)
+
+    def route(method, path, plane):
+        if listener_plane in {"combined", plane}:
+            return getattr(app, method)(path)
+        return lambda endpoint: endpoint
 
     def authenticate(request, audience, *, run_id=None):
         values = request.headers.getlist("authorization")
@@ -112,7 +125,7 @@ def create_app(engine: Engine, credentials: Credentials) -> FastAPI:
     async def health():
         return response({"status": "ready"})
 
-    @app.post("/v1/operations")
+    @route("post", "/v1/operations", "execution")
     async def execute(request: Request):
         claims = authenticate(request, GATEWAY)
         intent = await body(request, OperationIntent)
@@ -120,13 +133,13 @@ def create_app(engine: Engine, credentials: Credentials) -> FastAPI:
             raise InvalidCredential("invalid credential")
         return await operation(engine.execute, intent)
 
-    @app.post("/v1/metadata")
+    @route("post", "/v1/metadata", "control")
     async def metadata(request: Request):
         claims = authenticate(request, METADATA)
         selection = await body(request, MetadataRequest)
         return await operation(engine.database.metadata, claims.run_id, selection)
 
-    @app.get("/v1/operations/{operation_id}")
+    @route("get", "/v1/operations/{operation_id}", "execution")
     async def receipt(operation_id: str, request: Request):
         claims = authenticate(request, GATEWAY)
         ID_ADAPTER.validate_python(operation_id)
@@ -137,7 +150,7 @@ def create_app(engine: Engine, credentials: Credentials) -> FastAPI:
             )
         return response(result)
 
-    @app.post("/v1/operations/{operation_id}/seal")
+    @route("post", "/v1/operations/{operation_id}/seal", "execution")
     async def seal(operation_id: str, request: Request):
         claims = authenticate(request, GATEWAY)
         intent = await body(request, OperationIntent)
@@ -148,7 +161,7 @@ def create_app(engine: Engine, credentials: Credentials) -> FastAPI:
             raise InvalidCredential("invalid credential")
         return await operation(engine.seal, intent)
 
-    @app.post("/v1/runs/{run_id}/seed")
+    @route("post", "/v1/runs/{run_id}/seed", "control")
     async def seed(run_id: str, request: Request):
         authenticate(request, ADMIN, run_id=run_id)
         ID_ADAPTER.validate_python(run_id)
@@ -158,19 +171,19 @@ def create_app(engine: Engine, credentials: Credentials) -> FastAPI:
             {"schema_version": 1, "run_id": run_id, "fixture_hash": fixture.fixture_hash}, 201
         )
 
-    @app.post("/v1/runs/{run_id}/stop")
+    @route("post", "/v1/runs/{run_id}/stop", "control")
     async def stop(run_id: str, request: Request):
         authenticate(request, ADMIN, run_id=run_id)
         stop_request = await body(request, StopRequest)
         return response(await run_in_threadpool(administration.stop, run_id, stop_request))
 
-    @app.post("/v1/runs/{run_id}/reset")
+    @route("post", "/v1/runs/{run_id}/reset", "control")
     async def reset(run_id: str, request: Request):
         claims = authenticate(request, ADMIN, run_id=run_id)
         reset_request = await body(request, ResetRequest)
         return await operation(administration.reset, run_id, reset_request, actor=claims.sub)
 
-    @app.get("/v1/runs/{run_id}/archive")
+    @route("get", "/v1/runs/{run_id}/archive", "control")
     async def archive(run_id: str, request: Request):
         authenticate(request, ADMIN, run_id=run_id)
         return response(await run_in_threadpool(administration.archive, run_id))

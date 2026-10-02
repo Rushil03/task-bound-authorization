@@ -159,6 +159,8 @@ jobs:
         run: make verify-phase PHASE=P05
       - name: Verify provisioned loopback stack
         run: make verify-phase PHASE=P06 STAGE=local-stack
+      - name: Verify separate tool listener planes
+        run: make verify-phase PHASE=P06 STAGE=tool-listeners
       - name: Verify P06 gateway readiness component
         run: make verify-phase PHASE=P06 STAGE=gateway-readiness
       - name: Run provider-free workflow matrix

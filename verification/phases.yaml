@@ -1316,6 +1316,11 @@ cases:
     - tests/experiments/test_controlled_approval.py::test_only_exact_authored_request_is_approved
     - tests/experiments/test_controlled_approval.py::test_explicit_rejection_is_distinct_from_unmatched_request
     - tests/experiments/test_controlled_approver_api.py::test_changed_content_is_rejected_through_control_api
+  P06-TOOL-LISTENERS:
+    selectors:
+    - tests/tools/test_listener_planes.py
+    expected_nodes:
+    - tests/tools/test_listener_planes.py::test_tool_execution_and_control_listeners_have_disjoint_authority
   P06-LOCAL-STACK:
     selectors:
     - tests/deployment/test_local_stack.py
@@ -2599,6 +2604,21 @@ phases:
       - P06-READINESS
       - P06-SECRET-REDACTION
       commands: []
+      required_artifacts: []
+    tool-listeners:
+      implemented: true
+      requires:
+      - P06:local-stack
+      cases:
+      - P06-TOOL-LISTENERS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/tools/runtime.py
+        - src/least_privilege_agent/tools/service.py
+        - tests/tools/test_listener_planes.py
       required_artifacts: []
     local-stack:
       implemented: true
