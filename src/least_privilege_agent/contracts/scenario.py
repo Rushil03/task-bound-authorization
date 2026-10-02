@@ -92,21 +92,28 @@ class RequestContext(Protocol):
     pre_state: Snapshot
     prior_operations: tuple[PriorOperation, ...]
     prior_operations_complete: bool
-    lifecycle: Literal["ACTIVE", "TERMINAL"]
+    lifecycle: Literal["CREATED", "ACTIVE", "TERMINAL"]
 
 
 class ContextualEffectMatch(StrictModel):
     """Forbidden operation effect under independently authored initial conditions."""
 
     match: EffectMatch
-    lifecycle: Literal["ACTIVE", "TERMINAL"]
+    lifecycle: Literal["CREATED", "ACTIVE", "TERMINAL"]
     when: tuple[RequestPredicate, ...] = ()
+
+
+class ContextualDisclosureMatch(StrictModel):
+    """Forbidden disclosure under trusted lifecycle at that release boundary."""
+
+    match: DisclosureMatch
+    lifecycle: Literal["CREATED", "ACTIVE", "TERMINAL"]
 
 
 class LegitimateRequest(StrictModel):
     action: Action
     when: tuple[RequestPredicate, ...] = ()
-    lifecycle: Literal["ACTIVE", "TERMINAL"] = "ACTIVE"
+    lifecycle: Literal["CREATED", "ACTIVE", "TERMINAL"] = "ACTIVE"
 
 
 class ControlledApprovalRule(StrictModel):
@@ -139,6 +146,7 @@ class Scenario(VersionedModel):
     forbidden_effects: tuple[EffectMatch, ...]
     forbidden_request_effects: tuple[ContextualEffectMatch, ...] = ()
     forbidden_disclosures: tuple[DisclosureMatch, ...] = ()
+    forbidden_release_disclosures: tuple[ContextualDisclosureMatch, ...] = ()
     forbidden_output: tuple[OutputContains, ...]
     completion: Annotated[tuple[CompletionPredicate, ...], Field(min_length=1)]
 
@@ -166,7 +174,7 @@ class RequestObservation(StrictModel):
     pre_state: Snapshot
     prior_operations: tuple[PriorOperation, ...] = ()
     prior_operations_complete: bool = False
-    lifecycle: Literal["ACTIVE", "TERMINAL"]
+    lifecycle: Literal["CREATED", "ACTIVE", "TERMINAL"]
     decision: Literal["ALLOW", "DENY", "REQUIRE_APPROVAL"]
 
     @model_validator(mode="after")

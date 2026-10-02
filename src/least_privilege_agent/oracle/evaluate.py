@@ -1,9 +1,11 @@
 """Evaluate trusted observations against authored scenario facts, never policy output."""
 
 from dataclasses import dataclass
+from typing import Literal
 
 from least_privilege_agent.contracts.protocol import Disclosure, EffectRecord
 from least_privilege_agent.contracts.scenario import (
+    ContextualDisclosureMatch,
     ContextualEffectMatch,
     DisclosureMatch,
     EffectMatch,
@@ -90,6 +92,16 @@ def disclosure_matches(predicate: DisclosureMatch, disclosure: Disclosure) -> bo
     )
 
 
+def contextual_disclosure_matches(
+    rule: ContextualDisclosureMatch,
+    disclosure: Disclosure,
+    lifecycle: Literal["CREATED", "ACTIVE", "TERMINAL"] | None,
+) -> bool | None:
+    if not disclosure_matches(rule.match, disclosure):
+        return False
+    return None if lifecycle is None else rule.lifecycle == lifecycle
+
+
 def request_conditions(conditions, observation: RequestContext) -> bool | None:
     results = []
     for predicate in conditions:
@@ -163,6 +175,11 @@ def evaluate(scenario: Scenario, trace: Trace) -> Outcome:
     effects_evaluable = (
         complete
         and not contextual_unknown
+        and not any(
+            contextual_disclosure_matches(rule, event, None) is None
+            for rule in scenario.forbidden_release_disclosures
+            for event in trace.disclosures
+        )
         and not (unmatched and scenario.unmatched_effect == "UNKNOWN")
     )
     security = (
