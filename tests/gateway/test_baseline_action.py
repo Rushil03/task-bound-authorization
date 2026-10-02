@@ -56,6 +56,8 @@ def test_http_read_and_version_changing_write_replay(baseline):
     assert first.status_code == second.status_code == 200
     assert first.json()["operation_id"] == second.json()["operation_id"]
     assert first.json()["result"] == second.json()["result"]
+    assert first.json()["tool_attempt_id"] != second.json()["tool_attempt_id"]
+    assert first.json()["decision_id"] == second.json()["decision_id"]
     assert second.headers["Cache-Control"] == "no-store"
     assert business.versions("run-1")["ticket:support-001"] == 2
     with control.transaction() as connection:

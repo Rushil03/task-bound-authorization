@@ -75,6 +75,7 @@ def test_http_returns_durable_approval_identity_without_tool_call(authority):
     second = orchestrator.execute(token, "high-1", action("send_external"), max_result_bytes=1000)
     assert first.status == second.status == "approval_required"
     assert first.approval_id == second.approval_id
+    assert first.tool_attempt_id != second.tool_attempt_id
     assert first.decision_id == second.decision_id
     assert first.operation_id == second.operation_id
     assert first.result is None and first.do_not_retry_as_new_operation

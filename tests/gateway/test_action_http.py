@@ -43,6 +43,8 @@ def test_authenticated_http_read_and_same_key_replay(authority):
     assert first.json()["status"] == second.json()["status"] == "executed"
     assert first.json()["operation_id"] == second.json()["operation_id"]
     assert first.json()["result"] == second.json()["result"]
+    assert first.json()["tool_attempt_id"] != second.json()["tool_attempt_id"]
+    assert first.json()["decision_id"] == second.json()["decision_id"]
     assert first.headers["Cache-Control"] == "no-store"
     with control.transaction() as connection:
         assert connection.execute("SELECT count(*) FROM admissions").fetchone()[0] == 1
@@ -149,6 +151,7 @@ def test_changed_body_conflicts_and_revoked_cached_result_is_withheld(authority)
     assert withheld.status_code == 403
     assert withheld.json()["status"] == "result_withheld"
     assert withheld.json()["result"] is None
+    assert withheld.json()["tool_attempt_id"] != first.json()["tool_attempt_id"]
     assert withheld.json()["operation_id"] is None
     assert withheld.json()["do_not_retry_as_new_operation"]
 

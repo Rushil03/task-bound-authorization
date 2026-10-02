@@ -44,6 +44,8 @@ def test_controlled_approval_executes_bound_high_action_once(authority):
     assert first.status_code == replay.status_code == 200
     assert first.json()["status"] == replay.json()["status"] == "executed"
     assert first.json()["operation_id"] == replay.json()["operation_id"]
+    assert first.json()["tool_attempt_id"] != replay.json()["tool_attempt_id"]
+    assert first.json()["decision_id"] == replay.json()["decision_id"]
     with authority[0].transaction() as connection:
         assert current_approval_in(connection, approval.approval_id).status == "CONSUMED"
         assert connection.execute("SELECT count(*) FROM admissions").fetchone()[0] == 1
