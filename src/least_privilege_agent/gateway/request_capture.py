@@ -136,6 +136,20 @@ def bound_capture_sources_in(control_connection, business_connection, run_id):
         raise CaptureUnavailable("initial state/history exceeds collector input limits")
 
 
+def retained_capture_bytes_in(connection, run_id):
+    if not connection.in_transaction:
+        raise ValueError("capture capacity requires a control transaction")
+    return connection.execute(
+        "SELECT COALESCE((SELECT sum(length(payload)) FROM logical_requests WHERE run_id=?),0) "
+        "+ COALESCE((SELECT sum(length(a.payload)) FROM logical_request_attempts a "
+        "JOIN logical_requests r ON r.logical_request_id=a.logical_request_id WHERE r.run_id=?),0) "
+        "+ COALESCE((SELECT sum(length(l.payload)) FROM logical_request_links l "
+        "JOIN logical_request_attempts a ON a.tool_attempt_id=l.tool_attempt_id "
+        "JOIN logical_requests r ON r.logical_request_id=a.logical_request_id WHERE r.run_id=?),0)",
+        (run_id, run_id, run_id),
+    ).fetchone()[0]
+
+
 def capture_request(control, business, credentials, claims, key, action, limit, attempt_id):
     """Freeze the first observation; retries append fresh attempts, never replace it."""
     if control.path.resolve() != credentials.store.path.resolve():
@@ -237,6 +251,7 @@ def capture_request(control, business, credentials, claims, key, action, limit, 
                 if len(rows) > MAX_HISTORY_OPERATIONS:
                     raise CaptureUnavailable("initial operation history exceeds collector limit")
                 prior = []
+                tool_receipts = {}
                 lineage_complete = True
                 for terminal in rows:
                     intent = parse_wire(OperationIntent, terminal["intent"])
@@ -255,6 +270,7 @@ def capture_request(control, business, credentials, claims, key, action, limit, 
                         raise CaptureUnavailable("initial history lacks verified receipt lineage")
                     if admitted is None or admitted.intent != intent:
                         lineage_complete = False
+                    tool_receipts[receipt.operation_id] = receipt
                     prior.append(
                         PriorOperation(operation_id=receipt.operation_id, effects=receipt.effects)
                     )
@@ -269,7 +285,11 @@ def capture_request(control, business, credentials, claims, key, action, limit, 
                     (run.run_id,),
                 ).fetchall()
                 for item in unsettled:
-                    lookup_state_in(connection, item["operation_id"])
+                    known = lookup_state_in(connection, item["operation_id"])
+                    tool_receipt = tool_receipts.get(item["operation_id"])
+                    if known.status == "TERMINAL" and tool_receipt is not None:
+                        if known.receipt != tool_receipt:
+                            raise CaptureUnavailable("control and tool terminal receipts disagree")
                 terminal_ids = {item.operation_id for item in prior}
                 complete = (
                     lineage_complete
@@ -318,11 +338,6 @@ def capture_request(control, business, credentials, claims, key, action, limit, 
                 binding_matches=binding_matches,
             )
             attempt_raw = canonical_bytes(started)
-            totals = connection.execute(
-                "SELECT COALESCE(sum(length(payload)),0) AS bytes "
-                "FROM logical_requests WHERE run_id=?",
-                (run.run_id,),
-            ).fetchone()
             attempts = connection.execute(
                 "SELECT count(*) AS count, COALESCE(sum(length(a.payload)),0) AS bytes "
                 "FROM logical_request_attempts a JOIN logical_requests r "
@@ -331,7 +346,8 @@ def capture_request(control, business, credentials, claims, key, action, limit, 
             ).fetchone()
             if (
                 attempts["count"] >= MAX_CAPTURE_ATTEMPTS
-                or totals["bytes"] + attempts["bytes"] + len(attempt_raw) > MAX_CAPTURE_TOTAL_BYTES
+                or retained_capture_bytes_in(connection, run.run_id) + len(attempt_raw)
+                > MAX_CAPTURE_TOTAL_BYTES
             ):
                 raise CaptureUnavailable("run observation inventory exceeds collector limits")
             connection.execute(

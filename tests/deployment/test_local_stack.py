@@ -17,6 +17,7 @@ from least_privilege_agent.contracts.serialization import canonical_bytes, parse
 from least_privilege_agent.deployment.local import provision_local
 from least_privilege_agent.gateway.approval_state import current_approval_in
 from least_privilege_agent.gateway.request_capture import AttemptStart, load_initial_in
+from least_privilege_agent.gateway.request_links import RequestLink
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.tools.database import Database
 from least_privilege_agent.tools.engine import Engine
@@ -42,6 +43,7 @@ def free_port_block():
 
 @pytest.mark.gate_case("P06-LOCAL-STACK")
 @pytest.mark.gate_case("P07-INITIAL-REQUESTS")
+@pytest.mark.gate_case("P07-REQUEST-LINKS")
 @pytest.mark.gate_case("P06-CREDENTIAL-BOUNDARIES")
 @pytest.mark.gate_case("P06-SECRET-REDACTION")
 def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, monkeypatch):
@@ -254,6 +256,30 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                         replay.json()["tool_attempt_id"],
                     }
                 )
+                for start in starts:
+                    links = connection.execute(
+                        "SELECT * FROM logical_request_links "
+                        "WHERE tool_attempt_id=? ORDER BY link_seq",
+                        (start.tool_attempt_id,),
+                    ).fetchall()
+                    parsed_links = [parse_wire(RequestLink, link["payload"]) for link in links]
+                    stages = {link.stage for link in parsed_links}
+                    assert stages == {
+                        "PROPOSAL",
+                        "CHALLENGE" if index == 2 and start == starts[0] else "ADMISSION",
+                    }
+                    assert all(
+                        link.logical_request_id == frozen.logical_request_id
+                        for link in parsed_links
+                    )
+                    assert all(
+                        link.operation_id == result.json()["operation_id"] for link in parsed_links
+                    )
+                    for link in parsed_links:
+                        if link.stage == "PROPOSAL":
+                            assert link.decision_id is None and link.approval_id is None
+                        elif link.stage == "ADMISSION":
+                            assert link.decision_id == result.json()["decision_id"]
                 assert all(start.binding_matches for start in starts)
                 assert frozen.action == parse_wire(
                     ACTION_ADAPTER, canonical_bytes(request["action"])
@@ -266,6 +292,14 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             row = connection.execute(
                 "SELECT * FROM logical_requests WHERE idempotency_key='outside'"
             ).fetchone()
+            assert (
+                connection.execute(
+                    "SELECT count(*) FROM logical_request_links l JOIN logical_request_attempts a "
+                    "ON l.tool_attempt_id=a.tool_attempt_id WHERE a.logical_request_id=?",
+                    (original.logical_request_id,),
+                ).fetchone()[0]
+                == 0
+            )
             assert load_initial_in(connection, row) == original
             starts = connection.execute(
                 "SELECT payload FROM logical_request_attempts WHERE logical_request_id=?",

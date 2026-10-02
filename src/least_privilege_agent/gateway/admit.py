@@ -30,6 +30,7 @@ from least_privilege_agent.gateway.budgets import reserve_task_budget_in
 from least_privilege_agent.gateway.challenges import record_challenge_in
 from least_privilege_agent.gateway.proposals import lookup_in
 from least_privilege_agent.gateway.recovery_state import lookup_state_in, run_has_unresolved_in
+from least_privilege_agent.gateway.request_links import record_request_link_in
 from least_privilege_agent.identity.credentials import AgentCredentials, InvalidAgentCredential
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.identity.versions import current_scope
@@ -71,6 +72,7 @@ def admit_task_operation(
     *,
     decision_id: Identifier,
     tool_attempt_id: Identifier,
+    request_attempt_id: Identifier | None = None,
 ) -> AdmittedOperation:
     """Commit reservation, ALLOW decision and immutable intent under both locks.
 
@@ -84,6 +86,8 @@ def admit_task_operation(
     proposal = parse_wire(Proposal, canonical_bytes(proposal))
     decision_id = TypeAdapter(Identifier).validate_python(decision_id, strict=True)
     tool_attempt_id = TypeAdapter(Identifier).validate_python(tool_attempt_id, strict=True)
+    if request_attempt_id is not None and request_attempt_id != tool_attempt_id:
+        raise ValueError("captured request attempt differs from admission transport attempt")
     claims = credentials.authenticate_task(token)
     authority = proposal.authority
     if (
@@ -110,6 +114,13 @@ def admit_task_operation(
                 if prior.intent.proposal != proposal:
                     raise AdmissionUnavailable("operation has different admission evidence")
                 lookup_state_in(control_connection, proposal.operation_id)
+                record_request_link_in(
+                    control_connection,
+                    request_attempt_id,
+                    proposal,
+                    "ADMISSION",
+                    now=credentials.clock(),
+                )
                 control_connection.execute("COMMIT")
                 return AdmittedOperation(record=prior, reused=True)
             if run_has_unresolved_in(control_connection, authority.run_id):
@@ -213,6 +224,13 @@ def admit_task_operation(
                             credentials.validate_task_in(
                                 token, control_connection, authority.task_id
                             )
+                            record_request_link_in(
+                                control_connection,
+                                request_attempt_id,
+                                proposal,
+                                "CHALLENGE",
+                                now=credentials.clock(),
+                            )
                             control_connection.execute("COMMIT")
                             raise ApprovalRequired(current, challenge.decision)
                         if current.status != "APPROVED":
@@ -263,6 +281,13 @@ def admit_task_operation(
                         except ApprovalStateConflict as error:
                             raise AdmissionUnavailable("approval is not consumable") from error
                     record = record_admission_in(control_connection, decision, intent)
+                    record_request_link_in(
+                        control_connection,
+                        request_attempt_id,
+                        proposal,
+                        "ADMISSION",
+                        now=credentials.clock(),
+                    )
                     control_connection.execute("COMMIT")
                     return AdmittedOperation(record=record, reused=False)
                 finally:

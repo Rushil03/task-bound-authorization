@@ -158,6 +158,21 @@ class ControlStore:
                 CREATE TRIGGER IF NOT EXISTS logical_request_attempts_no_delete
                     BEFORE DELETE ON logical_request_attempts
                     BEGIN SELECT RAISE(ABORT, 'immutable transport attempt'); END;
+                CREATE TABLE IF NOT EXISTS logical_request_links (
+                    link_seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    tool_attempt_id TEXT NOT NULL
+                        REFERENCES logical_request_attempts(tool_attempt_id),
+                    stage TEXT NOT NULL CHECK(stage IN ('PROPOSAL','CHALLENGE','ADMISSION')),
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL,
+                    UNIQUE(tool_attempt_id,stage)
+                );
+                CREATE TRIGGER IF NOT EXISTS logical_request_links_no_update
+                    BEFORE UPDATE ON logical_request_links
+                    BEGIN SELECT RAISE(ABORT, 'immutable request correlation'); END;
+                CREATE TRIGGER IF NOT EXISTS logical_request_links_no_delete
+                    BEFORE DELETE ON logical_request_links
+                    BEGIN SELECT RAISE(ABORT, 'immutable request correlation'); END;
                 CREATE TABLE IF NOT EXISTS approval_challenges (
                     approval_id TEXT PRIMARY KEY,
                     operation_id TEXT NOT NULL UNIQUE REFERENCES proposals(operation_id),

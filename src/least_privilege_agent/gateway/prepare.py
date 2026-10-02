@@ -16,6 +16,7 @@ from least_privilege_agent.contracts.protocol import (
 )
 from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
 from least_privilege_agent.gateway.proposals import ProposalConflict, lookup_in, record_in
+from least_privilege_agent.gateway.request_links import record_request_link_in
 from least_privilege_agent.identity.credentials import AgentCredentials
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.identity.versions import current_scope
@@ -43,6 +44,7 @@ def prepare_task_proposal(
     action: Action,
     *,
     max_result_bytes: PositiveCount,
+    request_attempt_id: Identifier | None = None,
 ) -> PreparedProposal:
     """Look up a signed caller's key before fetching current business metadata.
 
@@ -73,6 +75,13 @@ def prepare_task_proposal(
                     raise ProposalConflict("idempotency key belongs to another task")
                 if prior.constraints.max_result_bytes != max_result_bytes:
                     raise ProposalConflict("idempotency key reused with different output limit")
+                record_request_link_in(
+                    control_connection,
+                    request_attempt_id,
+                    prior,
+                    "PROPOSAL",
+                    now=credentials.clock(),
+                )
                 control_connection.execute("COMMIT")
                 return PreparedProposal(proposal=prior, reused=True)
             with business.connect() as business_connection:
@@ -146,6 +155,13 @@ def prepare_task_proposal(
                         raise ProposalUnavailable("trusted clock moved backwards")
                     credentials.validate_task_in(token, control_connection, claims.task_id)
                     stored = record_in(control_connection, proposal)
+                    record_request_link_in(
+                        control_connection,
+                        request_attempt_id,
+                        stored,
+                        "PROPOSAL",
+                        now=credentials.clock(),
+                    )
                     control_connection.execute("COMMIT")
                     return PreparedProposal(proposal=stored, reused=False)
                 finally:

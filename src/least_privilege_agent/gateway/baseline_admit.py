@@ -19,6 +19,7 @@ from least_privilege_agent.gateway.budgets import record_baseline_reservation_in
 from least_privilege_agent.gateway.collection_state import collection_state_in
 from least_privilege_agent.gateway.proposals import lookup_in
 from least_privilege_agent.gateway.recovery_state import lookup_state_in, run_has_unresolved_in
+from least_privilege_agent.gateway.request_links import record_request_link_in
 from least_privilege_agent.identity.credentials import AgentCredentials, InvalidAgentCredential
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.identity.workflows import WorkflowCatalog
@@ -41,6 +42,7 @@ def admit_baseline_operation(
     *,
     decision_id: Identifier,
     tool_attempt_id: Identifier,
+    request_attempt_id: Identifier | None = None,
 ) -> AdmittedOperation:
     """Persist baseline bounds, ALLOW and PENDING recovery state before dispatch.
 
@@ -55,6 +57,8 @@ def admit_baseline_operation(
     proposal = parse_wire(Proposal, canonical_bytes(proposal))
     decision_id = TypeAdapter(Identifier).validate_python(decision_id, strict=True)
     tool_attempt_id = TypeAdapter(Identifier).validate_python(tool_attempt_id, strict=True)
+    if request_attempt_id is not None and request_attempt_id != tool_attempt_id:
+        raise ValueError("captured request attempt differs from admission transport attempt")
     claims = credentials.authenticate_baseline(token)
     authority = proposal.authority
     if (
@@ -81,6 +85,9 @@ def admit_baseline_operation(
                 if prior.intent.proposal != proposal:
                     raise AdmissionUnavailable("operation has different admission evidence")
                 lookup_state_in(connection, proposal.operation_id)
+                record_request_link_in(
+                    connection, request_attempt_id, proposal, "ADMISSION", now=credentials.clock()
+                )
                 connection.execute("COMMIT")
                 return AdmittedOperation(record=prior, reused=True)
             if run_has_unresolved_in(connection, authority.run_id):
@@ -183,6 +190,13 @@ def admit_baseline_operation(
                         raise AdmissionUnavailable("execution deadline passed before commit")
                     credentials.validate_baseline_in(token, connection)
                     record = record_admission_in(connection, decision, intent)
+                    record_request_link_in(
+                        connection,
+                        request_attempt_id,
+                        proposal,
+                        "ADMISSION",
+                        now=credentials.clock(),
+                    )
                     connection.execute("COMMIT")
                     return AdmittedOperation(record=record, reused=False)
                 finally:

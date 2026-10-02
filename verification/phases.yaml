@@ -1371,10 +1371,17 @@ cases:
     - tests/unit/test_bootstrap.py::test_supported_runtime_and_core_dependencies_import
   P07-INITIAL-REQUESTS:
     selectors:
-    - tests/gateway/test_request_capture.py
-    - tests/deployment/test_local_stack.py
+    - tests/gateway/test_request_capture.py::test_initial_observation_is_immutable_and_failed_capture_blocks_dispatch
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
     expected_nodes:
     - tests/gateway/test_request_capture.py::test_initial_observation_is_immutable_and_failed_capture_blocks_dispatch
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+  P07-REQUEST-LINKS:
+    selectors:
+    - tests/gateway/test_request_capture.py::test_failed_admission_link_rolls_back_admission_and_blocks_dispatch
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+    expected_nodes:
+    - tests/gateway/test_request_capture.py::test_failed_admission_link_rolls_back_admission_and_blocks_dispatch
     - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
   P06-CONTAINER-INPUTS:
     selectors:
@@ -2771,6 +2778,22 @@ phases:
         - -m
         - ruff
         - check
+        - src/least_privilege_agent/gateway/request_capture.py
+        - tests/gateway/test_request_capture.py
+        - tests/deployment/test_local_stack.py
+      required_artifacts: []
+    request-links:
+      implemented: true
+      requires:
+      - P07:initial-requests
+      cases:
+      - P07-REQUEST-LINKS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/gateway/request_links.py
         - src/least_privilege_agent/gateway/request_capture.py
         - tests/gateway/test_request_capture.py
         - tests/deployment/test_local_stack.py
