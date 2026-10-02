@@ -309,8 +309,42 @@ def run_gate(root: Path, registry: Registry, phase: str, stage: str = "full"):
     return evidence
 
 
+def offline_order(registry):
+    """Validate the required graph before executing each stage once."""
+    ordered, visiting, visited = [], set(), set()
+
+    def visit(phase, stage):
+        key = (phase, stage)
+        if key in visiting:
+            raise GateError("cyclic offline prerequisite registry")
+        if key in visited:
+            return
+        if len(visiting) + len(visited) >= MAX_PREREQUISITE_DEPTH:
+            raise GateError("excessive offline prerequisite registry")
+        spec = registry.phases.get(phase, {}).get(stage)
+        if spec is None:
+            raise GateError(f"unknown offline prerequisite: {phase}:{stage}")
+        visiting.add(key)
+        if spec.implemented:
+            for requirement in spec.requires:
+                if not re.fullmatch(r"P0[1-6]:[a-z-]+", requirement):
+                    raise GateError("invalid or non-offline prerequisite")
+                visit(*requirement.split(":", 1))
+        visiting.remove(key)
+        visited.add(key)
+        ordered.append(key)
+
+    for index in range(1, 7):
+        visit(f"P{index:02}", "full")
+    return ordered
+
+
 def run_offline(root, registry):
-    results = [run_gate(root, registry, f"P{i:02}") for i in range(1, 7)]
+    gates = {
+        (phase, stage): run_gate(root, registry, phase, stage)
+        for phase, stage in offline_order(registry)
+    }
+    results = [gates[(f"P{i:02}", "full")] for i in range(1, 7)]
     selectors = [
         str(p) for name in ("harness", "analysis") if (p := root / "tests" / name).exists()
     ]

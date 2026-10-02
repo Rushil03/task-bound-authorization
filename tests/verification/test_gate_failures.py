@@ -13,6 +13,7 @@ from scripts.verify import (
     dependency_manifest,
     encoded,
     load_registry,
+    offline_order,
     run_gate,
     run_offline,
     sha,
@@ -348,3 +349,32 @@ def test_transitive_prerequisite_evidence_is_verified(miniature_repo, damage):
         (root / next(iter(first["artifacts"]))).unlink()
     with pytest.raises(GateError, match="missing or changed"):
         compatible_evidence(root, second, "P02", "full", dependency_manifest(root))
+
+
+def test_offline_graph_runs_shared_components_once_from_clean_checkout(miniature_repo):
+    from copy import deepcopy
+
+    root, config = miniature_repo
+    component = deepcopy(config["phases"]["P01"]["full"])
+    config["phases"]["P01"]["contracts"] = component
+    for index in range(1, 7):
+        phase = f"P{index:02}"
+        stage = deepcopy(component)
+        stage["requires"] = ["P01:contracts"]
+        if index > 1:
+            stage["requires"].append(f"P{index - 1:02}:full")
+        config["phases"].setdefault(phase, {})["full"] = stage
+    registry = Registry.model_validate(config)
+    assert offline_order(registry) == [("P01", "contracts")] + [
+        (f"P{index:02}", "full") for index in range(1, 7)
+    ]
+    results, extra_code = run_offline(root, registry)
+    assert extra_code == 0 and all(result["status"] == "PASS" for result in results)
+    assert len(list((root / "artifacts/verification").glob("*/*/*/gate.json"))) == 7
+    compatible_evidence(root, results[-1], "P06", "full", dependency_manifest(root))
+    config["phases"]["P01"]["contracts"]["requires"] = ["P06:full"]
+    with pytest.raises(GateError, match="cyclic"):
+        offline_order(Registry.model_validate(config))
+    config["phases"]["P01"]["contracts"]["requires"] = ["P01:missing"]
+    with pytest.raises(GateError, match="unknown"):
+        offline_order(Registry.model_validate(config))

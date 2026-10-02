@@ -198,6 +198,7 @@ cases:
     - tests/verification/test_gate_failures.py::test_completed_gateway_phase_and_future_phases
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[failure]
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[skip]
+    - tests/verification/test_gate_failures.py::test_offline_graph_runs_shared_components_once_from_clean_checkout
     - tests/verification/test_gate_failures.py::test_timeout_is_failure_and_records_attempted_command
     - tests/verification/test_gate_failures.py::test_source_change_during_verification_fails
     - tests/verification/test_gate_failures.py::test_transitive_prerequisite_evidence_is_verified[deleted_gate]
