@@ -3,10 +3,10 @@ schema_version: 1
 cases:
   P01-ARTIFACT-JSON:
     selectors:
-    - tests/artifacts/test_json.py
+    - tests/raw_artifacts/test_json.py
     expected_nodes:
-    - tests/artifacts/test_json.py::test_large_trace_roundtrip_preserves_evidence_and_wire_limit
-    - tests/artifacts/test_json.py::test_artifact_ingestion_rejects_tampering_limits_ambiguity_and_links
+    - tests/raw_artifacts/test_json.py::test_large_trace_roundtrip_preserves_evidence_and_wire_limit
+    - tests/raw_artifacts/test_json.py::test_artifact_ingestion_rejects_tampering_limits_ambiguity_and_links
   P01-BOOTSTRAP:
     selectors:
     - tests/unit/test_bootstrap.py
@@ -1603,9 +1603,9 @@ phases:
         - -m
         - ruff
         - check
-        - src/least_privilege_agent/artifacts
+        - src/least_privilege_agent/raw_artifacts
         - src/least_privilege_agent/contracts/serialization.py
-        - tests/artifacts
+        - tests/raw_artifacts
       required_artifacts: []
     full:
       implemented: true
