@@ -1316,6 +1316,12 @@ cases:
     - tests/experiments/test_controlled_approval.py::test_only_exact_authored_request_is_approved
     - tests/experiments/test_controlled_approval.py::test_explicit_rejection_is_distinct_from_unmatched_request
     - tests/experiments/test_controlled_approver_api.py::test_changed_content_is_rejected_through_control_api
+  P09-INTERVALS:
+    selectors:
+    - tests/analysis/test_intervals.py
+    expected_nodes:
+    - tests/analysis/test_intervals.py::test_binomial_intervals_match_primary_formula_and_zero_success_bound
+    - tests/analysis/test_intervals.py::test_empty_counts_remain_unmeasured_and_invalid_counts_fail
   P06-CONTAINER-INPUTS:
     selectors:
     - tests/deployment/test_container_manifest.py
@@ -2747,6 +2753,20 @@ phases:
       - P09-SANITIZATION
       - P09-TRACEABILITY
       commands: []
+      required_artifacts: []
+    intervals:
+      implemented: true
+      requires:
+      - P01:full
+      cases:
+      - P09-INTERVALS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/analysis
+        - tests/analysis
       required_artifacts: []
     analysis-offline:
       implemented: false
