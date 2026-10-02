@@ -35,6 +35,8 @@ jobs:
         run: make verify-phase PHASE=P09 STAGE=intervals
       - name: Verify retry and missing-cell analysis accounting
         run: make verify-phase PHASE=P09 STAGE=cell-accounting
+      - name: Verify paired analysis and scheduled missingness
+        run: make verify-phase PHASE=P09 STAGE=paired-comparisons
       - name: Verify P02 with the fresh P01 prerequisite
         run: make verify-phase PHASE=P02
       - name: Verify P03 principal catalog section
