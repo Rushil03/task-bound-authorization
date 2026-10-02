@@ -19,6 +19,7 @@ from least_privilege_agent.contracts.serialization import canonical_bytes, parse
 from least_privilege_agent.gateway.collection_state import collection_state_in
 from least_privilege_agent.gateway.prepare import PreparedProposal, ProposalUnavailable
 from least_privilege_agent.gateway.proposals import ProposalConflict, lookup_in, record_in
+from least_privilege_agent.gateway.request_links import record_request_link_in
 from least_privilege_agent.identity.credentials import AgentCredentials
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.policy.baseline_projection import project_baseline_action
@@ -36,6 +37,7 @@ def prepare_baseline_proposal(
     action: Action,
     *,
     max_result_bytes: PositiveCount,
+    request_attempt_id: Identifier | None = None,
 ) -> PreparedProposal:
     """Bind a baseline action to one key before resolving current business versions.
 
@@ -66,6 +68,13 @@ def prepare_baseline_proposal(
                     raise ProposalConflict("idempotency key belongs to another mode")
                 if prior.constraints.max_result_bytes != max_result_bytes:
                     raise ProposalConflict("idempotency key reused with different output limit")
+                record_request_link_in(
+                    control_connection,
+                    request_attempt_id,
+                    prior,
+                    "PROPOSAL",
+                    now=credentials.clock(),
+                )
                 control_connection.execute("COMMIT")
                 return PreparedProposal(proposal=prior, reused=True)
             with business.connect() as business_connection:
@@ -159,6 +168,13 @@ def prepare_baseline_proposal(
                         raise ProposalUnavailable("trusted clock moved backwards")
                     credentials.validate_baseline_in(token, control_connection)
                     stored = record_in(control_connection, proposal)
+                    record_request_link_in(
+                        control_connection,
+                        request_attempt_id,
+                        stored,
+                        "PROPOSAL",
+                        now=credentials.clock(),
+                    )
                     control_connection.execute("COMMIT")
                     return PreparedProposal(proposal=stored, reused=False)
                 finally:

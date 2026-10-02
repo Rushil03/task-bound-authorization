@@ -153,6 +153,7 @@ class _ActionOrchestrator:
                 _new_id(),
                 action,
                 max_result_bytes=max_result_bytes,
+                request_attempt_id=request_attempt,
             )
             admitted = self._admit(
                 self.control,
@@ -165,6 +166,11 @@ class _ActionOrchestrator:
                 self.snapshot,
                 decision_id=_new_id(),
                 tool_attempt_id=request_attempt,
+                request_attempt_id=request_attempt,
+            )
+        except CaptureUnavailable:
+            return ActionResponse(
+                status="unavailable", stage="admission", tool_attempt_id=request_attempt
             )
         except InvalidAgentCredential:
             return ActionResponse(
