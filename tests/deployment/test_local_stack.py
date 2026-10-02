@@ -39,6 +39,8 @@ def free_port_block():
 
 
 @pytest.mark.gate_case("P06-LOCAL-STACK")
+@pytest.mark.gate_case("P06-CREDENTIAL-BOUNDARIES")
+@pytest.mark.gate_case("P06-SECRET-REDACTION")
 def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, monkeypatch):
     for variable in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
         monkeypatch.setenv(variable, "http://127.0.0.1:1")

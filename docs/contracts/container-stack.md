@@ -45,3 +45,21 @@ The generated `diagnostic` profile starts the non-root provider-neutral `agent-o
 
 A deployed outage cut stops the tool execution service before a fresh authorized READ. The gateway must retain UNKNOWN, expose no result, become unready, and block a new key. After the tool is healthy and the gateway restarts, startup reconciliation seals the same operation as FAILED_NO_EFFECT, readiness recovers, and same-key replay returns that terminal denial. Trusted control/tool records and unchanged business state verify the result. This is an interrupted dispatch before tool access; it does not prove a process crash during protected READ or commit.
 Tool listener configuration accepts exactly its service credential roles: execution requires the gateway key and excludes metadata/admin keys; control requires metadata/admin keys and excludes the gateway key. Combined loopback diagnostics still require all three. Both tool processes currently initialize the shared Engine and receive the distinct cursor key. The generated mounts and actual-container inspection enforce the service-key exclusions; missing required or extra unrelated keys fail configuration before the database/listener opens.
+
+
+## Fresh-checkout offline verification
+
+A different developer must record their identity and reviewed commit separately before P06 is marked DONE. CI's fresh checkout provides automated technical evidence, not that human acceptance. With the pinned Python/uv versions in README and working Docker Engine/Compose, use a new checkout and no provider credentials:
+
+```sh
+git clone https://github.com/Rushil03/task-bound-authorization.git lpa-independent-rebuild
+cd lpa-independent-rebuild
+git rev-parse HEAD
+make bootstrap
+docker build --target runtime -t lpa-runtime .
+make verify-all-offline
+```
+
+The cumulative command validates the dependency graph, executes each required component once, and then runs the full technical isolation gate. The container probe creates a fresh private temporary state directory, newly generated keys, empty databases, and a unique Compose project. It activates the authored synthetic task through the controller, runs authenticated positive actions and bypass/restart/redaction checks, and tears down containers/volumes even on failure. Each subsequent invocation resets by provisioning new state; no earlier database or token is reused. Fixed subnet collisions fail and must be resolved before rerunning. Only the sanitized report is retained in `artifacts/container/stack-probe.json`; the phase records hash-bind that report and all transitive prerequisite evidence to source dependencies.
+
+P06/full rejects a dirty checkout, unavailable current container evidence, invalid report shape, missing required proof fields, checksum changes, and stale dependency evidence. Its six registered cases reuse the existing configuration, live service, readiness, and locked-runtime checks together with the actual Docker report, rather than creating duplicate Docker suites. Inspect `artifacts/verification/<commit>/P06/*/gate.json` for `stage: full`, `status: PASS`, all six case counts, and prerequisite/artifact hashes. Keep the exact commit, image ID, commands, gate paths/checksums, and independent developer review in the delivery record. Full P06 remains IN_PROGRESS until that developer reproduces this procedure; P07 model calls remain blocked by that acceptance and funded settings.

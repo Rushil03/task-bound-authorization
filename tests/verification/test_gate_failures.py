@@ -252,7 +252,9 @@ def test_completed_gateway_phase_and_future_phases():
     ]
     assert registry.phases["P05"]["full"].implemented is True
     assert registry.phases["P05"]["full"].requires == ["P05:full-workflows"]
-    for phase in [f"P{i:02}" for i in range(6, 10)]:
+    assert registry.phases["P06"]["full"].implemented is True
+    assert "P06:container-stack" in registry.phases["P06"]["full"].requires
+    for phase in [f"P{i:02}" for i in range(7, 10)]:
         assert registry.phases[phase]["full"].implemented is False
         assert registry.phases[phase]["full"].cases
     assert registry.phases["P07"]["offline"].requires == ["P06:full"]
