@@ -155,6 +155,13 @@ def verify(root: Path, output: Path):
                 project + "_provider",
             }
             for container in inspected:
+                component = container["Config"]["Labels"]["com.docker.compose.service"]
+                destinations = {mount["Destination"] for mount in container["Mounts"]}
+                forbidden_keys = {
+                    "tools-execution": {"/inputs/admin.key", "/inputs/metadata.key"},
+                    "tools-control": {"/inputs/gateway.key"},
+                }
+                assert not destinations.intersection(forbidden_keys.get(component, set()))
                 assert container["HostConfig"]["ReadonlyRootfs"]
                 assert "ALL" in container["HostConfig"]["CapDrop"]
                 assert "no-new-privileges:true" in container["HostConfig"]["SecurityOpt"]

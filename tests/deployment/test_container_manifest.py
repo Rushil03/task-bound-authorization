@@ -41,8 +41,8 @@ def test_container_manifest_has_private_service_specific_mounts(tmp_path):
         "gateway": {"task.key", "baseline.key", "gateway.key"},
         "controller": {"task.key", "baseline.key", "controller.key", "metadata.key"},
         "approver": {"approver.key"},
-        "tools-execution": {"gateway.key", "metadata.key", "admin.key", "cursor.key"},
-        "tools-control": {"gateway.key", "metadata.key", "admin.key", "cursor.key"},
+        "tools-execution": {"gateway.key", "cursor.key"},
+        "tools-control": {"metadata.key", "admin.key", "cursor.key"},
     }
     models = {
         "gateway": GatewaySettings,
