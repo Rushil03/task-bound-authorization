@@ -31,6 +31,8 @@ jobs:
           echo "$RUNNER_TEMP/uv-tool/bin" >> "$GITHUB_PATH"
       - name: Verify P01 on locked runtime
         run: make verify-phase PHASE=P01
+      - name: Verify descriptive analysis intervals
+        run: make verify-phase PHASE=P09 STAGE=intervals
       - name: Verify P02 with the fresh P01 prerequisite
         run: make verify-phase PHASE=P02
       - name: Verify P03 principal catalog section

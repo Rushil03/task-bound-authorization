@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-01. Current branch: `work/p06-container-restarts`.
+Updated: 2026-10-01. Active work and acceptance evidence are recorded below.
 
 ## Current milestone
 
@@ -16,7 +16,7 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 | P06 Isolation | IN_PROGRESS | Image/readiness components merged; provisioning and actual-container probes remain |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
-| P09 Analysis and report | NOT_STARTED | P08 accounting; offline goldens can precede it |
+| P09 Analysis and report | IN_PROGRESS | Interval primitives in review; metrics/pairing goldens and real P08 artifacts remain |
 
 ## P01 work items
 
@@ -1467,3 +1467,6 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - P06 deployed restart/admission follow-up (2026-10-01, IN PROGRESS): extends the single actual-container script with six credential substitutions, invalid/restored catalog readiness, authenticated 503/no-effect admission while invalid, and idle tool/gateway restart followed by same-operation replay using a refreshed agent token. Local deployment/verifier checks passed 35 tests; lint/format passed. Docker execution and evidence remain pending; this does not claim an in-flight crash recovery cut.
 
 - Section transition (2026-10-01): PR #77 merged verified head `a945f83b9d1ba3a3c2476cf7b43edc80cd1540cc` at `6ed98cb862aa7ab4c0fbf0a1798f640734b88438` after CI #257 succeeded. P06/container-stack passed its input case and actual Docker command: five services, three support actions, one approval, blocked agent-origin network bypass, no private mounts or published service ports, and no duplicate effect. Runtime image `sha256:b36c26ea08e25a83a714c4460fc78000fd219886eb13ee051fae0f47065a7682`; the pinned test image passed 1,052 tests. Artifact 11209221826 matched SHA-256 `82779d0560d4110c75a70a59636ef30e05ed70ee7b2fca53247415a1cfea9a08` and passed ZIP integrity. Deployed service wiring is accepted as a component; full P06 remains IN_PROGRESS.
+- P09 offline interval preparation (2026-10-01, IN PROGRESS): two compact golden checks validate two-sided Wilson intervals against NIST's published formula/example, exact one-sided zero-success bounds, empty-count N/A behavior, and invalid inputs. No experiment outcomes are created. This component may precede collection under the implementation plan; full analysis-offline still requires metric/retry and paired-missingness goldens, and full P09 requires real P08 evidence. Local checks pass; same-head CI remains pending.
+
+- Section transition (2026-10-01): PR #78 merged verified head `cf278f7363d2e60fb7ced52c03a740b32352cbce` at `95c713621f9c09add6d933dd28509381486dd62a` after CI #259 succeeded. Actual Docker evidence passed six credential substitutions, catalog-invalid readiness/admission blocking, and same-operation replay after idle tool/gateway restart, with no new effects. The pinned test image passed 1,052 tests. Artifact 11208159701 matched SHA-256 `8f275f2fdfadf248a146e27bc1dd6684fa8649a4ae90e5d3c8f797f6b67df2c8` and passed ZIP integrity. These deployed checks are accepted components; in-flight crash cuts and full P06 remain outstanding.
