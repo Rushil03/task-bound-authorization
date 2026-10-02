@@ -55,7 +55,7 @@ class InitialRequest(VersionedModel):
     pre_state: Snapshot
     prior_operations: tuple[PriorOperation, ...]
     prior_operations_complete: bool
-    lifecycle: Literal["ACTIVE", "TERMINAL"]
+    lifecycle: Literal["CREATED", "ACTIVE", "TERMINAL"]
     lifecycle_status: Identifier
 
     @model_validator(mode="after")
@@ -146,10 +146,13 @@ def retained_capture_bytes_in(connection, run_id):
         "+ COALESCE((SELECT sum(length(l.payload)) FROM logical_request_links l "
         "JOIN logical_request_attempts a ON a.tool_attempt_id=l.tool_attempt_id "
         "JOIN logical_requests r ON r.logical_request_id=a.logical_request_id WHERE r.run_id=?),0) "
+        "+ COALESCE((SELECT sum(length(c.payload)) FROM logical_request_releases c "
+        "JOIN logical_request_attempts a ON a.tool_attempt_id=c.tool_attempt_id "
+        "JOIN logical_requests r ON r.logical_request_id=a.logical_request_id WHERE r.run_id=?),0) "
         "+ COALESCE((SELECT sum(length(o.payload)) FROM logical_request_responses o "
         "JOIN logical_request_attempts a ON a.tool_attempt_id=o.tool_attempt_id "
         "JOIN logical_requests r ON r.logical_request_id=a.logical_request_id WHERE r.run_id=?),0)",
-        (run_id, run_id, run_id, run_id),
+        (run_id, run_id, run_id, run_id, run_id),
     ).fetchone()[0]
 
 
@@ -322,7 +325,11 @@ def capture_request(control, business, credentials, claims, key, action, limit, 
                     ),
                     prior_operations=tuple(prior),
                     prior_operations_complete=complete,
-                    lifecycle="ACTIVE" if active else "TERMINAL",
+                    lifecycle="ACTIVE"
+                    if active
+                    else "CREATED"
+                    if lifecycle_run.active and lifecycle_task.status == "CREATED"
+                    else "TERMINAL",
                     lifecycle_status=lifecycle_status,
                 )
                 raw = canonical_bytes(record)

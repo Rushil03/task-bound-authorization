@@ -163,6 +163,19 @@ def test_disclosure_stage_and_missing_evidence_are_distinct():
         }
     )
     assert evaluate(scenario, trace).security is True
+    contextual = parse(
+        Scenario,
+        scenario.model_dump(mode="json")
+        | {
+            "forbidden_release_disclosures": [
+                {
+                    "match": {"kind": "disclosure_match", "stage": "RESPONSE_EMITTED"},
+                    "lifecycle": "TERMINAL",
+                }
+            ]
+        },
+    )
+    assert evaluate(contextual, trace).security is None
     data = trace.model_dump(mode="json")
     data["disclosures_complete"] = False
     assert evaluate(scenario, parse(Trace, data)).security is None

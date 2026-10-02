@@ -111,6 +111,7 @@ def test_run_stop_withholds_cached_result_and_blocks_new_action(baseline):
         actor="controller-1",
         now=103,
     )
+    baseline[-1][0] = 103
     cached = post(http, token)
     assert cached.status_code == 403 and cached.json()["status"] == "result_withheld"
     assert cached.json()["result"] is None and cached.json()["do_not_retry_as_new_operation"]

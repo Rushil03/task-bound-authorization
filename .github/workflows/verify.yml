@@ -47,6 +47,12 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=request-inventory
       - name: Verify consistent private effects inventory
         run: make verify-phase PHASE=P07 STAGE=effects-inventory
+      - name: Verify lifecycle context at release boundaries
+        run: make verify-phase PHASE=P07 STAGE=release-context
+      - name: Verify captured logical request metrics
+        run: make verify-phase PHASE=P09 STAGE=captured-requests
+      - name: Verify lifecycle disclosure findings and private analysis CLI
+        run: make verify-phase PHASE=P09 STAGE=lifecycle-disclosures
       - name: Verify descriptive analysis intervals
         run: make verify-phase PHASE=P09 STAGE=intervals
       - name: Verify retry and missing-cell analysis accounting

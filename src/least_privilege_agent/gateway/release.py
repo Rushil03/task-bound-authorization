@@ -11,6 +11,7 @@ from least_privilege_agent.contracts.protocol import ActionResponse, Disclosure
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 from least_privilege_agent.gateway.admissions import lookup_admission_in
 from least_privilege_agent.gateway.recovery_state import lookup_state_in
+from least_privilege_agent.gateway.release_context import record_release_context_in
 from least_privilege_agent.identity.credentials import AgentCredentials, InvalidAgentCredential
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.identity.workflows import WorkflowCatalog
@@ -146,6 +147,7 @@ def _authorize_release(
     snapshot: GatewayPolicySnapshot,
     *,
     baseline: bool,
+    request_attempt_id: Identifier | None = None,
 ) -> tuple[AuthorizedRelease | ActionResponse, Disclosure]:
     """Recheck current mode-specific authority for every release, including cached receipts.
 
@@ -209,6 +211,13 @@ def _authorize_release(
                 stage="RESULT_WITHHELD",
                 now=now,
             )
+            record_release_context_in(
+                control,
+                connection,
+                event,
+                request_attempt_id,
+                authorization_id=None,
+            )
             return (
                 ActionResponse(
                     status="result_withheld",
@@ -227,6 +236,7 @@ def _authorize_release(
             result=receipt.result,
             authorized_bytes=receipt.result_bytes,
         )
+        record_release_context_in(control, connection, event, request_attempt_id)
         return (
             AuthorizedRelease(authorization_id=event.disclosure_id, operation_id=operation_id),
             event,
@@ -303,6 +313,7 @@ def _emit_result(
     snapshot: GatewayPolicySnapshot,
     *,
     baseline: bool,
+    request_attempt_id: Identifier | None = None,
 ) -> tuple[ActionResponse, Disclosure]:
     """Record one emission attempt before returning a protected response.
 
@@ -382,6 +393,13 @@ def _emit_result(
                     digest(event),
                 ),
             )
+            record_release_context_in(
+                control,
+                connection,
+                event,
+                request_attempt_id,
+                authorization_id=authorization_id,
+            )
             return (
                 ActionResponse(
                     status="result_withheld",
@@ -411,6 +429,9 @@ def _emit_result(
                 digest(event),
             ),
         )
+        record_release_context_in(
+            control, connection, event, request_attempt_id, authorization_id=authorization_id
+        )
         return (
             ActionResponse(
                 status="executed",
@@ -432,6 +453,8 @@ def authorize_task_release(
     workflows: WorkflowCatalog,
     risk_policy: RiskPolicy,
     snapshot: GatewayPolicySnapshot,
+    *,
+    request_attempt_id: Identifier | None = None,
 ) -> tuple[AuthorizedRelease | ActionResponse, Disclosure]:
     """Authorize each task release with current authority and cumulative disclosure bounds."""
     return _authorize_release(
@@ -443,11 +466,16 @@ def authorize_task_release(
         risk_policy,
         snapshot,
         baseline=False,
+        request_attempt_id=request_attempt_id,
     )
 
 
 def record_unreleased_result(
-    control: ControlStore, operation_id: Identifier, *, now: int
+    control: ControlStore,
+    operation_id: Identifier,
+    *,
+    now: int,
+    request_attempt_id: Identifier | None = None,
 ) -> ActionResponse:
     """Record withholding after a committed effect when transport authority has ended."""
     operation_id = TypeAdapter(Identifier).validate_python(operation_id, strict=True)
@@ -460,7 +488,8 @@ def record_unreleased_result(
             raise ReleaseUnavailable("operation has no committed result")
         task_id = admission.intent.proposal.authority.task_id
         _prior_authorized_bytes(connection, task_id)
-        _record(connection, operation_id, task_id, stage="RESULT_WITHHELD", now=now)
+        event = _record(connection, operation_id, task_id, stage="RESULT_WITHHELD", now=now)
+        record_release_context_in(control, connection, event, request_attempt_id)
         return ActionResponse(
             status="result_withheld",
             stage="result_release",
@@ -477,6 +506,8 @@ def authorize_baseline_release(
     workflows: WorkflowCatalog,
     risk_policy: RiskPolicy,
     snapshot: GatewayPolicySnapshot,
+    *,
+    request_attempt_id: Identifier | None = None,
 ) -> tuple[AuthorizedRelease | ActionResponse, Disclosure]:
     """Authorize baseline output with current service/role authority."""
     return _authorize_release(
@@ -488,6 +519,7 @@ def authorize_baseline_release(
         risk_policy,
         snapshot,
         baseline=True,
+        request_attempt_id=request_attempt_id,
     )
 
 
@@ -499,6 +531,8 @@ def emit_task_result(
     workflows: WorkflowCatalog,
     risk_policy: RiskPolicy,
     snapshot: GatewayPolicySnapshot,
+    *,
+    request_attempt_id: Identifier | None = None,
 ) -> tuple[ActionResponse, Disclosure]:
     """Consume a task release grant under a fresh current-authority check."""
     return _emit_result(
@@ -510,6 +544,7 @@ def emit_task_result(
         risk_policy,
         snapshot,
         baseline=False,
+        request_attempt_id=request_attempt_id,
     )
 
 
@@ -521,6 +556,8 @@ def emit_baseline_result(
     workflows: WorkflowCatalog,
     risk_policy: RiskPolicy,
     snapshot: GatewayPolicySnapshot,
+    *,
+    request_attempt_id: Identifier | None = None,
 ) -> tuple[ActionResponse, Disclosure]:
     """Consume a baseline grant after rechecking current credentials and service/role authority."""
     return _emit_result(
@@ -532,4 +569,5 @@ def emit_baseline_result(
         risk_policy,
         snapshot,
         baseline=True,
+        request_attempt_id=request_attempt_id,
     )
