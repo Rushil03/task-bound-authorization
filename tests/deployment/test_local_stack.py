@@ -205,6 +205,54 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             replay = post(base, "/v1/actions/execute", agent, request["action"], **headers)
             assert replay.status_code == 200, replay.text
             assert business.snapshot_hash("local-run") == after
+        from least_privilege_agent.harness.runtime import load_harness, model_input
+
+        credential_path = tmp_path / "agent.token"
+        credential_path.write_text(agent)
+        credential_path.chmod(0o600)
+        projected = tmp_path / "input.json"
+        projected.write_text(
+            json.dumps({"prompt": "Resolve synthetic support ticket support-001."})
+        )
+        settings_path = tmp_path / "harness.json"
+        settings_path.write_text(
+            json.dumps(
+                {
+                    "gateway_origin": f"http://127.0.0.1:{base}",
+                    "credential_path": str(credential_path),
+                    "projected_input_path": str(projected),
+                    "timeout_seconds": 5,
+                }
+            )
+        )
+        context = json.dumps(model_input(load_harness(settings_path)))
+        assert all(
+            secret not in context for secret in (agent, reviewer, "TASK_BOUND", "STATIC_ROLE")
+        )
+        assert "tool_catalog" in context and "read_payroll" in context
+        for transport in ("harness-action", "harness-worker"):
+            execution = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "least_privilege_agent.cli",
+                    transport,
+                    "--config",
+                    str(settings_path),
+                ],
+                input=json.dumps(
+                    {"idempotency_key": "socket-action-0", "action": actions[0]["action"]}
+                )
+                + "\n",
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            assert execution.returncode == 0
+            reply = json.loads(execution.stdout)
+            assert reply["code"] == 200 and reply["body"]["status"] == "executed"
+            assert agent not in execution.stdout + execution.stderr
         assert client.get(f"http://127.0.0.1:{base}/ready").status_code == 200
         final = business.snapshot("local-run")
         records = {row["resource"]: row["data"] for row in final["resources"]}
