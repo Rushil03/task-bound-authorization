@@ -52,11 +52,11 @@ def _check(value: Any, depth: int = 0) -> None:
         raise WireError("unsupported JSON value type")
 
 
-def decode_json(raw: bytes | str) -> Any:
+def _decode_bounded_json(raw: bytes | str, *, max_bytes: int) -> Any:
     try:
         encoded = raw.encode("utf-8", errors="strict") if isinstance(raw, str) else raw
-        if not isinstance(encoded, bytes) or len(encoded) > MAX_WIRE_BYTES:
-            raise WireError("wire payload must be bounded bytes or text")
+        if not isinstance(encoded, bytes) or len(encoded) > max_bytes:
+            raise WireError("JSON payload must be bounded bytes or text")
         value = json.loads(
             encoded.decode("utf-8", errors="strict"),
             object_pairs_hook=_pairs,
@@ -67,6 +67,10 @@ def decode_json(raw: bytes | str) -> Any:
         return value
     except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
         raise WireError("invalid JSON payload") from exc
+
+
+def decode_json(raw: bytes | str) -> Any:
+    return _decode_bounded_json(raw, max_bytes=MAX_WIRE_BYTES)
 
 
 def canonical_bytes(value: BaseModel | Any) -> bytes:

@@ -1,0 +1,9 @@
+# Bounded raw JSON ingestion
+
+`read_json_artifact` accepts a trusted expected SHA-256, an explicit byte ceiling, and an explicit JSON value ceiling. It reads only a bounded regular file, refuses a final-component symlink, verifies the raw bytes, and applies the same strict JSON rules and Pydantic schema as transport parsing: no duplicate keys, floats, non-finite numbers, invalid Unicode, excessive depth, coercion, or extra schema fields. Failures expose sanitized messages without evidence contents. There is no truncation or fallback to partial evidence.
+
+The implementation caps caller limits at 64 MiB and one million values as finite memory safeguards. These are implementation ceilings, not selected experiment settings; the frozen manifest must supply tighter applicable limits. Every object key and value, array element, and container counts toward the structural ceiling. Domain-specific record counts and run/request/receipt linkage remain collector/schema responsibilities.
+
+The transport parser retains its 65,536-byte limit. A raw aggregate trace can exceed that limit and still be read through the artifact API when it satisfies the caller's explicit bounds and checksum. The checksum verifies bytes against trusted metadata; it is not authentication when both artifact and expected checksum come from an untrusted source. Parent-directory custody and access/retention remain operator responsibilities. This reader does not yet implement archive indexing, provider transcript capture, or report generation.
+
+Run `uv run --locked python -m pytest -q tests/artifacts` directly, or `make verify-phase PHASE=P01 STAGE=artifact-json` after fresh same-head P01 evidence. Two compact cases prove full large-trace preservation and unchanged transport rejection, plus checksum/bounds/strictness/symlink failure. These are test-only artifacts, not experiment results.
