@@ -36,7 +36,14 @@ def test_container_manifest_has_private_service_specific_mounts(tmp_path):
     boundary = compose["services"]["agent-origin"]
     assert boundary["profiles"] == ["diagnostic"]
     assert set(boundary["networks"]) == {"agent_data", "provider"}
-    assert "volumes" not in boundary and "environment" not in boundary and "ports" not in boundary
+    assert "environment" not in boundary and "ports" not in boundary
+    assert boundary["command"][0] == "harness-worker"
+    assert {item["target"] for item in boundary["volumes"]} == {
+        "/transport/agent.token",
+        "/runtime/harness.json",
+        "/projection/input.json",
+    }
+    assert all(item["read_only"] for item in boundary["volumes"])
     expected_keys = {
         "gateway": {"task.key", "baseline.key", "gateway.key"},
         "controller": {"task.key", "baseline.key", "controller.key", "metadata.key"},

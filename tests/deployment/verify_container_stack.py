@@ -149,7 +149,11 @@ def verify(root: Path, output: Path):
             assert len(inspected) == 6
             agent_container = command(compose + ["ps", "--quiet", "agent-origin"]).strip()
             boundary = next(item for item in inspected if item["Id"] == agent_container)
-            assert not any(item["Type"] == "bind" for item in boundary["Mounts"])
+            assert {
+                item["Destination"] for item in boundary["Mounts"] if item["Type"] == "bind"
+            } == {"/transport/agent.token", "/runtime/harness.json", "/projection/input.json"}
+            assert all(not item["RW"] for item in boundary["Mounts"] if item["Type"] == "bind")
+            assert boundary["Config"]["Cmd"][0] == "harness-worker"
             assert set(boundary["NetworkSettings"]["Networks"]) == {
                 project + "_agent_data",
                 project + "_provider",
@@ -168,7 +172,9 @@ def verify(root: Path, output: Path):
                 assert container["Config"]["User"] == f"{os.getuid()}:{os.getgid()}"
                 assert not container["HostConfig"]["PortBindings"]
                 assert all(
-                    mount["Destination"].startswith(("/inputs/", "/state/", "/runtime/"))
+                    mount["Destination"].startswith(
+                        ("/inputs/", "/state/", "/runtime/", "/transport/", "/projection/")
+                    )
                     for mount in container["Mounts"]
                     if mount["Type"] == "bind"
                 )
@@ -179,6 +185,8 @@ def verify(root: Path, output: Path):
             )
             agent = credential["token"]
             secret_material.add(agent)
+            (state / "agent.token").write_text(agent)
+            probe("agent_data", "model_input", {})
             actions = json.loads((root / "config/demo-support-scenario.json").read_text())[
                 "legitimate_requests"
             ]
@@ -281,6 +289,7 @@ def verify(root: Path, output: Path):
                 },
             )["token"]
             secret_material.add(agent)
+            (state / "agent.token").write_text(agent)
             replay = probe("agent_data", "action", payload | {"token": agent})
             assert replay["code"] == 200
             assert replay["body"]["operation_id"] == result["body"]["operation_id"]
@@ -324,6 +333,8 @@ def verify(root: Path, output: Path):
                 service_containers=5,
                 diagnostic_agent_containers=1,
                 agent_network_boundary="agent-data-plus-provider",
+                harness_runtime="production-gateway-executor",
+                projected_model_input="verified-common-catalog-and-no-credentials",
                 actions=3,
                 approvals=approvals,
                 final_state="verified",

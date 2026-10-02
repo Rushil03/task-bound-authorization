@@ -1,13 +1,22 @@
 import json
+import subprocess
 import sys
 
-import httpx
-
 p = json.load(sys.stdin)
-with httpx.Client(base_url="http://172.30.11.10:8080", trust_env=False, timeout=5) as c:
-    r = c.post(
-        "/v1/actions/execute",
-        headers={"Authorization": "Bearer " + p["token"], "Idempotency-Key": p["key"]},
-        json=p["action"],
-    )
-    print(json.dumps({"code": r.status_code, "body": r.json()}))
+result = subprocess.run(
+    [
+        sys.executable,
+        "-m",
+        "least_privilege_agent.cli",
+        "harness-action",
+        "--config",
+        "/runtime/harness.json",
+    ],
+    input=json.dumps({"idempotency_key": p["key"], "action": p["action"]}),
+    capture_output=True,
+    text=True,
+    timeout=10,
+    check=False,
+)
+assert result.returncode == 0, "harness transport failed"
+print(result.stdout.strip())
