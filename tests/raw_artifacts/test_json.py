@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from least_privilege_agent.raw_artifacts.json import ArtifactError, read_json_artifact
 from least_privilege_agent.contracts.scenario import Trace
 from least_privilege_agent.contracts.serialization import WireError, parse_wire
+from least_privilege_agent.raw_artifacts.json import ArtifactError, read_json_artifact
 
 pytestmark = pytest.mark.gate_case("P01-ARTIFACT-JSON")
 
