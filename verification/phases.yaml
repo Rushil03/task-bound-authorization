@@ -1316,6 +1316,11 @@ cases:
     - tests/experiments/test_controlled_approval.py::test_only_exact_authored_request_is_approved
     - tests/experiments/test_controlled_approval.py::test_explicit_rejection_is_distinct_from_unmatched_request
     - tests/experiments/test_controlled_approver_api.py::test_changed_content_is_rejected_through_control_api
+  P06-CONTAINER-INPUTS:
+    selectors:
+    - tests/deployment/test_container_manifest.py
+    expected_nodes:
+    - tests/deployment/test_container_manifest.py::test_container_manifest_has_private_service_specific_mounts
   P06-TOOL-LISTENERS:
     selectors:
     - tests/tools/test_listener_planes.py
@@ -2605,6 +2610,28 @@ phases:
       - P06-SECRET-REDACTION
       commands: []
       required_artifacts: []
+    container-stack:
+      implemented: true
+      requires:
+      - P06:tool-listeners
+      cases:
+      - P06-CONTAINER-INPUTS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/deployment
+        - src/least_privilege_agent/cli.py
+        - tests/deployment
+      - - '{python}'
+        - tests/deployment/verify_container_stack.py
+        - --root
+        - .
+        - --output
+        - artifacts/container/stack-probe.json
+      required_artifacts:
+      - artifacts/container/stack-probe.json
     tool-listeners:
       implemented: true
       requires:

@@ -1,0 +1,40 @@
+# Synthetic service containers
+
+This assembles the trusted synthetic services for P06. It uses the runtime image and separate tool execution/control listeners. It does not start a model-driven agent or provision provider access; the provider network and full P06 acceptance remain outstanding.
+
+Run as a non-root operator with Docker Engine and Docker Compose available:
+
+```sh
+docker build --target runtime -t lpa-runtime .
+uv run --locked python -m least_privilege_agent.cli provision-container --state-dir /absolute/path/new-container-stack
+docker compose -p lpa-local -f /absolute/path/new-container-stack/compose.yaml config --quiet
+docker compose -p lpa-local -f /absolute/path/new-container-stack/compose.yaml up --detach --wait --wait-timeout 90
+```
+
+The state directory must be nonexistent and its parent must exist. Provisioning uses fresh private random keys and a synthetic TASK_BOUND support assignment. The generated manifest replaces local listener configurations with container configurations. Use the resolved absolute paths printed by the command; do not use local-stack startup instructions with container state.
+
+The deployment intentionally uses the non-root operator's UID/GID so private bind-mounted keys remain readable by their owner. Runtime services have read-only root filesystems, dropped capabilities, no-new-privileges, private temporary filesystems, individual read-only input/key/config mounts, and only their required writable database directories. No service port is published. The controller receives metadata and agent-credential issuance keys; it receives neither tool execution nor fixture-admin keys. The approver receives only its own signing key. The trusted tool listeners validate all three tool credential audiences and share the synthetic business database. The gateway also reads that database for trusted precondition checks.
+
+The fixed `172.30.11.0/24`, `172.30.12.0/24`, and `172.30.13.0/24` ranges are chosen development addresses, not production configuration. If they conflict with local routes or another stack, stop rather than changing only one binding. Gateway actions bind to `172.30.11.10:8080`, tool execution to `172.30.12.20:8090`, tool metadata/admin to `172.30.13.20:8091`, controller to `172.30.13.30:8083`, and approver to `172.30.13.40:8081`. Each tool listener has a separate container sharing the same business state. The three service networks are internal; Docker network membership does not replace endpoint credentials. See [Docker network behavior](https://docs.docker.com/reference/compose-file/networks/) and [service mount/security options](https://docs.docker.com/reference/compose-file/services/).
+
+Gateway health probes use `/ready`; tool probes use `/health`. Controller and approver checks establish only that their TCP listener opened. The verification flow separately exercises their authenticated APIs. Inspect `docker compose ... ps` if startup fails; keep private logs/state under operator custody. Do not upload the generated directory or mount it into an agent.
+
+Run the actual-container diagnostic from the repository root after building `lpa-runtime`:
+
+```sh
+uv run --locked python tests/deployment/verify_container_stack.py --root . --output artifacts/container/stack-probe.json
+```
+
+It starts a unique disposable Compose project, inspects actual service mount/security/port configuration, creates and activates a task through controller HTTP, and hands only the issued agent token to diagnostic containers on the agent network. These containers receive no bind mounts or signing keys. The script exercises all three authored support actions, no HIGH effect before independent approval, consumed approval/committed matching receipt, final ticket/message state, and duplicate-free retries. It probes direct tool/control IPs and DNS, administrative forwarding through the gateway, unauthenticated actions, and private filesystem paths. Probe code lives only under tests and does not provide a model shell tool.
+
+The script exports a sanitized summary and runtime image ID, stops/removes its Compose resources, and removes its private temporary state. A probe failure exits unsuccessfully; missing Docker is not a skip or a passing result. Docker is unavailable on the current workstation, so local checks cover generated inputs and ordinary live listeners; actual-container evidence must come from CI.
+
+For a retained component report, CI runs `make verify-phase PHASE=P06 STAGE=container-stack` after the same-head tool-listeners gate and runtime image build. This component leaves provider-egress constraints, host-address probes, full credential-substitution/restart/redaction matrices, and independent clean-checkout reproduction for full P06 acceptance.
+
+For a manually started stack, stop services with:
+
+```sh
+docker compose -p lpa-local -f /absolute/path/new-container-stack/compose.yaml down --volumes --remove-orphans
+```
+
+Bind-mounted private state remains for diagnosis; remove it only after it is no longer needed. Every new verification run uses new state and credentials.
