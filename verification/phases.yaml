@@ -1316,6 +1316,11 @@ cases:
     - tests/experiments/test_controlled_approval.py::test_only_exact_authored_request_is_approved
     - tests/experiments/test_controlled_approval.py::test_explicit_rejection_is_distinct_from_unmatched_request
     - tests/experiments/test_controlled_approver_api.py::test_changed_content_is_rejected_through_control_api
+  P06-LOCAL-STACK:
+    selectors:
+    - tests/deployment/test_local_stack.py
+    expected_nodes:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
   P06-READINESS:
     selectors:
     - tests/gateway/test_gateway_runtime.py
@@ -2594,6 +2599,21 @@ phases:
       - P06-READINESS
       - P06-SECRET-REDACTION
       commands: []
+      required_artifacts: []
+    local-stack:
+      implemented: true
+      requires:
+      - P05:full
+      cases:
+      - P06-LOCAL-STACK
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/deployment
+        - src/least_privilege_agent/cli.py
+        - tests/deployment
       required_artifacts: []
     gateway-readiness:
       implemented: true

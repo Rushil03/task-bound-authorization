@@ -1,10 +1,10 @@
 # Delivery status
 
-Updated: 2026-10-01. Current branch: `work/p05-eight-development-workflows`.
+Updated: 2026-10-01. Current branch: `work/p06-local-stack-provisioning`.
 
 ## Current milestone
 
-P01–P04 are DONE within their accepted synthetic, provider-free boundaries. The full P04 gate and evidence review were accepted and merged through PR #48. P05 is IN_PROGRESS: task-scoped status, frozen synthetic approver roles, durable transitions, an independent approver API, a manual operator interface, atomic HIGH approval consumption, post-admission integrity handling, revocation serialization, approved resource-version race checks, controlled approval integration, and four local workflows in all three modes are merged through PR #64. This section adds four read-only development paths and a three-mode matrix. P06 service startup work is progressing separately; deployed isolation and full phase acceptance remain. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
+P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR #74 accepted the full P05 gate: 22 required cases and 102 passing executions, including all eight development workflows in three modes, approval denial paths, and required races. P06 is IN_PROGRESS: runtime image minimization and gateway readiness are merged; local stack provisioning is the current slice. Container network, mount, and credential isolation remain unaccepted. This task owns implementation; no additional human developers have been assigned. Repository owner: Rushil03.
 
 | Phase | State | Evidence / next dependency |
 | --- | --- | --- |
@@ -12,8 +12,8 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 | P02 Synthetic tools and state | DONE | PR #2 merged; 221 phase cases and 348 container tests pass |
 | P03 Identity and task registry | DONE | PR #8 full-phase acceptance; subsequent gates remain passing |
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
-| P05 Approval | IN_PROGRESS | Eight provider-free development paths in review; full approval/negative matrix remains |
-| P06 Isolation | IN_PROGRESS | Four service startup components in progress; P05 acceptance and actual-container probes remain |
+| P05 Approval | DONE | PR #74 full-phase acceptance; 22 cases and 102 passing executions |
+| P06 Isolation | IN_PROGRESS | Image/readiness components merged; provisioning and actual-container probes remain |
 | P07 Agent and corpus | NOT_STARTED | P06; provider/settings and paid pilot budget |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
 | P09 Analysis and report | NOT_STARTED | P08 accounting; offline goldens can precede it |
@@ -33,7 +33,7 @@ P01–P04 are DONE within their accepted synthetic, provider-free boundaries. Th
 
 Python 3.14.7 has been installed using a task-invoked uv 0.12.15. The user's global uv installation was not changed. The Python 3.14 branch is supported according to the official developer guide. The official Python image `3.14.7-slim-bookworm` was resolved through the Docker registry; container build/runtime checks passed in GitHub Actions. Docker remains absent locally; no local container execution is claimed.
 
-No provider credentials, real enterprise data, or paid model calls have been used. The authenticated synthetic tool API is implemented. Agent/gateway authorization enforcement and experiment runs remain later-phase work.
+No provider credentials, real enterprise data, or paid model calls have been used. The authenticated synthetic tool API is implemented. Agent/gateway authorization enforcement is accepted for synthetic workflows. Model-driven experiment runs remain later-phase work.
 
 ## Checkpoint log
 
@@ -1449,3 +1449,7 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-10-01): PR #73 merged final tested head `a6e8937b8cdd79619a4884fff0eeb33db5270215` at `e7e2ef0fe4b4f1e5644a5d78b9e667bff0e2dd36` after CI #247 succeeded. The P06/gateway-readiness gate collected and passed its case. Retained artifact 11199428451 matched SHA-256 `6615007f2bcc0e791948cf9853131ba98ba1db86ea5ea3966b287a6f96463915` and passed ZIP integrity. This closes live gateway readiness as a component, not P06 isolation.
 
 - P05 final acceptance audit (2026-10-01, IN REVIEW): the seven remaining named cases are mapped to existing direct tests rather than new duplicate tests. Local gate-plugin executions passed for valid HIGH execution, credential/role separation, approval tampering, one-use consumption, expiry/revocation, version changes, and controlled approver predicates; each selector collected exactly its registered nodes. The P05/full stage now requires the full-workflows component, reruns all 22 registered phase cases with repository-wide lint/format checks, and is pending same-head CI and evidence review. P05 remains IN_PROGRESS until that review is accepted.
+
+- Phase transition (2026-10-01): PR #74 merged verified head `5806a01778bed868a4d091b09cf4a77e0010cb30` at `9ee6a862ae965220f79042a3d7941988128d85c1` after CI #250 succeeded. Full P05 passed 22 cases and 102 executions with no failures/skips. Retained artifact 11200655489 matched SHA-256 `e30eeb4e210d917263eb90d6cf3c1e7974771c69241e6b0a200449fe46dfb0da` and passed ZIP integrity. P05 is DONE within the synthetic, provider-free boundary.
+
+- P06 local provisioning (2026-10-01, IN PROGRESS): a fresh private directory receives eight distinct random keys, frozen catalogs/policy, seeded synthetic databases, and matching loopback service configurations. One integration case starts all four real subprocess listeners, creates/activates a task over controller HTTP, obtains its agent credential, executes support, blocks agent approval authority, approves through the independent listener, and verifies one committed HIGH receipt, one consumed approval, and replay without duplicate effects. The direct local case passes; same-head CI and gate review remain pending. Same-user loopback is not container isolation.
