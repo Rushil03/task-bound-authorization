@@ -21,6 +21,8 @@ def main():
             "demo-approval-matrix",
             "provision-local",
             "provision-container",
+            "harness-action",
+            "harness-worker",
         ),
     )
     parser.add_argument("--manifest")
@@ -39,6 +41,42 @@ def main():
     args = parser.parse_args()
     if args.base_port != 8080 and args.command != "provision-local":
         parser.error("--base-port is only supported by provision-local")
+    if args.command in {"harness-action", "harness-worker"}:
+        import sys
+
+        from .contracts.base import MAX_WIRE_BYTES
+        from .contracts.serialization import canonical_bytes, parse_wire
+        from .harness.runtime import HarnessError, ToolCommand, execute_command, load_harness
+
+        if (
+            not args.config
+            or args.manifest
+            or args.component
+            or args.state_dir
+            or args.scenario
+            or args.source
+            or args.mode != "TASK_BOUND"
+        ):
+            parser.error("harness requires only an explicit --config")
+        try:
+            settings = load_harness(Path(args.config))
+            while raw := sys.stdin.buffer.readline(MAX_WIRE_BYTES + 2):
+                command = parse_wire(ToolCommand, raw)
+                result = execute_command(settings, command)
+                sys.stdout.buffer.write(canonical_bytes(result) + b"\n")
+                sys.stdout.buffer.flush()
+                if args.command == "harness-action" or result["body"]["status"] in {
+                    "outcome_unknown",
+                    "result_withheld",
+                    "unavailable",
+                    "invalid_credential",
+                }:
+                    return
+            if args.command == "harness-action":
+                raise HarnessError("one tool command is required")
+        except OSError, ValueError, HarnessError:
+            parser.exit(1, "harness failed; retain request identity and reconcile delivery\n")
+        return
     if args.command in {"provision-local", "provision-container"}:
         if (
             not args.state_dir

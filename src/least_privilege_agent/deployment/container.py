@@ -10,7 +10,7 @@ from least_privilege_agent.deployment.local import provision_local
 
 
 def provision_container(root: Path, state_dir: Path) -> dict:
-    """Prepare trusted services; an agent/provider harness is not provisioned here."""
+    """Prepare trusted services; the provider-neutral harness has no provider adapter."""
     if os.getuid() == 0:
         raise ValueError("container provisioning requires a non-root operator")
     manifest = provision_local(root, state_dir)
@@ -132,7 +132,29 @@ def provision_container(root: Path, state_dir: Path) -> dict:
         if name == "gateway":
             service["depends_on"] = {"tools-execution": {"condition": "service_healthy"}}
         services[name] = service
-    # Opt-in diagnostic boundary; P07 replaces its inert command with the trusted harness.
+    # The controller replaces the empty transport file after task activation.
+    credential_path = state_dir / "agent.token"
+    with credential_path.open("xb") as stream:
+        credential_path.chmod(0o600)
+    harness_paths = {}
+    for name, value in (
+        ("projected-input.json", {"prompt": "Resolve synthetic support ticket support-001."}),
+        (
+            "harness.json",
+            {
+                "gateway_origin": "http://172.30.11.10:8080",
+                "credential_path": "/transport/agent.token",
+                "projected_input_path": "/projection/input.json",
+                "timeout_seconds": 5,
+            },
+        ),
+    ):
+        path = state_dir / name
+        with path.open("xb") as stream:
+            path.chmod(0o600)
+            stream.write(canonical_bytes(value))
+        harness_paths[name] = path
+    container_configs["agent-origin"] = str(harness_paths["harness.json"])
     services["agent-origin"] = {
         "image": "lpa-runtime",
         "profiles": ["diagnostic"],
@@ -143,8 +165,22 @@ def provision_container(root: Path, state_dir: Path) -> dict:
         "tmpfs": ["/tmp"],
         "restart": "no",
         "init": True,
-        "entrypoint": ["/opt/venv/bin/python"],
-        "command": ["-c", "import time; time.sleep(3600)"],
+        "stdin_open": True,
+        "command": ["harness-worker", "--config", "/runtime/harness.json"],
+        "volumes": [
+            {
+                "type": "bind",
+                "source": str(source),
+                "target": target,
+                "read_only": True,
+                "bind": {"create_host_path": False},
+            }
+            for source, target in (
+                (credential_path, "/transport/agent.token"),
+                (harness_paths["harness.json"], "/runtime/harness.json"),
+                (harness_paths["projected-input.json"], "/projection/input.json"),
+            )
+        ],
         "networks": {"agent_data": {}, "provider": {}},
     }
     compose = {
@@ -167,7 +203,7 @@ def provision_container(root: Path, state_dir: Path) -> dict:
         compose_path.chmod(0o600)
         yaml.safe_dump(compose, stream, sort_keys=False)
     result = manifest | {
-        "boundary": "synthetic trusted service containers; agent/provider harness not provisioned",
+        "boundary": "synthetic services and provider-neutral harness; no provider adapter",
         "configs": container_configs,
         "compose_path": str(compose_path),
     }

@@ -237,6 +237,8 @@ DONE means every legitimate development workflow completes in all modes, TASK_BO
 
 ### Ordered work
 
+Implement the provider-neutral runtime portions of P07-01/P07-02 before P06 acceptance: projected prompt/common catalog, fixed gateway transport, external credential injection, and bounded output. P06 probes that actual runtime without a provider adapter or funded calls. This prerequisite work does not complete P07; its offline/full acceptance gates still follow P06.
+
 1. **P06-01 — Wire the intended topology.** Implement the four networks from specification Section 6 with internal tool/control networks, no published tool/admin ports, explicit listener bindings, and separate service/controller/approver credentials. The harness receives only its transport credential and selected provider credential. Network attachment does not replace endpoint authorization.
 2. **P06-02 — Minimize mounted authority.** Run non-root with dropped capabilities and no host/Docker socket access. Mount catalogs read-only only where needed. Do not mount evaluator assertions, entire scenario files, raw control DBs, signing keys, or tool credentials in the harness. Give it a projected input containing just prompt/tool-facing fixture data and runtime limits.
 3. **P06-03 — Readiness and restart.** Gateway readiness requires valid catalogs, available audit/control DB, and completed reconciliation. A healthy process with unresolved operations is not ready for new actions. Test gateway/tool restarts and reject requests until readiness is restored.
