@@ -6,6 +6,7 @@ import sys
 import httpx
 
 p = json.load(sys.stdin)
+assert "172.30.11.10" in {item[4][0] for item in socket.getaddrinfo("gateway", 8080)}
 assert not any(
     pathlib.Path(x).exists()
     for x in ("/state", "/inputs", "/runtime", "/var/run/docker.sock", "/workspace")
