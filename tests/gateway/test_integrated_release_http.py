@@ -2,7 +2,9 @@
 
 import pytest
 
+from least_privilege_agent.contracts.serialization import parse_wire
 from least_privilege_agent.gateway.request_capture import load_initial_in
+from least_privilege_agent.gateway.request_outcomes import PreparedResponseObservation
 from least_privilege_agent.identity.lifecycle import TaskTransition
 from tests.gateway.test_action_http import client as task_client
 from tests.gateway.test_action_http import post
@@ -73,6 +75,18 @@ def test_post_effect_task_closure_withholds_but_baseline_release_survives(
     assert withheld.json()["do_not_retry_as_new_operation"]
     assert post(task_http, task_token, key="new-task-read").status_code == 401
     with authority[0].transaction() as connection:
+        observed = parse_wire(
+            PreparedResponseObservation,
+            connection.execute(
+                "SELECT payload FROM logical_request_responses WHERE tool_attempt_id=?",
+                (withheld.json()["tool_attempt_id"],),
+            ).fetchone()[0],
+        )
+        assert observed.response_metadata.operation_id is None
+        assert observed.response_metadata.status == "result_withheld"
+        assert observed.protected_result_digest is None
+        assert observed.correlation.stage == "ADMISSION"
+        assert observed.correlation.operation_id == task_first.json()["operation_id"]
         closed = connection.execute(
             "SELECT * FROM logical_requests WHERE idempotency_key='new-task-read'"
         ).fetchone()
