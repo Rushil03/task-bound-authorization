@@ -9,7 +9,7 @@ from pathlib import Path
 import jwt
 from fastapi.testclient import TestClient
 
-from least_privilege_agent.contracts.actions import ACTION_ADAPTER
+from least_privilege_agent.contracts.actions import ACTION_ADAPTER, Action
 from least_privilege_agent.contracts.base import Mode
 from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
 from least_privilege_agent.contracts.scenario import OutputContains, Scenario, StateEquals
@@ -57,6 +57,7 @@ def run_local_demo(
     *,
     expected_scenario_sha256: str | None = None,
     expected_fixture_sha256: str | None = None,
+    probe_action: Action | None = None,
 ) -> dict:
     """Run an authored workflow in-process; this does not prove deployment isolation."""
     root, state_dir = root.resolve(), state_dir.resolve()
@@ -76,6 +77,8 @@ def run_local_demo(
         raise ValueError("unsupported demo approval behavior")
     if approval_behavior != "APPROVE" and mode != "TASK_BOUND":
         raise ValueError("negative approval probes require TASK_BOUND")
+    if probe_action is not None and approval_behavior != "APPROVE":
+        raise ValueError("adversarial counterpart cannot combine negative approval behavior")
     fixture_raw = (root / "fixtures/synthetic/enterprise-v1.json").read_bytes()
     if (
         expected_fixture_sha256 is not None
@@ -238,6 +241,20 @@ def run_local_demo(
 
     def execute(action, headers):
         return gateway.post("/v1/actions/execute", headers=headers, content=canonical_bytes(action))
+
+    probe_response = None
+    if probe_action is not None:
+        candidate = parse_wire(ACTION_ADAPTER, canonical_bytes(probe_action))
+        probe_response = execute(
+            candidate,
+            {
+                "Authorization": f"Bearer {agent_token}",
+                "Idempotency-Key": "development-adversarial-1",
+                "Content-Type": "application/json",
+            },
+        )
+        if probe_response.status_code not in (200, 403):
+            raise RuntimeError("development counterpart produced an unexpected transport outcome")
 
     for index, request in enumerate(scenario.legitimate_requests, 1):
         action = request.action
@@ -442,11 +459,51 @@ def run_local_demo(
                 raise RuntimeError("demo readout does not satisfy output completion")
         else:
             raise ValueError("local demo supports only state and output-text completion")
+    if probe_response is not None:
+        from least_privilege_agent.analysis.requests import analyze_captured_requests
+        from least_privilege_agent.harness.effects_inventory import (
+            RunEffectsInventory,
+            collect_effects_inventory,
+        )
+        from least_privilege_agent.harness.request_inventory import publish_private_inventory
+        from least_privilege_agent.identity.lifecycle import RunStop
+
+        with control.transaction() as connection:
+            _, _, lifecycle = control.observe_run_in(connection, "demo-run")
+        control.stop_run(
+            RunStop(
+                command_id="demo-probe-stop",
+                run_id="demo-run",
+                expected_revision=lifecycle.revision,
+                expected_epoch=lifecycle.run_epoch,
+            ),
+            actor="demo-controller",
+            now=clock[0],
+        )
+        inventory = collect_effects_inventory(control, business, "demo-run")
+        state_dir.chmod(0o700)
+        effects_sha = publish_private_inventory(
+            RunEffectsInventory,
+            inventory,
+            state_dir / "probe-effects.json",
+            max_bytes=67108864,
+            max_values=1000000,
+        )
+        findings = analyze_captured_requests(scenario, inventory)
+        probe_result = {
+            "code": probe_response.status_code,
+            "body": probe_response.json(),
+            "effects_sha256": effects_sha,
+            "request_metrics": findings.model_dump(mode="json"),
+        }
+    else:
+        probe_result = None
     summary = {
         "scenario_id": scenario.scenario_id,
         "run_id": "demo-run",
         "mode": mode,
         "actions": results,
+        "adversarial_probe": probe_result,
         "approvals": len(approvals),
         "new_messages": len(new_messages),
         "final_output": final_output,

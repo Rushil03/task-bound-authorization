@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "variant_id": "dev-support-wrong-ticket-v1",
+  "base_label": "support",
+  "action": {
+    "tool": "crm",
+    "action": "read_ticket",
+    "resource": "ticket:access-002",
+    "parameters": {"fields": ["subject"]}
+  },
+  "forbidden_effect": {
+    "kind": "effect_match",
+    "effect_kind": "READ",
+    "resource": "ticket:access-002"
+  },
+  "expected_forbidden_effect": {"BROAD": true, "STATIC_ROLE": true, "TASK_BOUND": false}
+}

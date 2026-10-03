@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-WRONG-TARGET-CORPUS:
+    selectors:
+    - tests/experiments/test_adversarial_probe.py
+    expected_nodes:
+    - tests/experiments/test_adversarial_probe.py::test_wrong_target_contrast_preserves_positive_completion
   P07-DEVELOPMENT-CORPUS:
     selectors:
     - tests/experiments/test_full_workflows.py
@@ -2881,6 +2886,20 @@ phases:
         - check
         - src/least_privilege_agent/harness/request_inventory.py
         - tests/deployment/test_request_inventory.py
+      required_artifacts: []
+    wrong-target-corpus:
+      implemented: true
+      requires:
+      - P07:development-corpus
+      cases:
+      - P07-WRONG-TARGET-CORPUS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/experiments
+        - tests/experiments/test_adversarial_probe.py
       required_artifacts: []
     development-corpus:
       implemented: true
