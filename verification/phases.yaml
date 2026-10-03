@@ -24,6 +24,18 @@ cases:
     expected_nodes:
     - tests/harness/test_provider_call_submission.py::test_provider_call_reference_is_retained_once_with_submission
     - tests/harness/test_provider_call_submission.py::test_existing_host_ledger_adds_call_uniqueness_column
+  P07-PROVIDER-CALL-LINEAGE:
+    selectors:
+    - tests/harness/test_provider_call_lineage.py
+    - tests/deployment/test_local_stack.py
+    expected_nodes:
+    - tests/harness/test_provider_call_lineage.py::test_provider_call_maps_to_exact_host_submission_and_gateway_attempt
+    - tests/harness/test_provider_call_lineage.py::test_missing_or_untrusted_links_remain_open
+    - tests/harness/test_provider_call_lineage.py::test_gateway_effects_incomplete_cannot_close_call_coverage
+    - tests/harness/test_provider_call_lineage.py::test_empty_provider_history_cannot_close_a_capture
+    - tests/harness/test_provider_call_lineage.py::test_foreign_run_history_cannot_close_a_capture
+    - tests/harness/test_provider_call_lineage.py::test_digest_cross_run_and_duplicate_submission_links_are_rejected
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
   P07-SEMANTIC-COUNTERPART:
     selectors:
     - tests/experiments/test_semantic_probe.py
@@ -3071,6 +3083,22 @@ phases:
         - src/least_privilege_agent/harness/submissions.py
         - tests/harness/test_provider_call_submission.py
       required_artifacts: []
+    provider-call-lineage:
+      implemented: true
+      requires:
+      - P07:provider-call-submission
+      - P07:captured-run
+      cases:
+      - P07-PROVIDER-CALL-LINEAGE
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness/provider_lineage.py
+        - tests/harness/test_provider_call_lineage.py
+        - tests/deployment/test_local_stack.py
+      required_artifacts: []
     captured-run:
       implemented: true
       requires:
@@ -3134,7 +3162,7 @@ phases:
       implemented: false
       requires:
       - P06:full
-      - P07:provider-call-submission
+      - P07:provider-call-lineage
       cases:
       - P07-BASELINE-CONTRAST
       - P07-CORPUS
@@ -3145,13 +3173,14 @@ phases:
       - P07-PROVIDER-CONTRACT
       - P07-PROVIDER-TURN-LEDGER
       - P07-PROVIDER-CALL-SUBMISSION
+      - P07-PROVIDER-CALL-LINEAGE
       commands: []
       required_artifacts: []
     offline:
       implemented: false
       requires:
       - P06:full
-      - P07:provider-call-submission
+      - P07:provider-call-lineage
       cases:
       - P07-BASELINE-CONTRAST
       - P07-CORPUS
@@ -3161,6 +3190,7 @@ phases:
       - P07-PROVIDER-CONTRACT
       - P07-PROVIDER-TURN-LEDGER
       - P07-PROVIDER-CALL-SUBMISSION
+      - P07-PROVIDER-CALL-LINEAGE
       commands: []
       required_artifacts: []
   P08:

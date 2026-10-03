@@ -259,11 +259,15 @@ def test_completed_gateway_phase_and_future_phases():
         assert registry.phases[phase]["full"].cases
     assert registry.phases["P07"]["offline"].requires == [
         "P06:full",
-        "P07:provider-call-submission",
+        "P07:provider-call-lineage",
     ]
     assert registry.phases["P07"]["provider-call-submission"].requires == [
         "P07:provider-turn-ledger",
         "P07:host-submissions",
+    ]
+    assert registry.phases["P07"]["provider-call-lineage"].requires == [
+        "P07:provider-call-submission",
+        "P07:captured-run",
     ]
     assert set(registry.phases["P08"]["preflight"].requires) == {"P07:full", "P09:analysis-offline"}
     assert registry.phases["P09"]["analysis-offline"].requires == ["P01:full"]

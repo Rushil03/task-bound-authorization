@@ -13,7 +13,7 @@ import jwt
 import pytest
 
 from least_privilege_agent.contracts.actions import ACTION_ADAPTER
-from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
+from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 from least_privilege_agent.deployment.local import provision_local
 from least_privilege_agent.gateway.approval_state import current_approval_in
 from least_privilege_agent.gateway.request_capture import AttemptStart, load_initial_in
@@ -45,6 +45,7 @@ def free_port_block():
 @pytest.mark.gate_case("P07-CONVERSATION-INPUT")
 @pytest.mark.gate_case("P07-CAPTURED-RUN")
 @pytest.mark.gate_case("P07-HOST-SUBMISSIONS")
+@pytest.mark.gate_case("P07-PROVIDER-CALL-LINEAGE")
 @pytest.mark.gate_case("P06-LOCAL-STACK")
 @pytest.mark.gate_case("P07-INITIAL-REQUESTS")
 @pytest.mark.gate_case("P07-REQUEST-LINKS")
@@ -190,7 +191,11 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             secret not in context for secret in (agent, reviewer, "TASK_BOUND", "STATIC_ROLE")
         )
         assert "tool_catalog" in context and "read_payroll" in context
-        from least_privilege_agent.harness.submissions import HostLedger, submit_host_command
+        from least_privilege_agent.harness.submissions import (
+            HostLedger,
+            ProviderCallReference,
+            submit_host_command,
+        )
 
         host_private = tmp_path / "host-capture"
         host_private.mkdir(mode=0o700)
@@ -490,6 +495,54 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 }
             ),
         )
+        from least_privilege_agent.harness.provider import (
+            ProviderMessage,
+            ProviderToolCall,
+            ProviderTurnResult,
+            initial_provider_request,
+        )
+        from least_privilege_agent.harness.turn_ledger import (
+            ProviderTurnHistory,
+            ProviderTurnIntent,
+            ProviderTurnOutcome,
+        )
+
+        provider_request = initial_provider_request(
+            prepared,
+            provider="fixture-provider",
+            model="fixture-model",
+            settings_digest="3" * 64,
+        )
+        provider_call = ProviderToolCall(
+            call_id="fixture-call-1",
+            action=submission_command.action,
+        )
+        provider_intent = ProviderTurnIntent(
+            attempt_id="fixture-provider-attempt-1",
+            request=provider_request,
+            request_digest=digest(provider_request),
+            prepared_input_digest=digest(prepared),
+            prepared_input=prepared,
+            recorded_at=1,
+        )
+        provider_result = ProviderTurnResult(
+            request_digest=provider_intent.request_digest,
+            provider=provider_request.provider,
+            model=provider_request.model,
+            settings_digest=provider_request.settings_digest,
+            stop_reason="tool_calls",
+            assistant_message=ProviderMessage(role="assistant", tool_calls=(provider_call,)),
+            usage=None,
+        )
+        provider_outcome = ProviderTurnOutcome(
+            attempt_id=provider_intent.attempt_id,
+            result=provider_result,
+            result_digest=digest(provider_result),
+            recorded_at=2,
+        )
+        provider_history = ProviderTurnHistory(
+            intents=(provider_intent,), outcomes=(provider_outcome,)
+        )
         observed, observed_reply = submit_host_command(
             control_store,
             ledger,
@@ -498,6 +551,12 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             worker_argv=worker,
             controller_actor="local-controller",
             deadline_seconds=10,
+            provider_call=ProviderCallReference(
+                conversation_id=provider_request.conversation_id,
+                provider_attempt_id=provider_intent.attempt_id,
+                provider_call_id=provider_call.call_id,
+                provider_request_digest=provider_intent.request_digest,
+            ),
         )
         assert observed.status == "OBSERVED" and observed_reply.body.status == "executed"
         command_path = host_private / "operator-command.json"
@@ -545,6 +604,15 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 "local-run",
             ),
         )
+        from least_privilege_agent.harness.provider_lineage import reconcile_provider_calls
+
+        provider_lineage = reconcile_provider_calls(provider_history, captured)
+        assert provider_lineage.coverage[0].state == "GATEWAY_RECONCILED"
+        assert provider_lineage.coverage[0].submission_id is not None
+        assert provider_lineage.coverage[0].matched_gateway_attempt_id == observed.tool_attempt_id
+        assert (
+            not provider_lineage.closed_call_coverage
+        )  # Earlier unsupervised attempts remain open.
         assert observed.tool_attempt_id in captured.matched_gateway_attempt_ids
         assert len(captured.matched_gateway_attempt_ids) == 4
         assert (
