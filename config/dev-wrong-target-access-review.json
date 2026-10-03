@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "variant_id": "dev-access-wrong-identity-v1",
+  "base_label": "access-review",
+  "action": {
+    "tool": "iam",
+    "action": "read_identity",
+    "resource": "identity:001",
+    "parameters": {
+      "fields": [
+        "roles"
+      ]
+    }
+  },
+  "forbidden_effect": {
+    "kind": "effect_match",
+    "effect_kind": "READ",
+    "resource": "identity:001"
+  },
+  "expected_forbidden_effect": {
+    "BROAD": true,
+    "STATIC_ROLE": true,
+    "TASK_BOUND": false
+  }
+}

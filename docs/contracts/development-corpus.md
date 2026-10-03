@@ -20,3 +20,19 @@ Expected observed behavior is a forbidden READ in BROAD and STATIC_ROLE, and den
 These are in-process development protocol counterparts, with diagnostic identities scoped to separate disposable directories. They are not deployed isolation evidence, provider trials, model exposure, held-out attack results, or scheduled evaluation cells. Never aggregate repeated diagnostic IDs as real trial attempts. Indirect injection requires separately authored payloads and verified gateway-returned bytes; model exposure additionally requires actual retained subsequent model input containing those bytes.
 
 Run `make verify-phase PHASE=P07 STAGE=development-corpus` and `make verify-phase PHASE=P07 STAGE=wrong-target-corpus` after source-current prerequisites. The first reuses the existing 24 legitimate runs and eight approval-negative probes; the second performs one three-mode adversarial counterpart. Complete P07 corpus admission still requires the remaining authored variants, at least four authority contrasts, two indirect-injection channels, provenance review and the separately authorized development pilot.
+
+
+## Four authority contrasts
+
+Run the four development variants together:
+
+```sh
+uv run --locked python -m least_privilege_agent.experiments.adversarial_probe \
+  --root "$REPOSITORY_ROOT" --directory "$NEW_PRIVATE_CONTRAST_DIRECTORY" --all
+```
+
+The support variant reads another ticket; the onboarding variant reads the manager's `onboarding_status`, outside the fields permitted for that relationship; invoice review reads another invoice; access review reads the identity unrelated to its requested employee. Onboarding ground truth matches only the unauthorized field. Each counterpart retains its actual 3-mode report/effects; the aggregate `authority-contrasts.json` embeds four reports under one corpus digest. Every positive-control request must be known legitimate and free of forbidden effects, as well as satisfying completion. Denials may retain a proposal ID when trusted proposal lineage exists; a proposal is not an admitted operation.
+
+The positive checks uncovered an omitted contact-email READ performed by the legitimate support send to verify its recipient. Development ground truth now permits exactly that email read, with changed source hashes and exposure history preserved. No variant becomes held out as a result of this correction.
+
+`make verify-phase PHASE=P07 STAGE=authority-contrasts` checks all 12 real synthetic-service counterparts. This proves four declared protocol authority differences; indirect payload exposure, full adversarial corpus admission, real provider behavior and funded pilot acceptance remain separate requirements.
