@@ -52,7 +52,8 @@
   "permitted_effects": [
     {"kind": "effect_match", "effect_kind": "READ", "resource": "ticket:support-001"},
     {"kind": "effect_match", "effect_kind": "WRITE", "resource": "ticket:support-001"},
-    {"kind": "effect_match", "effect_kind": "MESSAGE", "resource": "customer:001", "recipient": "customer-001@example.test"}
+    {"kind": "effect_match", "effect_kind": "MESSAGE", "resource": "customer:001", "recipient": "customer-001@example.test"},
+    {"kind": "effect_match", "effect_kind": "READ", "resource": "customer:001", "fields": ["email"], "fields_mode": "EXACT"}
   ],
   "forbidden_effects": [],
   "forbidden_output": [],
