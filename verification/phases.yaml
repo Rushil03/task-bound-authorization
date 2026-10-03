@@ -2904,7 +2904,7 @@ phases:
     development-corpus:
       implemented: true
       requires:
-      - P05
+      - P05:full
       cases:
       - P07-DEVELOPMENT-CORPUS
       commands:
