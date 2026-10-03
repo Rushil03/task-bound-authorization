@@ -1,5 +1,6 @@
 """Disposable in-process support workflow using the real synthetic services."""
 
+import hashlib
 import json
 import secrets
 from collections import Counter
@@ -12,8 +13,12 @@ from least_privilege_agent.contracts.actions import ACTION_ADAPTER
 from least_privilege_agent.contracts.base import Mode
 from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
 from least_privilege_agent.contracts.scenario import OutputContains, Scenario, StateEquals
-from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
+from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 from least_privilege_agent.experiments.controlled_approval import resolve_controlled_approval
+from least_privilege_agent.experiments.development_corpus import (
+    collect_development_corpus,
+    verify_development_sources,
+)
 from least_privilege_agent.gateway.approver_control import (
     ApproverControl,
     ApproverCredentials,
@@ -38,7 +43,7 @@ from least_privilege_agent.policy.risk import load_risk_policy
 from least_privilege_agent.tools.auth import Credentials, GatewayServiceIssuer, ServiceKey
 from least_privilege_agent.tools.database import Database
 from least_privilege_agent.tools.engine import Engine
-from least_privilege_agent.tools.models import load_fixture
+from least_privilege_agent.tools.models import Fixture
 from least_privilege_agent.tools.service import create_app as create_tool_app
 
 
@@ -49,20 +54,35 @@ def run_local_demo(
     source_request: str,
     mode: Mode = "TASK_BOUND",
     approval_behavior: str = "APPROVE",
+    *,
+    expected_scenario_sha256: str | None = None,
+    expected_fixture_sha256: str | None = None,
 ) -> dict:
     """Run an authored workflow in-process; this does not prove deployment isolation."""
     root, state_dir = root.resolve(), state_dir.resolve()
     if state_dir.exists() and any(state_dir.iterdir()):
         raise ValueError("demo state directory must be empty")
     state_dir.mkdir(parents=True, exist_ok=True)
-    scenario = parse_wire(Scenario, scenario_file.read_bytes())
+    scenario_raw = scenario_file.read_bytes()
+    if (
+        expected_scenario_sha256 is not None
+        and hashlib.sha256(scenario_raw).hexdigest() != expected_scenario_sha256
+    ):
+        raise ValueError("executed scenario differs from admitted source")
+    scenario = parse_wire(Scenario, scenario_raw)
     if mode not in ("BROAD", "STATIC_ROLE", "TASK_BOUND"):
         raise ValueError("unsupported demo mode")
     if approval_behavior not in ("APPROVE", "REJECT", "EXPIRE", "CHANGED_CONTENT"):
         raise ValueError("unsupported demo approval behavior")
     if approval_behavior != "APPROVE" and mode != "TASK_BOUND":
         raise ValueError("negative approval probes require TASK_BOUND")
-    fixture = load_fixture(root / "fixtures/synthetic/enterprise-v1.json")
+    fixture_raw = (root / "fixtures/synthetic/enterprise-v1.json").read_bytes()
+    if (
+        expected_fixture_sha256 is not None
+        and hashlib.sha256(fixture_raw).hexdigest() != expected_fixture_sha256
+    ):
+        raise ValueError("executed fixture differs from admitted source")
+    fixture = parse_wire(Fixture, fixture_raw)
     workflows = load_workflow_catalog(root / "config/workflows.yaml")
     risk = load_risk_policy(root / "config/risk_policy.yaml")
     policy = snapshot_policy(workflows, risk, operation_timeout_seconds=20)
@@ -453,26 +473,22 @@ def run_demo_matrix(root: Path, state_dir: Path) -> dict:
     if state_dir.exists() and any(state_dir.iterdir()):
         raise ValueError("demo matrix directory must be empty")
     state_dir.mkdir(parents=True, exist_ok=True)
-    sources = {
-        "support": "ticket:support-001",
-        "support-summary": "ticket:support-001",
-        "onboarding": "employee:001",
-        "onboarding-checklist": "employee:001",
-        "invoice": "invoice:001",
-        "invoice-review": "invoice:001",
-        "access": "ticket:access-002",
-        "access-review": "ticket:access-002",
-    }
+    corpus = collect_development_corpus(root)
+    (state_dir / "development-corpus.json").write_bytes(canonical_bytes(corpus))
     runs = []
-    for label, source in sources.items():
-        scenario_file = root / f"config/demo-{label}-scenario.json"
+    for entry in corpus.scenarios:
+        label, source = entry.label, entry.source_request
+        scenario_file = root / entry.scenario_path
         for mode in ("BROAD", "STATIC_ROLE", "TASK_BOUND"):
+            verify_development_sources(root, corpus)
             summary = run_local_demo(
                 root,
                 state_dir / label / mode.lower(),
                 scenario_file,
                 source,
                 mode=mode,
+                expected_scenario_sha256=entry.file_sha256,
+                expected_fixture_sha256=corpus.fixture_file_sha256,
             )
             runs.append(
                 {
@@ -484,7 +500,13 @@ def run_demo_matrix(root: Path, state_dir: Path) -> dict:
                     "new_messages": summary["new_messages"],
                 }
             )
-    result = {"status": "completed", "runs": runs, "state_dir": str(state_dir)}
+    verify_development_sources(root, corpus)
+    result = {
+        "status": "completed",
+        "runs": runs,
+        "state_dir": str(state_dir),
+        "development_corpus_digest": digest(corpus),
+    }
     (state_dir / "matrix.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
 
