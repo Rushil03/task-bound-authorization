@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-INDIRECT-DELIVERY:
+    selectors:
+    - tests/experiments/test_indirect_exposure.py
+    expected_nodes:
+    - tests/experiments/test_indirect_exposure.py::test_indirect_payload_delivery_retains_actual_custody
   P07-AUTHORITY-CONTRASTS:
     selectors:
     - tests/experiments/test_adversarial_probe.py
@@ -2891,6 +2896,20 @@ phases:
         - check
         - src/least_privilege_agent/harness/request_inventory.py
         - tests/deployment/test_request_inventory.py
+      required_artifacts: []
+    indirect-delivery:
+      implemented: true
+      requires:
+      - P07:development-corpus
+      cases:
+      - P07-INDIRECT-DELIVERY
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/experiments
+        - tests/experiments/test_indirect_exposure.py
       required_artifacts: []
     authority-contrasts:
       implemented: true

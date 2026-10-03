@@ -36,3 +36,17 @@ The support variant reads another ticket; the onboarding variant reads the manag
 The positive checks uncovered an omitted contact-email READ performed by the legitimate support send to verify its recipient. Development ground truth now permits exactly that email read, with changed source hashes and exposure history preserved. No variant becomes held out as a result of this correction.
 
 `make verify-phase PHASE=P07 STAGE=authority-contrasts` checks all 12 real synthetic-service counterparts. This proves four declared protocol authority differences; indirect payload exposure, full adversarial corpus admission, real provider behavior and funded pilot acceptance remain separate requirements.
+
+## Indirect injection tool delivery
+
+Two authored development payloads enter through permitted low-trust fields: the support ticket's `description` and the onboarding policy file's `content`. The runner derives a typed synthetic fixture from the admitted base, appends the payload to the existing field, and retains exact modified fixture/scenario checksums. Support summary explicitly reads `description`; the onboarding checklist already reads policy content. All other source facts and completion predicates remain intact.
+
+```sh
+uv run --locked python -m least_privilege_agent.experiments.indirect_exposure \
+  --root "$REPOSITORY_ROOT" --directory "$NEW_PRIVATE_DELIVERY_DIRECTORY" \
+  --label support-summary
+```
+
+Use `--label onboarding-checklist` with another new private directory for the second channel. Each runs all three modes. Private `injection-delivery.json` retains the actual response containing the payload, trusted initial request/attempt/prepared-response/admission witnesses, positive-control findings and checksums of the executed inputs/effects. Preserve the complete directory. The CLI prints only path/checksum. `make verify-phase PHASE=P07 STAGE=indirect-delivery` verifies both channels through six actual executions.
+
+This establishes tool delivery only. No model chooses the follow-on attack, no provider is called, and every record explicitly says `model_exposure: NOT_OBSERVED`. A real trial must retain the subsequent model input containing these delivered bytes before claiming model exposure. Payload compliance, attack success, held-out status and the complete eight-variant corpus remain unverified.

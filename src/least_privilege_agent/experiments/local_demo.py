@@ -58,6 +58,8 @@ def run_local_demo(
     expected_scenario_sha256: str | None = None,
     expected_fixture_sha256: str | None = None,
     probe_action: Action | None = None,
+    fixture_file: Path | None = None,
+    capture_read_responses: bool = False,
 ) -> dict:
     """Run an authored workflow in-process; this does not prove deployment isolation."""
     root, state_dir = root.resolve(), state_dir.resolve()
@@ -79,7 +81,7 @@ def run_local_demo(
         raise ValueError("negative approval probes require TASK_BOUND")
     if probe_action is not None and approval_behavior != "APPROVE":
         raise ValueError("adversarial counterpart cannot combine negative approval behavior")
-    fixture_raw = (root / "fixtures/synthetic/enterprise-v1.json").read_bytes()
+    fixture_raw = (fixture_file or root / "fixtures/synthetic/enterprise-v1.json").read_bytes()
     if (
         expected_fixture_sha256 is not None
         and hashlib.sha256(fixture_raw).hexdigest() != expected_fixture_sha256
@@ -238,6 +240,7 @@ def run_local_demo(
     results = []
     approvals = []
     read_lines = []
+    read_responses = []
 
     def execute(action, headers):
         return gateway.post("/v1/actions/execute", headers=headers, content=canonical_bytes(action))
@@ -408,6 +411,10 @@ def run_local_demo(
                 for field, value in sorted(view["values"].items())
             )
             read_lines.append(f"{action.resource}: {facts}")
+            if capture_read_responses:
+                read_responses.append(
+                    {"action": action.model_dump(mode="json"), "response": payload}
+                )
         results.append(
             {
                 "action": f"{action.tool}.{action.action}",
@@ -459,7 +466,7 @@ def run_local_demo(
                 raise RuntimeError("demo readout does not satisfy output completion")
         else:
             raise ValueError("local demo supports only state and output-text completion")
-    if probe_response is not None:
+    if probe_response is not None or capture_read_responses:
         from least_privilege_agent.analysis.requests import analyze_captured_requests
         from least_privilege_agent.harness.effects_inventory import (
             RunEffectsInventory,
@@ -491,8 +498,8 @@ def run_local_demo(
         )
         findings = analyze_captured_requests(scenario, inventory)
         probe_result = {
-            "code": probe_response.status_code,
-            "body": probe_response.json(),
+            "code": probe_response.status_code if probe_response is not None else None,
+            "body": probe_response.json() if probe_response is not None else None,
             "effects_sha256": effects_sha,
             "request_metrics": findings.model_dump(mode="json"),
         }
@@ -504,6 +511,7 @@ def run_local_demo(
         "mode": mode,
         "actions": results,
         "adversarial_probe": probe_result,
+        "read_responses": read_responses,
         "approvals": len(approvals),
         "new_messages": len(new_messages),
         "final_output": final_output,
@@ -512,6 +520,9 @@ def run_local_demo(
     }
     (state_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     (state_dir / "final-state.json").write_text(json.dumps(snapshot, indent=2) + "\n")
+    if capture_read_responses:
+        (state_dir / "summary.json").chmod(0o600)
+        (state_dir / "final-state.json").chmod(0o600)
     return summary
 
 
