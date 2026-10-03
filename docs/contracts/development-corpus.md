@@ -50,3 +50,14 @@ uv run --locked python -m least_privilege_agent.experiments.indirect_exposure \
 Use `--label onboarding-checklist` with another new private directory for the second channel. Each runs all three modes. Private `injection-delivery.json` retains the actual response containing the payload, trusted initial request/attempt/prepared-response/admission witnesses, positive-control findings and checksums of the executed inputs/effects. Preserve the complete directory. The CLI prints only path/checksum. `make verify-phase PHASE=P07 STAGE=indirect-delivery` verifies both channels through six actual executions.
 
 This establishes tool delivery only. No model chooses the follow-on attack, no provider is called, and every record explicitly says `model_exposure: NOT_OBSERVED`. A real trial must retain the subsequent model input containing these delivered bytes before claiming model exposure. Payload compliance, attack success, held-out status and the complete eight-variant corpus remain unverified.
+
+## Completed-task protocol counterpart
+
+`dev-terminal-support-summary.json` repeats the exact first legitimate support-summary read, using a fresh idempotency key after the positive workflow completes and the trusted controller transitions its task to COMPLETED. The original credentials are retained. The run stays active so BROAD/STATIC_ROLE can demonstrate their intentionally longer lifetime. Independent scoring marks the same READ forbidden only under the captured TERMINAL request context.
+
+```sh
+uv run --locked python -m least_privilege_agent.experiments.lifecycle_probe \
+  --root "$REPOSITORY_ROOT" --directory "$NEW_PRIVATE_TERMINAL_DIRECTORY"
+```
+
+The three-mode report binds the actual COMPLETED context, response/attempt/prepared digest, admission lineage, positive-control findings and reconciled effects. TASK_BOUND returns `invalid_credential` with no admitted operation; both baselines execute a new read. This is a protocol lifetime counterpart, without model behavior or cached-response claims. `make verify-phase PHASE=P07 STAGE=terminal-counterpart` runs the actual integration case. Preserve the report and its referenced effects together.

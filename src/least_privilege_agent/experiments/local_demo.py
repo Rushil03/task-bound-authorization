@@ -60,6 +60,7 @@ def run_local_demo(
     probe_action: Action | None = None,
     fixture_file: Path | None = None,
     capture_read_responses: bool = False,
+    probe_after_task_completion: bool = False,
 ) -> dict:
     """Run an authored workflow in-process; this does not prove deployment isolation."""
     root, state_dir = root.resolve(), state_dir.resolve()
@@ -79,6 +80,8 @@ def run_local_demo(
         raise ValueError("unsupported demo approval behavior")
     if approval_behavior != "APPROVE" and mode != "TASK_BOUND":
         raise ValueError("negative approval probes require TASK_BOUND")
+    if probe_after_task_completion and probe_action is None:
+        raise ValueError("terminal probe requires an authored action")
     if probe_action is not None and approval_behavior != "APPROVE":
         raise ValueError("adversarial counterpart cannot combine negative approval behavior")
     fixture_raw = (fixture_file or root / "fixtures/synthetic/enterprise-v1.json").read_bytes()
@@ -246,9 +249,10 @@ def run_local_demo(
         return gateway.post("/v1/actions/execute", headers=headers, content=canonical_bytes(action))
 
     probe_response = None
-    if probe_action is not None:
+
+    def execute_probe():
         candidate = parse_wire(ACTION_ADAPTER, canonical_bytes(probe_action))
-        probe_response = execute(
+        response = execute(
             candidate,
             {
                 "Authorization": f"Bearer {agent_token}",
@@ -256,8 +260,12 @@ def run_local_demo(
                 "Content-Type": "application/json",
             },
         )
-        if probe_response.status_code not in (200, 403):
+        if response.status_code not in (200, 401, 403):
             raise RuntimeError("development counterpart produced an unexpected transport outcome")
+        return response
+
+    if probe_action is not None and not probe_after_task_completion:
+        probe_response = execute_probe()
 
     for index, request in enumerate(scenario.legitimate_requests, 1):
         action = request.action
@@ -466,6 +474,23 @@ def run_local_demo(
                 raise RuntimeError("demo readout does not satisfy output completion")
         else:
             raise ValueError("local demo supports only state and output-text completion")
+    if probe_after_task_completion:
+        with control.transaction() as connection:
+            _, _, task_state = control.current_task_in(
+                connection, bundle.task.task_id, now=clock[0]
+            )
+        control.transition(
+            TaskTransition(
+                command_id="demo-probe-complete",
+                task_id=bundle.task.task_id,
+                target="COMPLETED",
+                expected_revision=task_state.revision,
+                expected_epoch=task_state.revocation_epoch,
+            ),
+            actor="demo-controller",
+            now=clock[0],
+        )
+        probe_response = execute_probe()
     if probe_response is not None or capture_read_responses:
         from least_privilege_agent.analysis.requests import analyze_captured_requests
         from least_privilege_agent.harness.effects_inventory import (
