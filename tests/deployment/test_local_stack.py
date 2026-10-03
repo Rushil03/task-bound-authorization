@@ -558,6 +558,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         from least_privilege_agent.harness.turn_ledger import (
             ProviderTurnHistory,
             ProviderTurnIntent,
+            ProviderTurnLedger,
             ProviderTurnOutcome,
         )
 
@@ -597,6 +598,37 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         provider_history = ProviderTurnHistory(
             intents=(provider_intent,), outcomes=(provider_outcome,)
         )
+        provider_ledger = ProviderTurnLedger(host_private)
+        provider_ledger.append_intent(provider_intent)
+        provider_ledger.append_outcome(provider_outcome)
+        active_provider_conversation = provider_ledger.load_active_conversation(
+            control_store, "local-run"
+        )
+        assert active_provider_conversation.preflight.prepared == prepared
+        assert active_provider_conversation.history == provider_history
+        conflicting_input = prepared.model_copy(
+            update={"conversation_id": "alternate-conversation"}
+        )
+        conflicting_request = initial_provider_request(
+            conflicting_input,
+            provider="fixture-provider",
+            model="fixture-model",
+            settings_digest="3" * 64,
+        )
+        conflicting_intent = ProviderTurnIntent(
+            attempt_id="fixture-conflicting-attempt",
+            request=conflicting_request,
+            request_digest=digest(conflicting_request),
+            prepared_input_digest=digest(conflicting_input),
+            prepared_input=conflicting_input,
+            recorded_at=1,
+        )
+        conflict_directory = host_private / "conflicting-provider-ledger"
+        conflict_directory.mkdir(mode=0o700)
+        conflicting_ledger = ProviderTurnLedger(conflict_directory)
+        conflicting_ledger.append_intent(conflicting_intent)
+        with pytest.raises(ValueError, match="conflicting history for the active run"):
+            conflicting_ledger.load_active_conversation(control_store, "local-run")
         observed, observed_reply = submit_host_command(
             control_store,
             ledger,
@@ -660,7 +692,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         )
         from least_privilege_agent.harness.provider_lineage import reconcile_provider_calls
 
-        provider_lineage = reconcile_provider_calls(provider_history, captured)
+        provider_lineage = reconcile_provider_calls(active_provider_conversation.history, captured)
         assert provider_lineage.coverage[0].state == "GATEWAY_RECONCILED"
         assert provider_lineage.coverage[0].submission_id is not None
         assert provider_lineage.coverage[0].matched_gateway_attempt_id == observed.tool_attempt_id
@@ -699,6 +731,8 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             assert not control_store.observe_run_in(connection, "local-run")[2].active
         with pytest.raises(ControlConflict, match="run is stopped"):
             load_active_prepared_conversation(control_store, "local-run")
+        with pytest.raises(ControlConflict, match="run is stopped"):
+            provider_ledger.load_active_conversation(control_store, "local-run")
         from least_privilege_agent.harness.captured_run import CapturedRunBundle
         from least_privilege_agent.raw_artifacts.json import ArtifactError, read_json_artifact
 

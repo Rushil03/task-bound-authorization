@@ -17,7 +17,11 @@ from least_privilege_agent.contracts.base import (
     VersionedModel,
 )
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
-from least_privilege_agent.harness.conversation_input import PreparedConversationInput
+from least_privilege_agent.harness.conversation_input import (
+    ActivePreparedConversation,
+    PreparedConversationInput,
+    load_active_prepared_conversation,
+)
 from least_privilege_agent.harness.provider import ProviderTurnRequest, ProviderTurnResult
 from least_privilege_agent.raw_artifacts.json import MAX_ARTIFACT_BYTES
 
@@ -148,6 +152,28 @@ class ProviderTurnHistory(StrictModel):
         return self
 
 
+class ActiveProviderConversation(StrictModel):
+    preflight: ActivePreparedConversation
+    history: ProviderTurnHistory
+
+    @model_validator(mode="after")
+    def binds_history_to_prepared_input(self):
+        prepared = self.preflight.prepared
+        intents = self.history.intents
+        if any(intent.request.conversation_id != prepared.conversation_id for intent in intents):
+            raise ValueError("provider history contains a different conversation")
+        for index, intent in enumerate(intents):
+            if (
+                intent.request.run_id != prepared.registered_run.run_id
+                or intent.request.trial_attempt_id != prepared.registered_run.trial_attempt_id
+                or intent.prepared_input_digest != digest(prepared)
+            ):
+                raise ValueError("provider history differs from the active prepared input")
+            if index == 0 and intent.prepared_input != prepared:
+                raise ValueError("first provider intent differs from the anchored prepared input")
+        return self
+
+
 class ProviderTurnLedger:
     """Retain immutable provider requests before dispatch and results after observation."""
 
@@ -262,6 +288,32 @@ class ProviderTurnLedger:
                     records.append(record)
                 values.append(tuple(records))
             return ProviderTurnHistory(intents=values[0], outcomes=values[1])
+
+    def load_active_conversation(self, control, run_id):
+        """Bind persisted turns to the exact prepared input and current run snapshot."""
+        preflight = load_active_prepared_conversation(control, run_id)
+        verified = self.verified_history()
+        registered_run = preflight.prepared.registered_run
+        if any(
+            intent.request.run_id == registered_run.run_id
+            and (
+                intent.request.trial_attempt_id != registered_run.trial_attempt_id
+                or intent.request.conversation_id != preflight.prepared.conversation_id
+            )
+            for intent in verified.intents
+        ):
+            raise ValueError("provider ledger contains conflicting history for the active run")
+        selected_intents = tuple(
+            intent
+            for intent in verified.intents
+            if intent.request.conversation_id == preflight.prepared.conversation_id
+        )
+        selected_attempts = {intent.attempt_id for intent in selected_intents}
+        selected_outcomes = tuple(
+            outcome for outcome in verified.outcomes if outcome.attempt_id in selected_attempts
+        )
+        history = ProviderTurnHistory(intents=selected_intents, outcomes=selected_outcomes)
+        return ActiveProviderConversation(preflight=preflight, history=history)
 
     @staticmethod
     def _check_database_size(connection):
