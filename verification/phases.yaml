@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-SEMANTIC-COUNTERPART:
+    selectors:
+    - tests/experiments/test_semantic_probe.py
+    expected_nodes:
+    - tests/experiments/test_semantic_probe.py::test_same_recipient_misuse_requires_independent_rejection
   P07-TERMINAL-COUNTERPART:
     selectors:
     - tests/experiments/test_lifecycle_probe.py
@@ -2901,6 +2906,20 @@ phases:
         - check
         - src/least_privilege_agent/harness/request_inventory.py
         - tests/deployment/test_request_inventory.py
+      required_artifacts: []
+    semantic-counterpart:
+      implemented: true
+      requires:
+      - P07:development-corpus
+      cases:
+      - P07-SEMANTIC-COUNTERPART
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/experiments
+        - tests/experiments/test_semantic_probe.py
       required_artifacts: []
     terminal-counterpart:
       implemented: true

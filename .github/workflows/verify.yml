@@ -65,6 +65,8 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=indirect-delivery
       - name: Verify actual completed-task counterpart
         run: make verify-phase PHASE=P07 STAGE=terminal-counterpart
+      - name: Verify same-recipient semantic misuse counterpart
+        run: make verify-phase PHASE=P07 STAGE=semantic-counterpart
       - name: Verify captured logical request metrics
         run: make verify-phase PHASE=P09 STAGE=captured-requests
       - name: Verify lifecycle disclosure findings and private analysis CLI
