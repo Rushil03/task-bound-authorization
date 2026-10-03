@@ -38,3 +38,16 @@ make verify-phase PHASE=P07 STAGE=host-submissions
 ```
 
 The gate requires source-current release-context prerequisites. GitHub CI also executes the supervisor around the installed isolated Docker worker and rechecks that host evidence is absent from its mounts. Passing the loopback test alone does not prove container isolation or a completed P07 trial harness.
+
+
+## Retain a captured run cut
+
+The private bundle stores the verified immutable `RunRecord`, exact effects snapshot, reconciled command inventory, and actual OBSERVED worker replies. `RunRecord.active` is registration evidence; current closure comes from `effects.run_stopped`. Bundle validation rechecks response checksums and gateway attribution without source files. Missing or uncertain responses stay explicit. The bundle is `CAPTURED_RUN`, with no whole-trial outcome or model-delivery claim.
+
+```sh
+uv run --locked python -m least_privilege_agent.harness.captured_run   --control "$CONTROL_DB" --business "$BUSINESS_DB"   --ledger-dir "$HOST_EVIDENCE_DIR" --run-id "$RUN_ID"   --output "$PRIVATE_BUNDLE_PATH"   --max-bytes "$BUNDLE_BYTE_LIMIT" --max-values "$BUNDLE_VALUE_LIMIT"
+```
+
+Choose explicit study limits within 67,108,864 bytes and 1,000,000 JSON values. Output requires an existing owned mode-0700 parent and is exclusively published mode-0600; existing files are never overwritten. Embedded result duplicates count against the aggregate ceiling. Retain the printed SHA-256 with the private bundle. A checksum proves integrity relative to the retained checksum, not external authenticity or provider execution. Source/image acceptance remains the separate source-bound CI evidence.
+
+Reopen using `read_json_artifact(CapturedRunBundle, path, expected_sha256=checksum, max_bytes=limit, max_values=value_limit)`. Keep the artifact private: it contains commands, business state and protected replies. Quiesce other gateway clients before a final cut. Run `make verify-phase PHASE=P07 STAGE=captured-run` after source-current host-submission prerequisites. The existing actual workflow checks export, missingness, checksum rejection, no overwrite, and independent reload after source response files are removed.

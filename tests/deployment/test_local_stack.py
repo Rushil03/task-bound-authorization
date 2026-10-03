@@ -42,6 +42,7 @@ def free_port_block():
     raise RuntimeError("no free local port block")
 
 
+@pytest.mark.gate_case("P07-CAPTURED-RUN")
 @pytest.mark.gate_case("P07-HOST-SUBMISSIONS")
 @pytest.mark.gate_case("P06-LOCAL-STACK")
 @pytest.mark.gate_case("P07-INITIAL-REQUESTS")
@@ -522,6 +523,74 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         assert not (host_private / f"{missing.submission_id}.json").exists()
         with control_store.transaction() as connection:
             assert not control_store.observe_run_in(connection, "local-run")[2].active
+        from least_privilege_agent.harness.captured_run import CapturedRunBundle
+        from least_privilege_agent.raw_artifacts.json import ArtifactError, read_json_artifact
+
+        archive = tmp_path / "private-archive"
+        archive.mkdir(mode=0o700)
+        bundle_path = archive / "run.json"
+        export_argv = [
+            sys.executable,
+            "-m",
+            "least_privilege_agent.harness.captured_run",
+            "--control",
+            str(control_store.path),
+            "--business",
+            str(business.path),
+            "--ledger-dir",
+            str(host_private),
+            "--run-id",
+            "local-run",
+            "--output",
+            str(bundle_path),
+            "--max-bytes",
+            "67108864",
+            "--max-values",
+            "1000000",
+        ]
+        exported = subprocess.run(
+            export_argv, capture_output=True, text=True, timeout=15, check=False
+        )
+        assert exported.returncode == 0, exported.stderr
+        bundle_checksum = json.loads(exported.stdout)["sha256"]
+        assert bundle_path.stat().st_mode & 0o777 == 0o600
+        bundle = read_json_artifact(
+            CapturedRunBundle,
+            bundle_path,
+            expected_sha256=bundle_checksum,
+            max_bytes=67108864,
+            max_values=1000000,
+        )
+        assert bundle.commands == captured
+        assert len(bundle.replies) == 4
+        assert bundle.commands.unmatched_submission_ids == (missing.submission_id,)
+        assert bundle.registered_run.trial_attempt_id == bundle.effects.requests.trial_attempt_id
+        second_export = subprocess.run(
+            export_argv, capture_output=True, text=True, timeout=15, check=False
+        )
+        assert second_export.returncode == 1 and not second_export.stdout
+        assert hashlib.sha256(bundle_path.read_bytes()).hexdigest() == bundle_checksum
+        with pytest.raises(ArtifactError):
+            read_json_artifact(
+                CapturedRunBundle,
+                bundle_path,
+                expected_sha256="0" * 64,
+                max_bytes=67108864,
+                max_values=1000000,
+            )
+        # Reloading uses only the retained bundle, with original reply files unavailable.
+        for response in bundle.replies:
+            (host_private / f"{response.submission_id}.json").unlink()
+        assert (
+            read_json_artifact(
+                CapturedRunBundle,
+                bundle_path,
+                expected_sha256=bundle_checksum,
+                max_bytes=67108864,
+                max_values=1000000,
+            )
+            == bundle
+        )
         final = business.snapshot("local-run")
         records = {row["resource"]: row["data"] for row in final["resources"]}
         assert records["ticket:support-001"]["status"] == "resolved"
