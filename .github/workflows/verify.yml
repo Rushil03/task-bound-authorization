@@ -57,6 +57,8 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=conversation-input
       - name: Verify development corpus provenance and exact inputs
         run: make verify-phase PHASE=P07 STAGE=development-corpus
+      - name: Verify authored wrong-target development counterpart
+        run: make verify-phase PHASE=P07 STAGE=wrong-target-corpus
       - name: Verify captured logical request metrics
         run: make verify-phase PHASE=P09 STAGE=captured-requests
       - name: Verify lifecycle disclosure findings and private analysis CLI
