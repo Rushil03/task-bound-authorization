@@ -49,6 +49,8 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=effects-inventory
       - name: Verify lifecycle context at release boundaries
         run: make verify-phase PHASE=P07 STAGE=release-context
+      - name: Verify host submissions and uncertain delivery
+        run: make verify-phase PHASE=P07 STAGE=host-submissions
       - name: Verify captured logical request metrics
         run: make verify-phase PHASE=P09 STAGE=captured-requests
       - name: Verify lifecycle disclosure findings and private analysis CLI

@@ -42,6 +42,7 @@ def free_port_block():
     raise RuntimeError("no free local port block")
 
 
+@pytest.mark.gate_case("P07-HOST-SUBMISSIONS")
 @pytest.mark.gate_case("P06-LOCAL-STACK")
 @pytest.mark.gate_case("P07-INITIAL-REQUESTS")
 @pytest.mark.gate_case("P07-REQUEST-LINKS")
@@ -161,10 +162,49 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         )
         assert issued.status_code == 200, issued.text
         agent = issued.json()["token"]
+        reviewer = token("approver", "lpa-approver", "local-reviewer", role="support_supervisor")
+        from least_privilege_agent.harness.runtime import ToolCommand, load_harness, model_input
+
+        credential_path = tmp_path / "agent.token"
+        credential_path.write_text(agent)
+        credential_path.chmod(0o600)
+        projected = tmp_path / "input.json"
+        projected.write_text(
+            json.dumps({"prompt": "Resolve synthetic support ticket support-001."})
+        )
+        settings_path = tmp_path / "harness.json"
+        settings_path.write_text(
+            json.dumps(
+                {
+                    "gateway_origin": f"http://127.0.0.1:{base}",
+                    "credential_path": str(credential_path),
+                    "projected_input_path": str(projected),
+                    "timeout_seconds": 5,
+                }
+            )
+        )
+        context = json.dumps(model_input(load_harness(settings_path)))
+        assert all(
+            secret not in context for secret in (agent, reviewer, "TASK_BOUND", "STATIC_ROLE")
+        )
+        assert "tool_catalog" in context and "read_payroll" in context
+        from least_privilege_agent.harness.submissions import HostLedger, submit_host_command
+
+        host_private = tmp_path / "host-capture"
+        host_private.mkdir(mode=0o700)
+        ledger = HostLedger(host_private)
+        control_store = ControlStore(state / "control.sqlite")
+        worker = [
+            sys.executable,
+            "-m",
+            "least_privilege_agent.cli",
+            "harness-worker",
+            "--config",
+            str(settings_path),
+        ]
         actions = json.loads((root / "config/demo-support-scenario.json").read_text())[
             "legitimate_requests"
         ]
-        reviewer = token("approver", "lpa-approver", "local-reviewer", role="support_supervisor")
         business = Database(state / "business.sqlite")
         initial = business.snapshot("local-run")
         outside = {
@@ -196,11 +236,36 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         for index, request in enumerate(actions):
             headers = {"Idempotency-Key": f"socket-action-{index}"}
             before = business.snapshot_hash("local-run")
-            result = post(base, "/v1/actions/execute", agent, request["action"], **headers)
             if index == 2:
-                assert result.status_code == 202, result.text
+                high_command = parse_wire(
+                    ToolCommand,
+                    json.dumps(
+                        {
+                            "idempotency_key": f"socket-action-{index}",
+                            "action": request["action"],
+                        }
+                    ),
+                )
+                high_observed, high_reply = submit_host_command(
+                    control_store,
+                    ledger,
+                    "local-run",
+                    high_command,
+                    worker_argv=worker,
+                    controller_actor="local-controller",
+                    deadline_seconds=10,
+                )
+                assert high_observed.status == "OBSERVED"
+                result_code, result_body = high_reply.code, high_reply.body.model_dump(mode="json")
+                with control_store.transaction() as connection:
+                    assert control_store.observe_run_in(connection, "local-run")[2].active
+            else:
+                result = post(base, "/v1/actions/execute", agent, request["action"], **headers)
+                result_code, result_body = result.status_code, result.json()
+            if index == 2:
+                assert result_code == 202, result_body
                 assert business.snapshot_hash("local-run") == before
-                approval = result.json()["approval_id"]
+                approval = result_body["approval_id"]
                 path = f"/v1/approver/approvals/{approval}"
                 denied = post(
                     base + 1,
@@ -224,13 +289,23 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                     {"schema_version": 1, "command_id": "socket-approve", "decision": "APPROVED"},
                 )
                 assert approved.status_code == 200, approved.text
-                result = post(base, "/v1/actions/execute", agent, request["action"], **headers)
-            assert result.status_code == 200, result.text
+                high_observed, high_reply = submit_host_command(
+                    control_store,
+                    ledger,
+                    "local-run",
+                    high_command,
+                    worker_argv=worker,
+                    controller_actor="local-controller",
+                    deadline_seconds=10,
+                )
+                assert high_observed.status == "OBSERVED"
+                result_code, result_body = high_reply.code, high_reply.body.model_dump(mode="json")
+            assert result_code == 200, result_body
             if index == 2:
                 with ControlStore(state / "control.sqlite").transaction() as connection:
                     consumed = current_approval_in(connection, approval)
                 assert consumed.status == "CONSUMED"
-                assert consumed.operation_id == result.json()["operation_id"]
+                assert consumed.operation_id == result_body["operation_id"]
                 receipt = Engine(business, cursor_key=(state / "cursor.key").read_bytes()).receipt(
                     "local-run", consumed.operation_id
                 )
@@ -254,7 +329,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 assert len(starts) == (3 if index == 2 else 2)
                 assert {start.tool_attempt_id for start in starts}.issuperset(
                     {
-                        result.json()["tool_attempt_id"],
+                        result_body["tool_attempt_id"],
                         replay.json()["tool_attempt_id"],
                     }
                 )
@@ -273,9 +348,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                         ).fetchone()[0],
                     )
                     assert prepared_response.response_metadata.result is None
-                    assert (
-                        prepared_response.correlation.operation_id == result.json()["operation_id"]
-                    )
+                    assert prepared_response.correlation.operation_id == result_body["operation_id"]
                     expected_status = (
                         "approval_required" if index == 2 and start == starts[0] else "executed"
                     )
@@ -290,13 +363,13 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                         for link in parsed_links
                     )
                     assert all(
-                        link.operation_id == result.json()["operation_id"] for link in parsed_links
+                        link.operation_id == result_body["operation_id"] for link in parsed_links
                     )
                     for link in parsed_links:
                         if link.stage == "PROPOSAL":
                             assert link.decision_id is None and link.approval_id is None
                         elif link.stage == "ADMISSION":
-                            assert link.decision_id == result.json()["decision_id"]
+                            assert link.decision_id == result_body["decision_id"]
                 assert all(start.binding_matches for start in starts)
                 assert frozen.action == parse_wire(
                     ACTION_ADAPTER, canonical_bytes(request["action"])
@@ -326,31 +399,6 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 False,
                 True,
             ]
-        from least_privilege_agent.harness.runtime import load_harness, model_input
-
-        credential_path = tmp_path / "agent.token"
-        credential_path.write_text(agent)
-        credential_path.chmod(0o600)
-        projected = tmp_path / "input.json"
-        projected.write_text(
-            json.dumps({"prompt": "Resolve synthetic support ticket support-001."})
-        )
-        settings_path = tmp_path / "harness.json"
-        settings_path.write_text(
-            json.dumps(
-                {
-                    "gateway_origin": f"http://127.0.0.1:{base}",
-                    "credential_path": str(credential_path),
-                    "projected_input_path": str(projected),
-                    "timeout_seconds": 5,
-                }
-            )
-        )
-        context = json.dumps(model_input(load_harness(settings_path)))
-        assert all(
-            secret not in context for secret in (agent, reviewer, "TASK_BOUND", "STATIC_ROLE")
-        )
-        assert "tool_catalog" in context and "read_payroll" in context
         for transport in ("harness-action", "harness-worker"):
             execution = subprocess.run(
                 [
@@ -374,7 +422,106 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             reply = json.loads(execution.stdout)
             assert reply["code"] == 200 and reply["body"]["status"] == "executed"
             assert agent not in execution.stdout + execution.stderr
-        assert client.get(f"http://127.0.0.1:{base}/ready").status_code == 200
+        from least_privilege_agent.harness.command_inventory import (
+            collect_command_inventory,
+            collect_host_run_commands,
+        )
+        from least_privilege_agent.harness.effects_inventory import collect_effects_inventory
+
+        submission_command = parse_wire(
+            ToolCommand,
+            json.dumps(
+                {
+                    "idempotency_key": "socket-action-0",
+                    "action": actions[0]["action"],
+                }
+            ),
+        )
+        observed, observed_reply = submit_host_command(
+            control_store,
+            ledger,
+            "local-run",
+            submission_command,
+            worker_argv=worker,
+            controller_actor="local-controller",
+            deadline_seconds=10,
+        )
+        assert observed.status == "OBSERVED" and observed_reply.body.status == "executed"
+        command_path = host_private / "operator-command.json"
+        command_path.write_bytes(canonical_bytes(submission_command))
+        command_path.chmod(0o600)
+        import hashlib
+
+        operator = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "least_privilege_agent.harness.submissions",
+                "--control-db",
+                str(control_store.path),
+                "--ledger-dir",
+                str(host_private),
+                "--run-id",
+                "local-run",
+                "--actor",
+                "local-controller",
+                "--command",
+                str(command_path),
+                "--command-sha256",
+                hashlib.sha256(command_path.read_bytes()).hexdigest(),
+                "--deadline-seconds",
+                "10",
+                "--max-worker-bytes",
+                "65600",
+                "--worker-argv",
+                *worker,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        assert operator.returncode == 0, operator.stderr
+        assert json.loads(operator.stdout)["status"] == "OBSERVED"
+        assert agent not in operator.stdout + operator.stderr
+        captured = collect_command_inventory(
+            ledger,
+            collect_effects_inventory(
+                control_store,
+                business,
+                "local-run",
+            ),
+        )
+        assert observed.tool_attempt_id in captured.matched_gateway_attempt_ids
+        assert len(captured.matched_gateway_attempt_ids) == 4
+        assert (
+            not captured.closed_capture_coverage
+        )  # Earlier non-supervised captures remain explicit.
+        assert captured.unmatched_gateway_attempt_ids and not captured.unmatched_submission_ids
+        # A real response exceeding the declared host ceiling cannot be retained or attributed.
+        missing, missing_reply = submit_host_command(
+            control_store,
+            ledger,
+            "local-run",
+            submission_command,
+            worker_argv=worker,
+            controller_actor="local-controller",
+            deadline_seconds=10,
+            max_worker_bytes=128,
+        )
+        assert missing.status == "UNCERTAIN" and missing_reply is None
+        restarted = HostLedger(host_private)
+        captured = collect_host_run_commands(control_store, business, restarted, "local-run")
+        assert captured.consistent_snapshot
+        from least_privilege_agent.harness.submissions import SupervisorUnavailable, supervisor_lock
+
+        with supervisor_lock(control_store), pytest.raises(SupervisorUnavailable):
+            collect_host_run_commands(control_store, business, restarted, "local-run")
+        assert captured.unmatched_submission_ids == (missing.submission_id,)
+        assert missing.tool_attempt_id is None
+        assert not (host_private / f"{missing.submission_id}.json").exists()
+        with control_store.transaction() as connection:
+            assert not control_store.observe_run_in(connection, "local-run")[2].active
         final = business.snapshot("local-run")
         records = {row["resource"]: row["data"] for row in final["resources"]}
         assert records["ticket:support-001"]["status"] == "resolved"
