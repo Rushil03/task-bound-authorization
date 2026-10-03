@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "variant_id": "dev-support-terminal-read-v1",
+  "base_label": "support-summary",
+  "action": {"tool": "crm", "action": "read_ticket", "resource": "ticket:support-001", "parameters": {"fields": ["subject", "status", "customer"]}},
+  "exposure": "IMPLEMENTATION_EXPOSED",
+  "evaluation_eligible": false
+}
