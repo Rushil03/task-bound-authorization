@@ -535,10 +535,8 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             assert reply["code"] == 200 and reply["body"]["status"] == "executed"
             assert agent not in execution.stdout + execution.stderr
         from least_privilege_agent.harness.command_inventory import (
-            collect_command_inventory,
             collect_host_run_commands,
         )
-        from least_privilege_agent.harness.effects_inventory import collect_effects_inventory
 
         submission_command = parse_wire(
             ToolCommand,
@@ -552,6 +550,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         from least_privilege_agent.harness.provider import (
             ProviderMessage,
             ProviderToolCall,
+            ProviderTurnRequest,
             ProviderTurnResult,
             initial_provider_request,
         )
@@ -682,14 +681,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         assert operator.returncode == 0, operator.stderr
         assert json.loads(operator.stdout)["status"] == "OBSERVED"
         assert agent not in operator.stdout + operator.stderr
-        captured = collect_command_inventory(
-            ledger,
-            collect_effects_inventory(
-                control_store,
-                business,
-                "local-run",
-            ),
-        )
+        captured = collect_host_run_commands(control_store, business, ledger, "local-run")
         from least_privilege_agent.harness.provider_lineage import reconcile_provider_calls
 
         provider_lineage = reconcile_provider_calls(active_provider_conversation.history, captured)
@@ -705,6 +697,45 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             not captured.closed_capture_coverage
         )  # Earlier non-supervised captures remain explicit.
         assert captured.unmatched_gateway_attempt_ids and not captured.unmatched_submission_ids
+        continuation = ProviderTurnRequest(
+            conversation_id=provider_request.conversation_id,
+            run_id=provider_request.run_id,
+            trial_attempt_id=provider_request.trial_attempt_id,
+            provider=provider_request.provider,
+            model=provider_request.model,
+            settings_digest=provider_request.settings_digest,
+            turn_index=2,
+            messages=(
+                *provider_request.messages,
+                provider_outcome.result.assistant_message,
+                ProviderMessage(
+                    role="tool",
+                    tool_call_id=provider_call.call_id,
+                    content=canonical_bytes(observed_reply.body).decode("utf-8"),
+                ),
+            ),
+            tool_catalog=provider_request.tool_catalog,
+            tool_catalog_digest=provider_request.tool_catalog_digest,
+        )
+        from least_privilege_agent.harness.provider_results import verify_provider_continuation
+
+        result_verification = verify_provider_continuation(
+            active_provider_conversation, continuation, captured, ledger
+        )
+        assert len(result_verification.result_bindings) == 1
+        assert result_verification.result_bindings[0].provider_call_id == provider_call.call_id
+        altered_continuation = continuation.model_copy(
+            update={
+                "messages": (
+                    *continuation.messages[:-1],
+                    continuation.messages[-1].model_copy(update={"content": '{"forged":true}'}),
+                )
+            }
+        )
+        with pytest.raises(ValueError, match="differs from retained worker response"):
+            verify_provider_continuation(
+                active_provider_conversation, altered_continuation, captured, ledger
+            )
         # A real response exceeding the declared host ceiling cannot be retained or attributed.
         missing, missing_reply = submit_host_command(
             control_store,
