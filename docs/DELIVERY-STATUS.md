@@ -14,7 +14,7 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
 | P05 Approval | DONE | PR #74 full-phase acceptance; 22 cases and 102 passing executions |
 | P06 Isolation | IN_PROGRESS | Actual service probes accepted; full isolation and clean-checkout acceptance remain |
-| P07 Agent and corpus | IN_PROGRESS | Provider-neutral runtime accepted; gateway request/effect inventories and host submissions accepted; complete harness collection, corpus, P06 acceptance, and funded pilot remain |
+| P07 Agent and corpus | IN_PROGRESS | Provider-neutral runtime accepted; gateway request/effect inventories, host submissions and retained captured-run bundles accepted; complete harness collection, corpus, P06 acceptance, and funded pilot remain |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
 | P09 Analysis and report | IN_PROGRESS | Intervals and cell accounting accepted; paired comparisons accepted; captured request and lifecycle disclosure metrics accepted; full trial metrics and real P08 artifacts remain |
 
@@ -1559,3 +1559,9 @@ The acceptance commit changes only this ledger and remains outside the tested be
 
 
 - P07 initial conversation preparation (2026-10-02, IN PROGRESS): immutable host-side initial input retains the actual projected prompt/common catalog with verified run and unique conversation identity. The fixed canonical storage path and exclusive publication prevent context replacement for the same registered run; retained records are bounded and private. The actual listener case verifies projection equality, checksum reload and duplicate CLI rejection. No provider call, output, usage or spending authorization is implied. Source-bound CI and full conversation/controller integration remain pending.
+
+
+- P07 development corpus preparation (2026-10-02, IN PROGRESS): the existing eight legitimate workflows now share an explicit source registry and checksum-bound manifest containing scenario byte/schema digests, fixture byte/state hashes, source requests, and conservative implementation-exposed provenance. Every variant is development-only and ineligible for held-out evaluation. The actual 24-run matrix verifies the bytes it loads against the manifest before business creation and checks source stability at completion; the eight approval-negative probes remain separate. Existing matrix verification passes, with no new provider fixture or broad unit matrix. Source-bound CI and adversarial admission remain pending.
+
+
+- Section transition (2026-10-02): PR #99 merged verified head `5a70c6e3158f9bd1672275a0ad96032106a73d86` at `360426330450ee848af598bb7043f6a57bf78174` after CI #315 succeeded. Artifact 11261173597 matched SHA-256 `7a00fb3dd1f154303000b150edc38866222f7134bc149117d7ee9257c9f4327e`; all 84 retained gates passed, including private captured-run export and installed Docker execution. Complete provider conversation capture, corpus admission and funded pilot remain outstanding.

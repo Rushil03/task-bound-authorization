@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-DEVELOPMENT-CORPUS:
+    selectors:
+    - tests/experiments/test_full_workflows.py
+    expected_nodes:
+    - tests/experiments/test_full_workflows.py::test_all_development_workflows_and_negative_high_attempts
   P07-CONVERSATION-INPUT:
     selectors:
     - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
@@ -2876,6 +2881,20 @@ phases:
         - check
         - src/least_privilege_agent/harness/request_inventory.py
         - tests/deployment/test_request_inventory.py
+      required_artifacts: []
+    development-corpus:
+      implemented: true
+      requires:
+      - P05:full
+      cases:
+      - P07-DEVELOPMENT-CORPUS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/experiments
+        - tests/experiments/test_full_workflows.py
       required_artifacts: []
     conversation-input:
       implemented: true
