@@ -24,7 +24,7 @@ class ProviderToolCall(StrictModel):
 
 
 class ProviderMessage(StrictModel):
-    role: Literal["system", "user", "assistant", "tool"]
+    role: Literal["user", "assistant", "tool"]
     content: str | None = Field(default=None, max_length=MAX_WIRE_BYTES)
     tool_call_id: Identifier | None = None
     tool_calls: tuple[ProviderToolCall, ...] = Field(default=(), max_length=128)
@@ -80,6 +80,8 @@ class ProviderTurnRequest(StrictModel):
             raise ValueError("provider conversation must begin with its retained user input")
         pending_calls = set()
         for message in self.messages:
+            if pending_calls and message.role != "tool":
+                raise ValueError("provider tool results must immediately follow their calls")
             if message.role == "assistant":
                 call_ids = {call.call_id for call in message.tool_calls}
                 if pending_calls.intersection(call_ids):
