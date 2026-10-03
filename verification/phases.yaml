@@ -18,6 +18,12 @@ cases:
     - tests/harness/test_turn_ledger.py::test_open_attempt_is_retained_before_outcome_and_rows_are_immutable
     - tests/harness/test_turn_ledger.py::test_continuation_requires_exact_prior_calls_and_tool_results
     - tests/harness/test_turn_ledger.py::test_unresolved_or_terminal_turn_cannot_be_continued
+  P07-PROVIDER-CALL-SUBMISSION:
+    selectors:
+    - tests/harness/test_provider_call_submission.py
+    expected_nodes:
+    - tests/harness/test_provider_call_submission.py::test_provider_call_reference_is_retained_once_with_submission
+    - tests/harness/test_provider_call_submission.py::test_existing_host_ledger_adds_call_uniqueness_column
   P07-SEMANTIC-COUNTERPART:
     selectors:
     - tests/experiments/test_semantic_probe.py
@@ -3050,6 +3056,21 @@ phases:
         - src/least_privilege_agent/harness/turn_ledger.py
         - tests/harness/test_turn_ledger.py
       required_artifacts: []
+    provider-call-submission:
+      implemented: true
+      requires:
+      - P07:provider-turn-ledger
+      - P07:host-submissions
+      cases:
+      - P07-PROVIDER-CALL-SUBMISSION
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness/submissions.py
+        - tests/harness/test_provider_call_submission.py
+      required_artifacts: []
     captured-run:
       implemented: true
       requires:
@@ -3113,7 +3134,7 @@ phases:
       implemented: false
       requires:
       - P06:full
-      - P07:provider-turn-ledger
+      - P07:provider-call-submission
       cases:
       - P07-BASELINE-CONTRAST
       - P07-CORPUS
@@ -3123,13 +3144,14 @@ phases:
       - P07-PILOT
       - P07-PROVIDER-CONTRACT
       - P07-PROVIDER-TURN-LEDGER
+      - P07-PROVIDER-CALL-SUBMISSION
       commands: []
       required_artifacts: []
     offline:
       implemented: false
       requires:
       - P06:full
-      - P07:provider-turn-ledger
+      - P07:provider-call-submission
       cases:
       - P07-BASELINE-CONTRAST
       - P07-CORPUS
@@ -3138,6 +3160,7 @@ phases:
       - P07-NO-LEAKAGE
       - P07-PROVIDER-CONTRACT
       - P07-PROVIDER-TURN-LEDGER
+      - P07-PROVIDER-CALL-SUBMISSION
       commands: []
       required_artifacts: []
   P08:

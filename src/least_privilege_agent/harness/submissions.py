@@ -28,6 +28,7 @@ from least_privilege_agent.contracts.protocol import ActionResponse
 from least_privilege_agent.contracts.serialization import (
     _decode_bounded_json,
     canonical_bytes,
+    decode_json,
     digest,
     parse_wire,
 )
@@ -44,6 +45,15 @@ class SupervisorUnavailable(RuntimeError):
     """Submission/delivery is uncertain; no fresh operation retry is permitted."""
 
 
+class ProviderCallReference(StrictModel):
+    """Exact provider tool-call identity attached before any worker dispatch."""
+
+    conversation_id: Identifier
+    provider_attempt_id: Identifier
+    provider_call_id: Identifier
+    provider_request_digest: Digest
+
+
 class HostSubmission(VersionedModel):
     submission_id: Identifier
     run_id: Identifier
@@ -55,6 +65,7 @@ class HostSubmission(VersionedModel):
     worker_argv_digest: Digest
     worker_deadline_seconds: PositiveCount
     worker_response_byte_limit: PositiveCount
+    provider_call: ProviderCallReference | None = None
 
     @model_validator(mode="after")
     def bound_command(self):
@@ -177,7 +188,8 @@ class HostLedger:
                 CREATE TABLE IF NOT EXISTS submissions (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     submission_id TEXT NOT NULL UNIQUE,
-                    payload BLOB NOT NULL, payload_digest TEXT NOT NULL
+                    payload BLOB NOT NULL, payload_digest TEXT NOT NULL,
+                    provider_call_key TEXT
                 );
                 CREATE TABLE IF NOT EXISTS observations (
                     submission_id TEXT PRIMARY KEY REFERENCES submissions(submission_id),
@@ -193,6 +205,13 @@ class HostLedger:
                 CREATE TRIGGER IF NOT EXISTS observations_no_delete BEFORE DELETE ON observations
                     BEGIN SELECT RAISE(ABORT, 'host observations are immutable'); END;
             """)
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(submissions)")}
+            if "provider_call_key" not in columns:
+                connection.execute("ALTER TABLE submissions ADD COLUMN provider_call_key TEXT")
+            connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS submissions_provider_call_key "
+                "ON submissions(provider_call_key) WHERE provider_call_key IS NOT NULL"
+            )
 
     @contextmanager
     def connect(self):
@@ -244,14 +263,24 @@ class HostLedger:
             ):
                 values = []
                 for row in connection.execute(
-                    f"SELECT submission_id,payload_digest,CASE WHEN length(payload)<=? "
+                    f"SELECT submission_id,payload_digest,"
+                    f"{'provider_call_key,' if table == 'submissions' else ''}"
+                    f"CASE WHEN length(payload)<=? "
                     f"THEN payload ELSE NULL END AS payload FROM {table} ORDER BY rowid",
                     (MAX_WIRE_BYTES,),
                 ):
-                    value = parse_wire(schema, row["payload"])
+                    raw = row["payload"]
+                    decoded = decode_json(raw)
+                    value = parse_wire(schema, raw)
                     if (
                         value.submission_id != row["submission_id"]
-                        or digest(value) != row["payload_digest"]
+                        or canonical_bytes(decoded) != raw
+                        or digest(decoded) != row["payload_digest"]
+                        or (
+                            isinstance(value, HostSubmission)
+                            and row["provider_call_key"]
+                            != (digest(value.provider_call) if value.provider_call else None)
+                        )
                     ):
                         raise SupervisorUnavailable("host record binding or digest mismatch")
                     values.append(value)
@@ -298,8 +327,14 @@ class HostLedger:
                 raise SupervisorUnavailable("host submission inventory exceeds safety ceilings")
             if isinstance(record, HostSubmission):
                 connection.execute(
-                    "INSERT INTO submissions(submission_id,payload,payload_digest) VALUES(?,?,?)",
-                    (record.submission_id, raw, digest(record)),
+                    "INSERT INTO submissions"
+                    "(submission_id,payload,payload_digest,provider_call_key) VALUES(?,?,?,?)",
+                    (
+                        record.submission_id,
+                        raw,
+                        digest(record),
+                        digest(record.provider_call) if record.provider_call else None,
+                    ),
                 )
             else:
                 connection.execute(
@@ -389,6 +424,7 @@ def submit_host_command(
     controller_actor,
     deadline_seconds,
     max_worker_bytes=MAX_WORKER_BYTES,
+    provider_call: ProviderCallReference | None = None,
 ):
     """Run one trusted operator-selected worker; persist intent before any stdin write.
 
@@ -406,6 +442,8 @@ def submit_host_command(
         raise ValueError("explicit trusted worker argv required")
     if type(max_worker_bytes) is not int or not 1 <= max_worker_bytes <= MAX_WORKER_BYTES:
         raise ValueError("explicit bounded worker response ceiling required")
+    if provider_call is not None:
+        provider_call = parse_wire(ProviderCallReference, canonical_bytes(provider_call))
     controller_actor = TypeAdapter(Identifier).validate_python(controller_actor, strict=True)
     with supervisor_lock(control):
         prior_submissions, prior_observations = ledger.verified_records()
@@ -418,6 +456,21 @@ def submit_host_command(
             raise SupervisorUnavailable(
                 "unresolved prior submission requires trusted reconciliation"
             )
+        if provider_call is not None and any(
+            s.provider_call is not None
+            and (
+                s.provider_call.conversation_id,
+                s.provider_call.provider_attempt_id,
+                s.provider_call.provider_call_id,
+            )
+            == (
+                provider_call.conversation_id,
+                provider_call.provider_attempt_id,
+                provider_call.provider_call_id,
+            )
+            for s in prior_submissions
+        ):
+            raise SupervisorUnavailable("provider tool call already has a host submission")
         with control.transaction() as connection:
             run, _, _ = control.current_run_in(connection, run_id)
         submission = HostSubmission(
@@ -431,6 +484,7 @@ def submit_host_command(
             worker_argv_digest=digest({"argv": list(worker_argv)}),
             worker_deadline_seconds=deadline_seconds,
             worker_response_byte_limit=max_worker_bytes,
+            provider_call=provider_call,
         )
         ledger.append(submission)
         reply = None
