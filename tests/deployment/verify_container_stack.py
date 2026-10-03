@@ -441,6 +441,33 @@ def verify(root: Path, output: Path):
                 control_store, business, HostLedger(host_private), "local-run"
             )
             assert host_capture.unmatched_submission_ids == (host_missing.submission_id,)
+            from least_privilege_agent.harness.captured_run import (
+                CapturedRunBundle,
+                export_captured_run,
+            )
+            from least_privilege_agent.raw_artifacts.json import read_json_artifact
+
+            archive = state / "captured-archive"
+            archive.mkdir(mode=0o700)
+            bundle_path = archive / "run.json"
+            bundle_sha = export_captured_run(
+                control_store,
+                business,
+                HostLedger(host_private),
+                "local-run",
+                bundle_path,
+                max_bytes=67108864,
+                max_values=1000000,
+            )
+            bundle = read_json_artifact(
+                CapturedRunBundle,
+                bundle_path,
+                expected_sha256=bundle_sha,
+                max_bytes=67108864,
+                max_values=1000000,
+            )
+            assert bundle.commands == host_capture and len(bundle.replies) == 1
+            assert bundle.commands.unmatched_submission_ids == (host_missing.submission_id,)
             boundary_after = json.loads(command(["docker", "inspect", agent_container]))[0]
             assert len(boundary_after["Mounts"]) == 3
             assert all(str(host_private) != mount["Source"] for mount in boundary_after["Mounts"])

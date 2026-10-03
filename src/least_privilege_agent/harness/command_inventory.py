@@ -89,6 +89,35 @@ def _collect_command_inventory(ledger: HostLedger, effects: RunEffectsInventory,
     submissions = tuple(s for s in submissions if s.run_id == effects.requests.run_id)
     ids = {s.submission_id for s in submissions}
     observations = tuple(o for o in observations if o.submission_id in ids)
+    replies = {
+        o.submission_id: read_json_artifact(
+            WorkerReply,
+            ledger.directory / f"{o.submission_id}.json",
+            expected_sha256=o.artifact_sha256,
+            max_bytes=MAX_WORKER_BYTES,
+            max_values=100_000,
+        )
+        for o in observations
+        if o.status == "OBSERVED"
+    }
+    return reconcile_command_records(
+        submissions, observations, replies, effects, sealed_cut=sealed_cut
+    )
+
+
+def reconcile_command_records(submissions, observations, replies, effects, *, sealed_cut):
+    """Reconcile retained records without any source database or response-file access."""
+    import hashlib
+
+    if len({s.submission_id for s in submissions}) != len(submissions) or len(
+        {o.submission_id for o in observations}
+    ) != len(observations):
+        raise SupervisorUnavailable("duplicate host evidence")
+    if not {o.submission_id for o in observations}.issubset(s.submission_id for s in submissions):
+        raise SupervisorUnavailable("host response lacks submitted intent")
+    expected = {o.submission_id for o in observations if o.status == "OBSERVED"}
+    if set(replies) != expected:
+        raise SupervisorUnavailable("retained replies differ from observed population")
     by_id = {o.submission_id: o for o in observations}
     attempts = {a.start.tool_attempt_id: a for a in effects.requests.attempts}
     initial = {r.logical_request_id: r for r in effects.requests.requests}
@@ -103,13 +132,12 @@ def _collect_command_inventory(ledger: HostLedger, effects: RunEffectsInventory,
             continue
         if observation.recorded_at < submission.recorded_at:
             raise SupervisorUnavailable("host response predates submitted intent")
-        reply = read_json_artifact(
-            WorkerReply,
-            ledger.directory / f"{submission.submission_id}.json",
-            expected_sha256=observation.artifact_sha256,
-            max_bytes=MAX_WORKER_BYTES,
-            max_values=100_000,
-        )
+        reply = replies[submission.submission_id]
+        if (
+            len(canonical_bytes(reply)) > MAX_WORKER_BYTES
+            or hashlib.sha256(canonical_bytes(reply)).hexdigest() != observation.artifact_sha256
+        ):
+            raise SupervisorUnavailable("retained worker reply checksum differs")
         body = reply.body
         if (
             body.tool_attempt_id != observation.tool_attempt_id

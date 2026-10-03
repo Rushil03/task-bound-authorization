@@ -227,6 +227,11 @@ def _bound_control_sources(connection, run_id):
 
 
 def collect_effects_inventory(control, business, run_id):
+    return collect_effects_snapshot(control, business, run_id)[1]
+
+
+def collect_effects_snapshot(control, business, run_id):
+    """Return the verified registered run with effects from the same database cut."""
     if control.path.resolve() == business.path.resolve():
         raise CaptureUnavailable("control and business stores must be separate")
     with control.transaction() as connection:
@@ -379,7 +384,7 @@ def collect_effects_inventory(control, business, run_id):
                 if operations[key].control_status not in (None, "TERMINAL")
             )
             orphan = tuple(key for key in sorted(operations) if operations[key].decision is None)
-            return RunEffectsInventory(
+            result = RunEffectsInventory(
                 requests=inventory,
                 fixture_hash=run.fixture_hash,
                 run_stopped=not lifecycle.active,
@@ -403,6 +408,8 @@ def collect_effects_inventory(control, business, run_id):
                 and not orphan
                 and all(op.receipt_source == "BOTH" for op in ordered),
             )
+
+            return run, result
 
 
 def export_effects_inventory(control, business, run_id, output, *, max_bytes, max_values):

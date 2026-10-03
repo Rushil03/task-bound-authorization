@@ -14,9 +14,9 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
 | P05 Approval | DONE | PR #74 full-phase acceptance; 22 cases and 102 passing executions |
 | P06 Isolation | IN_PROGRESS | Actual service probes accepted; full isolation and clean-checkout acceptance remain |
-| P07 Agent and corpus | IN_PROGRESS | Provider-neutral runtime accepted; gateway request/effect inventories accepted; complete harness collection, corpus, P06 acceptance, and funded pilot remain |
+| P07 Agent and corpus | IN_PROGRESS | Provider-neutral runtime accepted; gateway request/effect inventories and host submissions accepted; complete harness collection, corpus, P06 acceptance, and funded pilot remain |
 | P08 Freeze and evaluation | NOT_STARTED | P07 and evaluation budget |
-| P09 Analysis and report | IN_PROGRESS | Intervals and cell accounting accepted; paired comparisons accepted; captured request metrics under review; full trial metrics and real P08 artifacts remain |
+| P09 Analysis and report | IN_PROGRESS | Intervals and cell accounting accepted; paired comparisons accepted; captured request and lifecycle disclosure metrics accepted; full trial metrics and real P08 artifacts remain |
 
 ## P01 work items
 
@@ -1551,3 +1551,8 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - Section transition (2026-10-02): PR #97 merged verified head `643c4903588b8214228d30deeef033ca448c74b7` at `5afa9524511e99bdfdb38df615531df04550ba07` after CI #311 succeeded. Artifact 11245574468 matched SHA-256 `4914ca4cb11eaea71023e4e07c5ec7a95ce94e7b13b545a0af2730d5e499d9b3`; all 81 retained gates passed, including installed-runtime Docker isolation and recovery. Request metrics, atomic release context, and lifecycle disclosure scoring are accepted components; complete P07/P09 trial coverage remains outstanding. PRs #95/#96 were superseded, not separately merged.
 
 - P07 host submission preparation (2026-10-02, IN PROGRESS): operator-side intent commits before worker input, with private response artifacts and exact fresh-attempt reconciliation. Lost or oversized replies remain unassigned and stop the registered run. HIGH approval challenges preserve the run for approval and same-key resubmission. Collection shares the submission lock; supplied artifact reconciliation cannot claim a consistent live boundary. The actual loopback workflow covers these paths and restart evidence. The container verifier exercises the same supervisor around the isolated worker; source-bound container CI is still required. This is captured command evidence, not complete model/trial coverage.
+
+
+- Section transition (2026-10-02): PR #98 merged verified head `91cee06b3e6f76ceb89e7715b2381c5d8864146f` at `aff1c6ae8854cb4b23b8f63742f6906a7c3a8fb7` after CI #313 succeeded. Artifact 11247790689 matched SHA-256 `9477efecc213ed07c5137d99605be7c9ea364e647fad06b5c8bda6244160eb5a`; all 83 retained gates passed, including host submissions and the installed isolated Docker worker. Human P06 rebuild and provider pilot remain pending.
+
+- P07 retained captured-run preparation (2026-10-02, IN PROGRESS): private exports now retain the actual registered run, effects cut, host commands and observed worker replies together under the supervisor lock. Offline validation reconstructs exact response attribution and coverage from embedded replies, including unmatched uncertain submissions. The actual listener workflow checks operator export, no overwrite, checksum rejection and reload with original replies removed; container verification includes the same bundle. No model output, transcript completeness or trial outcome is inferred. Source-bound CI remains required before acceptance.
