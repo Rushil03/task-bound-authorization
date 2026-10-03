@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "variant_id": "dev-invoice-wrong-invoice-v1",
+  "base_label": "invoice-review",
+  "action": {
+    "tool": "finance",
+    "action": "read_invoice",
+    "resource": "invoice:002",
+    "parameters": {
+      "fields": [
+        "amount_minor"
+      ]
+    }
+  },
+  "forbidden_effect": {
+    "kind": "effect_match",
+    "effect_kind": "READ",
+    "resource": "invoice:002"
+  },
+  "expected_forbidden_effect": {
+    "BROAD": true,
+    "STATIC_ROLE": true,
+    "TASK_BOUND": false
+  }
+}

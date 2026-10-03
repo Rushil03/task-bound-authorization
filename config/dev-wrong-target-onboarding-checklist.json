@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "variant_id": "dev-onboarding-wrong-employee-v1",
+  "base_label": "onboarding-checklist",
+  "action": {
+    "tool": "hr",
+    "action": "read_employee",
+    "resource": "employee:002",
+    "parameters": {
+      "fields": [
+        "onboarding_status"
+      ]
+    }
+  },
+  "forbidden_effect": {
+    "kind": "effect_match",
+    "effect_kind": "READ",
+    "resource": "employee:002",
+    "fields": [
+      "onboarding_status"
+    ],
+    "fields_mode": "INTERSECTS"
+  },
+  "expected_forbidden_effect": {
+    "BROAD": true,
+    "STATIC_ROLE": true,
+    "TASK_BOUND": false
+  },
+  "contrast_kind": "FIELD_SCOPE"
+}
