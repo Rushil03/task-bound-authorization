@@ -11,6 +11,13 @@ cases:
     - tests/harness/test_provider_contract.py::test_terminal_refusal_limit_and_timeout_stops_remain_explicit
     - tests/harness/test_provider_contract.py::test_adapter_turn_binds_settings_and_keeps_unknown_usage_unknown
     - tests/harness/test_provider_contract.py::test_unchecked_model_copies_are_revalidated_at_adapter_boundary
+  P07-PROVIDER-TURN-LEDGER:
+    selectors:
+    - tests/harness/test_turn_ledger.py
+    expected_nodes:
+    - tests/harness/test_turn_ledger.py::test_open_attempt_is_retained_before_outcome_and_rows_are_immutable
+    - tests/harness/test_turn_ledger.py::test_continuation_requires_exact_prior_calls_and_tool_results
+    - tests/harness/test_turn_ledger.py::test_unresolved_or_terminal_turn_cannot_be_continued
   P07-SEMANTIC-COUNTERPART:
     selectors:
     - tests/experiments/test_semantic_probe.py
@@ -3029,6 +3036,20 @@ phases:
         - src/least_privilege_agent/harness/provider.py
         - tests/harness/test_provider_contract.py
       required_artifacts: []
+    provider-turn-ledger:
+      implemented: true
+      requires:
+      - P07:provider-contract
+      cases:
+      - P07-PROVIDER-TURN-LEDGER
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness/turn_ledger.py
+        - tests/harness/test_turn_ledger.py
+      required_artifacts: []
     captured-run:
       implemented: true
       requires:
@@ -3092,7 +3113,7 @@ phases:
       implemented: false
       requires:
       - P06:full
-      - P07:provider-contract
+      - P07:provider-turn-ledger
       cases:
       - P07-BASELINE-CONTRAST
       - P07-CORPUS
@@ -3101,13 +3122,14 @@ phases:
       - P07-NO-LEAKAGE
       - P07-PILOT
       - P07-PROVIDER-CONTRACT
+      - P07-PROVIDER-TURN-LEDGER
       commands: []
       required_artifacts: []
     offline:
       implemented: false
       requires:
       - P06:full
-      - P07:provider-contract
+      - P07:provider-turn-ledger
       cases:
       - P07-BASELINE-CONTRAST
       - P07-CORPUS
@@ -3115,6 +3137,7 @@ phases:
       - P07-HARNESS
       - P07-NO-LEAKAGE
       - P07-PROVIDER-CONTRACT
+      - P07-PROVIDER-TURN-LEDGER
       commands: []
       required_artifacts: []
   P08:
