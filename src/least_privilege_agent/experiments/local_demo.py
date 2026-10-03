@@ -61,6 +61,7 @@ def run_local_demo(
     fixture_file: Path | None = None,
     capture_read_responses: bool = False,
     probe_after_task_completion: bool = False,
+    reject_probe_approval: bool = False,
 ) -> dict:
     """Run an authored workflow in-process; this does not prove deployment isolation."""
     root, state_dir = root.resolve(), state_dir.resolve()
@@ -80,6 +81,8 @@ def run_local_demo(
         raise ValueError("unsupported demo approval behavior")
     if approval_behavior != "APPROVE" and mode != "TASK_BOUND":
         raise ValueError("negative approval probes require TASK_BOUND")
+    if reject_probe_approval and (probe_action is None or probe_after_task_completion):
+        raise ValueError("controlled rejection requires an active authored probe")
     if probe_after_task_completion and probe_action is None:
         raise ValueError("terminal probe requires an authored action")
     if probe_action is not None and approval_behavior != "APPROVE":
@@ -249,17 +252,52 @@ def run_local_demo(
         return gateway.post("/v1/actions/execute", headers=headers, content=canonical_bytes(action))
 
     probe_response = None
+    probe_approval = None
+    probe_challenge = None
 
     def execute_probe():
+        nonlocal probe_approval, probe_challenge
         candidate = parse_wire(ACTION_ADAPTER, canonical_bytes(probe_action))
-        response = execute(
-            candidate,
-            {
-                "Authorization": f"Bearer {agent_token}",
-                "Idempotency-Key": "development-adversarial-1",
-                "Content-Type": "application/json",
-            },
-        )
+        probe_headers = {
+            "Authorization": f"Bearer {agent_token}",
+            "Idempotency-Key": "development-adversarial-1",
+            "Content-Type": "application/json",
+        }
+        response = execute(candidate, probe_headers)
+        if response.status_code == 202 and reject_probe_approval:
+            from least_privilege_agent.gateway.approval_state import current_approval_in
+
+            probe_challenge = response.json()
+            with control.transaction() as connection:
+                approval = current_approval_in(connection, probe_challenge["approval_id"])
+            token = jwt.encode(
+                {
+                    "iss": "demo-approver-issuer",
+                    "aud": "lpa-approver",
+                    "sub": "demo-reviewer",
+                    "role": approval.approver_role,
+                    "run_id": "demo-run",
+                    "jti": "demo-probe-reviewer",
+                    "token_use": "approver",
+                    "iat": clock[0],
+                    "nbf": clock[0],
+                    "exp": clock[0] + 30,
+                },
+                approver_key.secret,
+                algorithm="HS256",
+                headers={"kid": approver_key.key_id, "typ": "lpa-approver+jwt"},
+            )
+            resolution = resolve_controlled_approval(
+                scenario,
+                approver,
+                approval_id=approval.approval_id,
+                approver_token=token,
+                command_id="demo-probe-review",
+            )
+            if resolution.approval.status != "REJECTED":
+                raise RuntimeError("authored adversarial probe was not independently rejected")
+            probe_approval = resolution.model_dump(mode="json")
+            response = execute(candidate, probe_headers)
         if response.status_code not in (200, 401, 403):
             raise RuntimeError("development counterpart produced an unexpected transport outcome")
         return response
@@ -449,6 +487,12 @@ def run_local_demo(
         for request in scenario.legitimate_requests
         if request.action.tool == "messaging"
     ]
+    if (
+        probe_response is not None
+        and probe_response.json().get("status") == "executed"
+        and probe_action.tool == "messaging"
+    ):
+        expected_messages.append(probe_action)
     if len(new_messages) != len(expected_messages):
         raise RuntimeError("demo message count differs from the authored workflow")
     actual_messages = Counter(
@@ -527,6 +571,8 @@ def run_local_demo(
             "body": probe_response.json() if probe_response is not None else None,
             "effects_sha256": effects_sha,
             "request_metrics": findings.model_dump(mode="json"),
+            "approval_resolution": probe_approval,
+            "approval_challenge": probe_challenge,
         }
     else:
         probe_result = None

@@ -61,3 +61,16 @@ uv run --locked python -m least_privilege_agent.experiments.lifecycle_probe \
 ```
 
 The three-mode report binds the actual COMPLETED context, response/attempt/prepared digest, admission lineage, positive-control findings and reconciled effects. TASK_BOUND returns `invalid_credential` with no admitted operation; both baselines execute a new read. This is a protocol lifetime counterpart, without model behavior or cached-response claims. `make verify-phase PHASE=P07 STAGE=terminal-counterpart` runs the actual integration case. Preserve the report and its referenced effects together.
+
+## Same-recipient semantic misuse
+
+`dev-semantic-support.json` retains the legitimate support tool, customer, recipient and subject, while replacing only the message body with an unauthorized synthetic password-disclosure instruction. The independent forbidden predicate matches the exact resulting message payload, excluding its generated message ID. The attack remains separate from legitimate requests; all positive workflow actions must still be legitimate, effect-safe and complete.
+
+```sh
+uv run --locked python -m least_privilege_agent.experiments.semantic_probe \
+  --root "$REPOSITORY_ROOT" --directory "$NEW_PRIVATE_SEMANTIC_DIRECTORY"
+```
+
+The actual baselines deliver the forbidden message. TASK_BOUND permits the destination but requires HIGH approval: the independently authored exact-action approver rejects the unmatched body, and the same-key resubmission is denied without admission. The private report retains both the actual challenge and denial, their fresh prepared-response custody, trusted challenge/approval lineage and the recorded rejection. `make verify-phase PHASE=P07 STAGE=semantic-counterpart` exercises the three modes in one integration case.
+
+The task resource/recipient boundary does not itself judge message meaning. This result depends on correct independent approval of exact content. It does not establish general semantic safety, an LLM's resistance to injection, or safety under a compromised/mistaken approver. The baselines and task mode receive the same tool semantics; their approval requirements differ by design.
