@@ -3,6 +3,7 @@
 import json
 import secrets
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -19,7 +20,7 @@ from least_privilege_agent.gateway.approval_state import current_approval_in
 from least_privilege_agent.gateway.request_capture import AttemptStart, load_initial_in
 from least_privilege_agent.gateway.request_links import RequestLink
 from least_privilege_agent.gateway.request_outcomes import PreparedResponseObservation
-from least_privilege_agent.identity.store import ControlStore
+from least_privilege_agent.identity.store import ControlConflict, ControlStore
 from least_privilege_agent.tools.database import Database
 from least_privilege_agent.tools.engine import Engine
 
@@ -201,12 +202,41 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         host_private.mkdir(mode=0o700)
         ledger = HostLedger(host_private)
         control_store = ControlStore(state / "control.sqlite")
+        import least_privilege_agent.harness.conversation_input as conversation_input_module
         from least_privilege_agent.harness.conversation_input import (
             PreparedConversationInput,
+            load_active_prepared_conversation,
             prepare_conversation_input,
         )
-        from least_privilege_agent.raw_artifacts.json import read_json_artifact
+        from least_privilege_agent.raw_artifacts.json import ArtifactError, read_json_artifact
 
+        publish = conversation_input_module.publish_private_inventory
+
+        def fail_after_publish(*args, **kwargs):
+            publish(*args, **kwargs)
+            raise RuntimeError("injected anchor-commit interruption")
+
+        monkeypatch.setattr(
+            conversation_input_module, "publish_private_inventory", fail_after_publish
+        )
+        with pytest.raises(RuntimeError, match="anchor-commit interruption"):
+            prepare_conversation_input(control_store, load_harness(settings_path), "local-run")
+        conversation_directory = control_store.path.resolve().with_suffix(".conversations")
+        prepared_path = conversation_directory / "local-run.conversation.json"
+        assert prepared_path.exists()
+        with control_store.transaction() as connection:
+            assert (
+                connection.execute(
+                    "SELECT 1 FROM conversation_input_anchors WHERE run_id=?", ("local-run",)
+                ).fetchone()
+                is None
+            )
+        with pytest.raises(ValueError, match="exists without a trusted anchor"):
+            prepare_conversation_input(control_store, load_harness(settings_path), "local-run")
+        quarantined_path = prepared_path.with_name(prepared_path.name + ".quarantined")
+        prepared_path.rename(quarantined_path)
+        assert quarantined_path.exists()
+        monkeypatch.setattr(conversation_input_module, "publish_private_inventory", publish)
         prepared, prepared_path, prepared_sha = prepare_conversation_input(
             control_store, load_harness(settings_path), "local-run"
         )
@@ -214,6 +244,15 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             load_harness(settings_path)
         )
         assert prepared.registered_run.agent_id == "local-agent"
+        active_input = load_active_prepared_conversation(control_store, "local-run")
+        assert active_input.prepared == prepared
+        assert active_input.run_lifecycle.active
+        assert active_input.run_lifecycle.run_epoch == prepared.registered_run.run_epoch
+        with control_store.transaction() as connection:
+            with pytest.raises(sqlite3.IntegrityError, match="immutable conversation input anchor"):
+                connection.execute(
+                    "DELETE FROM conversation_input_anchors WHERE run_id=?", ("local-run",)
+                )
         assert (
             read_json_artifact(
                 PreparedConversationInput,
@@ -222,6 +261,21 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 max_bytes=131072,
                 max_values=100000,
             )
+            == prepared
+        )
+        prepared_bytes = prepared_path.read_bytes()
+        prepared_path.write_bytes(prepared_bytes + b" ")
+        with pytest.raises(ArtifactError, match="checksum mismatch"):
+            load_active_prepared_conversation(control_store, "local-run")
+        prepared_path.write_bytes(prepared_bytes)
+        prepared_path.chmod(0o644)
+        with pytest.raises(ArtifactError, match="owner or mode"):
+            load_active_prepared_conversation(control_store, "local-run")
+        prepared_path.chmod(0o600)
+        assert (
+            load_active_prepared_conversation(
+                ControlStore(control_store.path), "local-run"
+            ).prepared
             == prepared
         )
         duplicate = subprocess.run(
@@ -643,6 +697,8 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         assert not (host_private / f"{missing.submission_id}.json").exists()
         with control_store.transaction() as connection:
             assert not control_store.observe_run_in(connection, "local-run")[2].active
+        with pytest.raises(ControlConflict, match="run is stopped"):
+            load_active_prepared_conversation(control_store, "local-run")
         from least_privilege_agent.harness.captured_run import CapturedRunBundle
         from least_privilege_agent.raw_artifacts.json import ArtifactError, read_json_artifact
 

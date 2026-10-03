@@ -3037,6 +3037,7 @@ phases:
         - -m
         - ruff
         - check
+        - src/least_privilege_agent/identity/store.py
         - src/least_privilege_agent/harness
         - tests/deployment/test_local_stack.py
       required_artifacts: []

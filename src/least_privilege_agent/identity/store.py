@@ -104,6 +104,18 @@ class ControlStore:
                     payload BLOB NOT NULL,
                     payload_digest TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS conversation_input_anchors (
+                    run_id TEXT PRIMARY KEY REFERENCES runs(run_id),
+                    conversation_id TEXT NOT NULL UNIQUE,
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL
+                );
+                CREATE TRIGGER IF NOT EXISTS conversation_input_anchors_no_update
+                    BEFORE UPDATE ON conversation_input_anchors
+                    BEGIN SELECT RAISE(ABORT, 'immutable conversation input anchor'); END;
+                CREATE TRIGGER IF NOT EXISTS conversation_input_anchors_no_delete
+                    BEFORE DELETE ON conversation_input_anchors
+                    BEGIN SELECT RAISE(ABORT, 'immutable conversation input anchor'); END;
                 CREATE TABLE IF NOT EXISTS task_states (
                     task_id TEXT PRIMARY KEY REFERENCES tasks(task_id),
                     run_id TEXT NOT NULL REFERENCES runs(run_id),
