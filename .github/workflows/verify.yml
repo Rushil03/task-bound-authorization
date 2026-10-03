@@ -55,6 +55,8 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=captured-run
       - name: Verify immutable initial conversation input
         run: make verify-phase PHASE=P07 STAGE=conversation-input
+      - name: Verify provider-neutral turn contracts
+        run: make verify-phase PHASE=P07 STAGE=provider-contract
       - name: Verify development corpus provenance and exact inputs
         run: make verify-phase PHASE=P07 STAGE=development-corpus
       - name: Verify authored wrong-target development counterpart

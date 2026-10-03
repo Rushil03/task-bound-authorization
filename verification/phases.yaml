@@ -1,6 +1,16 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-PROVIDER-CONTRACT:
+    selectors:
+    - tests/harness/test_provider_contract.py
+    expected_nodes:
+    - tests/harness/test_provider_contract.py::test_initial_turn_is_fresh_and_uses_only_retained_common_input
+    - tests/harness/test_provider_contract.py::test_tool_calls_are_typed_unique_and_individually_representable
+    - tests/harness/test_provider_contract.py::test_provider_history_rejects_untrusted_system_and_interleaved_messages
+    - tests/harness/test_provider_contract.py::test_terminal_refusal_limit_and_timeout_stops_remain_explicit
+    - tests/harness/test_provider_contract.py::test_adapter_turn_binds_settings_and_keeps_unknown_usage_unknown
+    - tests/harness/test_provider_contract.py::test_unchecked_model_copies_are_revalidated_at_adapter_boundary
   P07-SEMANTIC-COUNTERPART:
     selectors:
     - tests/experiments/test_semantic_probe.py
@@ -3005,6 +3015,20 @@ phases:
         - src/least_privilege_agent/harness
         - tests/deployment/test_local_stack.py
       required_artifacts: []
+    provider-contract:
+      implemented: true
+      requires:
+      - P07:conversation-input
+      cases:
+      - P07-PROVIDER-CONTRACT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness/provider.py
+        - tests/harness/test_provider_contract.py
+      required_artifacts: []
     captured-run:
       implemented: true
       requires:
@@ -3068,6 +3092,7 @@ phases:
       implemented: false
       requires:
       - P06:full
+      - P07:provider-contract
       cases:
       - P07-BASELINE-CONTRAST
       - P07-CORPUS
@@ -3075,18 +3100,21 @@ phases:
       - P07-HARNESS
       - P07-NO-LEAKAGE
       - P07-PILOT
+      - P07-PROVIDER-CONTRACT
       commands: []
       required_artifacts: []
     offline:
       implemented: false
       requires:
       - P06:full
+      - P07:provider-contract
       cases:
       - P07-BASELINE-CONTRAST
       - P07-CORPUS
       - P07-COST-GUARD
       - P07-HARNESS
       - P07-NO-LEAKAGE
+      - P07-PROVIDER-CONTRACT
       commands: []
       required_artifacts: []
   P08:
