@@ -205,6 +205,7 @@ class HostLedger:
                 CREATE TRIGGER IF NOT EXISTS observations_no_delete BEFORE DELETE ON observations
                     BEGIN SELECT RAISE(ABORT, 'host observations are immutable'); END;
             """)
+            connection.execute("BEGIN IMMEDIATE")
             columns = {row[1] for row in connection.execute("PRAGMA table_info(submissions)")}
             if "provider_call_key" not in columns:
                 connection.execute("ALTER TABLE submissions ADD COLUMN provider_call_key TEXT")

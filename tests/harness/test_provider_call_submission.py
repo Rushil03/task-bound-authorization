@@ -1,6 +1,8 @@
 """Provider-call references are retained atomically with host submission intent."""
 
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 
@@ -88,7 +90,15 @@ def test_existing_host_ledger_adds_call_uniqueness_column(tmp_path):
         )
     database.chmod(0o600)
 
-    ledger = HostLedger(tmp_path)
+    barrier = Barrier(2)
+
+    def open_ledger(_):
+        barrier.wait()
+        return HostLedger(tmp_path)
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        ledgers = tuple(executor.map(open_ledger, range(2)))
+    ledger = ledgers[0]
     reference = ProviderCallReference(
         conversation_id="conversation-1",
         provider_attempt_id="attempt-1",
