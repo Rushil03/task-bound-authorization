@@ -45,9 +45,27 @@ The gate requires source-current release-context prerequisites. GitHub CI also e
 The private bundle stores the verified immutable `RunRecord`, exact effects snapshot, reconciled command inventory, and actual OBSERVED worker replies. `RunRecord.active` is registration evidence; current closure comes from `effects.run_stopped`. Bundle validation rechecks response checksums and gateway attribution without source files. Missing or uncertain responses stay explicit. The bundle is `CAPTURED_RUN`, with no whole-trial outcome or model-delivery claim.
 
 ```sh
-uv run --locked python -m least_privilege_agent.harness.captured_run   --control "$CONTROL_DB" --business "$BUSINESS_DB"   --ledger-dir "$HOST_EVIDENCE_DIR" --run-id "$RUN_ID"   --output "$PRIVATE_BUNDLE_PATH"   --max-bytes "$BUNDLE_BYTE_LIMIT" --max-values "$BUNDLE_VALUE_LIMIT"
+uv run --locked python -m least_privilege_agent.harness.captured_run \
+  --control "$CONTROL_DB" --business "$BUSINESS_DB" \
+  --ledger-dir "$HOST_EVIDENCE_DIR" --run-id "$RUN_ID" \
+  --output "$PRIVATE_BUNDLE_PATH" \
+  --max-bytes "$BUNDLE_BYTE_LIMIT" --max-values "$BUNDLE_VALUE_LIMIT"
 ```
 
 Choose explicit study limits within 67,108,864 bytes and 1,000,000 JSON values. Output requires an existing owned mode-0700 parent and is exclusively published mode-0600; existing files are never overwritten. Embedded result duplicates count against the aggregate ceiling. Retain the printed SHA-256 with the private bundle. A checksum proves integrity relative to the retained checksum, not external authenticity or provider execution. Source/image acceptance remains the separate source-bound CI evidence.
 
 Reopen using `read_json_artifact(CapturedRunBundle, path, expected_sha256=checksum, max_bytes=limit, max_values=value_limit)`. Keep the artifact private: it contains commands, business state and protected replies. Quiesce other gateway clients before a final cut. Run `make verify-phase PHASE=P07 STAGE=captured-run` after source-current host-submission prerequisites. The existing actual workflow checks export, missingness, checksum rejection, no overwrite, and independent reload after source response files are removed.
+
+
+## Prepare initial conversation input
+
+Before an adapter receives the initial input, retain the actual projected prompt and complete common catalog with the verified registered run and a new conversation ID:
+
+```sh
+uv run --locked python -m least_privilege_agent.harness.conversation_input \
+  --control "$CONTROL_DB" --config "$HOST_HARNESS_CONFIG" --run-id "$RUN_ID"
+```
+
+The host settings use actual host paths for the projected input. Provider/transport credentials remain outside `initial_input`; only that field is model-visible. The retained envelope includes private registered treatment metadata and must never be forwarded wholesale to the model. The CLI prints path/identity/checksum only. The companion mode-0700 directory is fixed by the canonical control database path (`control.conversations` for `control.sqlite`); one mode-0600 file per registered run is exclusively published and cannot be overwritten by selecting another directory. Retained records share a 64 MiB aggregate safety ceiling.
+
+This prepares input custody only. It neither authorizes spending nor proves provider delivery, output, usage, fresh provider session state, or full conversation history. Before an actual call, the later controller must recheck current lifecycle and the separately authorized budget, record settings and call intent, and preserve actual output and tool lineage. Prompt content still requires corpus review; a schema alone cannot prove that authored prose contains no hidden assertions. `make verify-phase PHASE=P07 STAGE=conversation-input` exercises actual projection equality and duplicate-start rejection after source-current prerequisites.

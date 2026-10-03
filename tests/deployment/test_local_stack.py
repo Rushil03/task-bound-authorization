@@ -42,6 +42,7 @@ def free_port_block():
     raise RuntimeError("no free local port block")
 
 
+@pytest.mark.gate_case("P07-CONVERSATION-INPUT")
 @pytest.mark.gate_case("P07-CAPTURED-RUN")
 @pytest.mark.gate_case("P07-HOST-SUBMISSIONS")
 @pytest.mark.gate_case("P06-LOCAL-STACK")
@@ -195,6 +196,57 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         host_private.mkdir(mode=0o700)
         ledger = HostLedger(host_private)
         control_store = ControlStore(state / "control.sqlite")
+        from least_privilege_agent.harness.conversation_input import (
+            PreparedConversationInput,
+            prepare_conversation_input,
+        )
+        from least_privilege_agent.raw_artifacts.json import read_json_artifact
+
+        prepared, prepared_path, prepared_sha = prepare_conversation_input(
+            control_store, load_harness(settings_path), "local-run"
+        )
+        assert prepared.initial_input.model_dump(mode="json") == model_input(
+            load_harness(settings_path)
+        )
+        assert prepared.registered_run.agent_id == "local-agent"
+        assert (
+            read_json_artifact(
+                PreparedConversationInput,
+                prepared_path,
+                expected_sha256=prepared_sha,
+                max_bytes=131072,
+                max_values=100000,
+            )
+            == prepared
+        )
+        duplicate = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "least_privilege_agent.harness.conversation_input",
+                "--control",
+                str(control_store.path),
+                "--config",
+                str(settings_path),
+                "--run-id",
+                "local-run",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        assert duplicate.returncode == 1 and not duplicate.stdout
+        assert (
+            read_json_artifact(
+                PreparedConversationInput,
+                prepared_path,
+                expected_sha256=prepared_sha,
+                max_bytes=131072,
+                max_values=100000,
+            )
+            == prepared
+        )
         worker = [
             sys.executable,
             "-m",
