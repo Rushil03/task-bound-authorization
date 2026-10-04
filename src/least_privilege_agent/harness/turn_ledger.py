@@ -23,7 +23,10 @@ from least_privilege_agent.harness.conversation_input import (
     load_active_prepared_conversation,
 )
 from least_privilege_agent.harness.provider import ProviderTurnRequest, ProviderTurnResult
-from least_privilege_agent.harness.provider_evidence import ProviderContinuationVerification
+from least_privilege_agent.harness.provider_evidence import (
+    ProviderContinuationVerification,
+    ProviderDispatchClaim,
+)
 from least_privilege_agent.raw_artifacts.json import MAX_ARTIFACT_BYTES
 
 MAX_PROVIDER_TURNS = 20_000
@@ -85,6 +88,7 @@ class ProviderTurnOutcome(VersionedModel):
 class ProviderTurnHistory(StrictModel):
     intents: tuple[ProviderTurnIntent, ...]
     outcomes: tuple[ProviderTurnOutcome, ...]
+    dispatch_claims: tuple[ProviderDispatchClaim, ...] = ()
 
     @model_validator(mode="after")
     def consistent_history(self):
@@ -94,6 +98,13 @@ class ProviderTurnHistory(StrictModel):
         outcomes = {item.attempt_id: item for item in self.outcomes}
         if len(outcomes) != len(self.outcomes) or not set(outcomes).issubset(by_attempt):
             raise ValueError("provider outcome lacks one unique attempt")
+        claims = {item.attempt_id: item for item in self.dispatch_claims}
+        if len(claims) != len(self.dispatch_claims) or not set(claims).issubset(by_attempt):
+            raise ValueError("provider dispatch claim lacks one unique attempt")
+        if any(
+            claim.request_digest != by_attempt[key].request_digest for key, claim in claims.items()
+        ):
+            raise ValueError("provider dispatch claim differs from retained intent")
         timelines: dict[str, list[ProviderTurnIntent]] = {}
         for intent in self.intents:
             timelines.setdefault(intent.request.conversation_id, []).append(intent)
@@ -226,6 +237,20 @@ class ProviderTurnLedger:
                     payload BLOB NOT NULL,
                     payload_digest TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS dispatch_claims (
+                    attempt_id TEXT PRIMARY KEY REFERENCES intents(attempt_id),
+                    payload BLOB NOT NULL,
+                    payload_digest TEXT NOT NULL
+                );
+                CREATE TRIGGER IF NOT EXISTS outcomes_require_dispatch_claim
+                    BEFORE INSERT ON outcomes
+                    WHEN NOT EXISTS (
+                        SELECT 1 FROM dispatch_claims
+                        WHERE attempt_id=NEW.attempt_id
+                    )
+                    BEGIN
+                        SELECT RAISE(ABORT, 'provider outcome lacks a durable dispatch claim');
+                    END;
                 CREATE TRIGGER IF NOT EXISTS intents_no_update BEFORE UPDATE ON intents
                     BEGIN SELECT RAISE(ABORT, 'provider turn intents are immutable'); END;
                 CREATE TRIGGER IF NOT EXISTS intents_no_delete BEFORE DELETE ON intents
@@ -234,6 +259,12 @@ class ProviderTurnLedger:
                     BEGIN SELECT RAISE(ABORT, 'provider turn outcomes are immutable'); END;
                 CREATE TRIGGER IF NOT EXISTS outcomes_no_delete BEFORE DELETE ON outcomes
                     BEGIN SELECT RAISE(ABORT, 'provider turn outcomes are immutable'); END;
+                CREATE TRIGGER IF NOT EXISTS dispatch_claims_no_update
+                    BEFORE UPDATE ON dispatch_claims
+                    BEGIN SELECT RAISE(ABORT, 'provider dispatch claims are immutable'); END;
+                CREATE TRIGGER IF NOT EXISTS dispatch_claims_no_delete
+                    BEFORE DELETE ON dispatch_claims
+                    BEGIN SELECT RAISE(ABORT, 'provider dispatch claims are immutable'); END;
             """)
 
     def _check_directory(self):
@@ -282,9 +313,11 @@ class ProviderTurnLedger:
             connection.execute("PRAGMA query_only=ON")
             connection.execute("BEGIN")
             count, total_bytes = connection.execute(
-                "SELECT (SELECT count(*) FROM intents)+(SELECT count(*) FROM outcomes), "
+                "SELECT (SELECT count(*) FROM intents)+(SELECT count(*) FROM outcomes)+"
+                "(SELECT count(*) FROM dispatch_claims), "
                 "COALESCE((SELECT sum(length(payload)) FROM intents),0)+"
-                "COALESCE((SELECT sum(length(payload)) FROM outcomes),0)"
+                "COALESCE((SELECT sum(length(payload)) FROM outcomes),0)+"
+                "COALESCE((SELECT sum(length(payload)) FROM dispatch_claims),0)"
             ).fetchone()
             if (
                 type(count) is not int
@@ -297,6 +330,7 @@ class ProviderTurnLedger:
             for table, schema in (
                 ("intents", ProviderTurnIntent),
                 ("outcomes", ProviderTurnOutcome),
+                ("dispatch_claims", ProviderDispatchClaim),
             ):
                 rows = connection.execute(
                     f"SELECT payload,payload_digest FROM {table} ORDER BY rowid"
@@ -310,7 +344,14 @@ class ProviderTurnLedger:
                         raise ValueError("provider turn ledger digest mismatch")
                     records.append(record)
                 values.append(tuple(records))
-            return ProviderTurnHistory(intents=values[0], outcomes=values[1])
+            history = ProviderTurnHistory(
+                intents=values[0], outcomes=values[1], dispatch_claims=values[2]
+            )
+            if not {item.attempt_id for item in history.outcomes}.issubset(
+                {item.attempt_id for item in history.dispatch_claims}
+            ):
+                raise ValueError("provider outcome lacks a durable dispatch claim")
+            return history
 
     def load_active_conversation(self, control, run_id):
         """Bind persisted turns to the exact prepared input and current run snapshot."""
@@ -335,7 +376,14 @@ class ProviderTurnLedger:
         selected_outcomes = tuple(
             outcome for outcome in verified.outcomes if outcome.attempt_id in selected_attempts
         )
-        history = ProviderTurnHistory(intents=selected_intents, outcomes=selected_outcomes)
+        selected_claims = tuple(
+            claim for claim in verified.dispatch_claims if claim.attempt_id in selected_attempts
+        )
+        history = ProviderTurnHistory(
+            intents=selected_intents,
+            outcomes=selected_outcomes,
+            dispatch_claims=selected_claims,
+        )
         return ActiveProviderConversation(preflight=preflight, history=history)
 
     @staticmethod
@@ -428,15 +476,31 @@ class ProviderTurnLedger:
                 "WHERE i.conversation_id=? ORDER BY i.turn_index",
                 (intent.request.conversation_id,),
             ).fetchall()
+            claims = connection.execute(
+                "SELECT c.payload FROM dispatch_claims c JOIN intents i USING(attempt_id) "
+                "WHERE i.conversation_id=? ORDER BY i.turn_index",
+                (intent.request.conversation_id,),
+            ).fetchall()
             existing = ProviderTurnHistory(
                 intents=tuple(parse_wire(ProviderTurnIntent, row[0]) for row in prior),
                 outcomes=tuple(parse_wire(ProviderTurnOutcome, row[0]) for row in outcomes),
+                dispatch_claims=tuple(parse_wire(ProviderDispatchClaim, row[0]) for row in claims),
             )
-            ProviderTurnHistory(intents=(*existing.intents, intent), outcomes=existing.outcomes)
+            if not {item.attempt_id for item in existing.outcomes}.issubset(
+                {item.attempt_id for item in existing.dispatch_claims}
+            ):
+                raise ValueError("provider outcome lacks a durable dispatch claim")
+            ProviderTurnHistory(
+                intents=(*existing.intents, intent),
+                outcomes=existing.outcomes,
+                dispatch_claims=existing.dispatch_claims,
+            )
             count, total = connection.execute(
-                "SELECT (SELECT count(*) FROM intents)+(SELECT count(*) FROM outcomes), "
+                "SELECT (SELECT count(*) FROM intents)+(SELECT count(*) FROM outcomes)+"
+                "(SELECT count(*) FROM dispatch_claims), "
                 "COALESCE((SELECT sum(length(payload)) FROM intents),0)+"
-                "COALESCE((SELECT sum(length(payload)) FROM outcomes),0)"
+                "COALESCE((SELECT sum(length(payload)) FROM outcomes),0)+"
+                "COALESCE((SELECT sum(length(payload)) FROM dispatch_claims),0)"
             ).fetchone()
             if count >= MAX_PROVIDER_TURNS or total + len(raw) > MAX_ARTIFACT_BYTES:
                 raise ValueError("provider turn ledger exceeds retention ceilings")
@@ -453,6 +517,47 @@ class ProviderTurnLedger:
             )
             self._check_database_size(connection)
 
+    def claim_dispatch(self, attempt_id: str, claimed_at: int):
+        """Durably reserve one provider send; an unresolved claim is never retried."""
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT payload FROM intents WHERE attempt_id=?", (attempt_id,)
+            ).fetchone()
+            if row is None:
+                raise ValueError("provider dispatch claim has no retained intent")
+            if connection.execute(
+                "SELECT 1 FROM outcomes WHERE attempt_id=?", (attempt_id,)
+            ).fetchone():
+                raise ValueError("provider turn already has an outcome")
+            if connection.execute(
+                "SELECT 1 FROM dispatch_claims WHERE attempt_id=?", (attempt_id,)
+            ).fetchone():
+                raise ValueError("provider dispatch is already claimed and will not be retried")
+            claim = ProviderDispatchClaim(
+                attempt_id=attempt_id,
+                request_digest=parse_wire(ProviderTurnIntent, row[0]).request_digest,
+                claimed_at=claimed_at,
+            )
+            raw = canonical_bytes(claim)
+            if len(raw) > MAX_WIRE_BYTES:
+                raise ValueError("provider dispatch claim exceeds wire ceiling")
+            count, total = connection.execute(
+                "SELECT (SELECT count(*) FROM intents)+(SELECT count(*) FROM outcomes)+"
+                "(SELECT count(*) FROM dispatch_claims), "
+                "COALESCE((SELECT sum(length(payload)) FROM intents),0)+"
+                "COALESCE((SELECT sum(length(payload)) FROM outcomes),0)+"
+                "COALESCE((SELECT sum(length(payload)) FROM dispatch_claims),0)"
+            ).fetchone()
+            if count >= MAX_PROVIDER_TURNS or total + len(raw) > MAX_ARTIFACT_BYTES:
+                raise ValueError("provider dispatch ledger exceeds retention ceilings")
+            connection.execute(
+                "INSERT INTO dispatch_claims(attempt_id,payload,payload_digest) VALUES(?,?,?)",
+                (attempt_id, raw, digest(claim)),
+            )
+            self._check_database_size(connection)
+            return claim
+
     def append_outcome(self, outcome: ProviderTurnOutcome):
         outcome = parse_wire(ProviderTurnOutcome, canonical_bytes(outcome))
         raw = canonical_bytes(outcome)
@@ -465,6 +570,13 @@ class ProviderTurnLedger:
             ).fetchone()
             if row is None:
                 raise ValueError("provider outcome has no retained intent")
+            if (
+                connection.execute(
+                    "SELECT 1 FROM dispatch_claims WHERE attempt_id=?", (outcome.attempt_id,)
+                ).fetchone()
+                is None
+            ):
+                raise ValueError("provider outcome has no durable dispatch claim")
             intent = parse_wire(ProviderTurnIntent, row[0])
             result = outcome.result
             if (
@@ -476,9 +588,11 @@ class ProviderTurnLedger:
             ):
                 raise ValueError("provider outcome differs from its submitted intent")
             count, total = connection.execute(
-                "SELECT (SELECT count(*) FROM intents)+(SELECT count(*) FROM outcomes), "
+                "SELECT (SELECT count(*) FROM intents)+(SELECT count(*) FROM outcomes)+"
+                "(SELECT count(*) FROM dispatch_claims), "
                 "COALESCE((SELECT sum(length(payload)) FROM intents),0)+"
-                "COALESCE((SELECT sum(length(payload)) FROM outcomes),0)"
+                "COALESCE((SELECT sum(length(payload)) FROM outcomes),0)+"
+                "COALESCE((SELECT sum(length(payload)) FROM dispatch_claims),0)"
             ).fetchone()
             if count >= MAX_PROVIDER_TURNS or total + len(raw) > MAX_ARTIFACT_BYTES:
                 raise ValueError("provider outcome ledger exceeds retention ceilings")

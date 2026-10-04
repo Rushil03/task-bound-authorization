@@ -2,7 +2,13 @@
 
 from pydantic import model_validator
 
-from least_privilege_agent.contracts.base import Digest, Identifier, StrictModel, VersionedModel
+from least_privilege_agent.contracts.base import (
+    Digest,
+    Epoch,
+    Identifier,
+    StrictModel,
+    VersionedModel,
+)
 
 
 class ProviderToolResultBinding(StrictModel):
@@ -12,6 +18,12 @@ class ProviderToolResultBinding(StrictModel):
     tool_attempt_id: Identifier
     worker_reply_digest: Digest
     tool_message_digest: Digest
+
+
+class ProviderDispatchClaim(VersionedModel):
+    attempt_id: Identifier
+    request_digest: Digest
+    claimed_at: Epoch
 
 
 class ProviderContinuationVerification(VersionedModel):

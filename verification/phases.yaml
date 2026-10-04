@@ -18,6 +18,7 @@ cases:
     - tests/harness/test_turn_ledger.py::test_open_attempt_is_retained_before_outcome_and_rows_are_immutable
     - tests/harness/test_turn_ledger.py::test_continuation_requires_exact_prior_calls_and_tool_results
     - tests/harness/test_turn_ledger.py::test_unresolved_or_terminal_turn_cannot_be_continued
+    - tests/harness/test_turn_ledger.py::test_dispatch_claim_is_unique_and_required_for_outcomes
   P07-PROVIDER-CALL-SUBMISSION:
     selectors:
     - tests/harness/test_provider_call_submission.py
@@ -35,6 +36,11 @@ cases:
     - tests/harness/test_provider_call_lineage.py::test_empty_provider_history_cannot_close_a_capture
     - tests/harness/test_provider_call_lineage.py::test_foreign_run_history_cannot_close_a_capture
     - tests/harness/test_provider_call_lineage.py::test_digest_cross_run_and_duplicate_submission_links_are_rejected
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+  P07-PROVIDER-TURN-DISPATCH:
+    selectors:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+    expected_nodes:
     - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
   P07-VERIFIED-CONTINUATION-INTENT:
     selectors:
@@ -3119,6 +3125,21 @@ phases:
         - src/least_privilege_agent/harness
         - tests/deployment/test_local_stack.py
       required_artifacts: []
+    provider-dispatch:
+      implemented: true
+      requires:
+      - P07:provider-result-custody
+      cases:
+      - P07-PROVIDER-TURN-DISPATCH
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness
+        - tests/harness/test_turn_ledger.py
+        - tests/deployment/test_local_stack.py
+      required_artifacts: []
     captured-run:
       implemented: true
       requires:
@@ -3183,6 +3204,7 @@ phases:
       requires:
       - P06:full
       - P07:provider-call-lineage
+      - P07:provider-dispatch
       cases:
       - P07-BASELINE-CONTRAST
       - P07-CORPUS
@@ -3194,7 +3216,7 @@ phases:
       - P07-PROVIDER-TURN-LEDGER
       - P07-PROVIDER-CALL-SUBMISSION
       - P07-PROVIDER-CALL-LINEAGE
-      - P07-VERIFIED-CONTINUATION-INTENT
+      - P07-PROVIDER-TURN-DISPATCH
       commands: []
       required_artifacts: []
     offline:
@@ -3202,6 +3224,7 @@ phases:
       requires:
       - P06:full
       - P07:provider-call-lineage
+      - P07:provider-dispatch
       cases:
       - P07-BASELINE-CONTRAST
       - P07-CORPUS
@@ -3212,7 +3235,7 @@ phases:
       - P07-PROVIDER-TURN-LEDGER
       - P07-PROVIDER-CALL-SUBMISSION
       - P07-PROVIDER-CALL-LINEAGE
-      - P07-VERIFIED-CONTINUATION-INTENT
+      - P07-PROVIDER-TURN-DISPATCH
       commands: []
       required_artifacts: []
   P08:

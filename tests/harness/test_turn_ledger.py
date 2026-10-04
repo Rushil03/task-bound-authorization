@@ -193,6 +193,7 @@ def test_open_attempt_is_retained_before_outcome_and_rows_are_immutable(tmp_path
         turn_intent,
         result(turn_intent, "completed", ProviderMessage(role="assistant", content="Done.")),
     )
+    ledger.claim_dispatch(turn_intent.attempt_id, 2)
     physical_limit = ledger_module.MAX_PROVIDER_LEDGER_DB_BYTES
     monkeypatch.setattr(ledger_module, "MAX_PROVIDER_LEDGER_DB_BYTES", 1)
     with pytest.raises(ValueError, match="physical database ceiling"):
@@ -206,7 +207,7 @@ def test_open_attempt_is_retained_before_outcome_and_rows_are_immutable(tmp_path
         with ledger.connect() as connection:
             connection.execute("UPDATE intents SET payload=payload")
 
-    monkeypatch.setattr(ledger_module, "MAX_PROVIDER_TURNS", 2)
+    monkeypatch.setattr(ledger_module, "MAX_PROVIDER_TURNS", 3)
     second_request = request(
         1,
         [ProviderMessage(role="user", content="Second task.")],
@@ -218,7 +219,11 @@ def test_open_attempt_is_retained_before_outcome_and_rows_are_immutable(tmp_path
     assert ledger.verified_history().intents == (turn_intent,)
     monkeypatch.setattr(ledger_module, "MAX_PROVIDER_TURNS", 20_000)
 
-    payload_bytes = len(canonical_bytes(turn_intent)) + len(canonical_bytes(observed))
+    payload_bytes = (
+        len(canonical_bytes(turn_intent))
+        + len(canonical_bytes(observed))
+        + len(canonical_bytes(ledger.verified_history().dispatch_claims[0]))
+    )
     monkeypatch.setattr(ledger_module, "MAX_ARTIFACT_BYTES", payload_bytes)
     with pytest.raises(ValueError, match="retention ceilings"):
         ledger._append_intent(second_intent)
@@ -232,6 +237,7 @@ def test_continuation_requires_exact_prior_calls_and_tool_results(tmp_path):
     first_intent = intent(1, first_request)
     assistant = ProviderMessage(role="assistant", content=None, tool_calls=(tool_call(),))
     ledger._append_intent(first_intent)
+    ledger.claim_dispatch(first_intent.attempt_id, 2)
     ledger.append_outcome(outcome(first_intent, result(first_intent, "tool_calls", assistant)))
 
     tool_message = ProviderMessage(role="tool", tool_call_id="call-a", content='{"status":"open"}')
@@ -278,6 +284,7 @@ def test_continuation_requires_exact_prior_calls_and_tool_results(tmp_path):
     rewritten_dir.mkdir(mode=0o700)
     rewritten_ledger = ProviderTurnLedger(rewritten_dir)
     rewritten_ledger._append_intent(first_intent)
+    rewritten_ledger.claim_dispatch(first_intent.attempt_id, 2)
     rewritten_ledger.append_outcome(
         outcome(first_intent, result(first_intent, "tool_calls", assistant))
     )
@@ -314,6 +321,7 @@ def test_unresolved_or_terminal_turn_cannot_be_continued(tmp_path):
         first_intent,
         result(first_intent, "completed", ProviderMessage(role="assistant", content="Done.")),
     )
+    ledger.claim_dispatch(first_intent.attempt_id, 2)
     ledger.append_outcome(completed)
     with pytest.raises(ValueError, match="terminal turn"):
         ledger._append_intent(intent(3, premature, timestamp=3))
@@ -328,3 +336,24 @@ def test_unresolved_or_terminal_turn_cannot_be_continued(tmp_path):
     )
     with pytest.raises(ValueError, match="no retained intent"):
         ledger.append_outcome(orphan)
+
+
+def test_dispatch_claim_is_unique_and_required_for_outcomes(tmp_path):
+    tmp_path.chmod(0o700)
+    ledger = ProviderTurnLedger(tmp_path)
+    turn_request = request(1, [ProviderMessage(role="user", content="Do the task.")])
+    turn_intent = intent(1, turn_request)
+    ledger._append_intent(turn_intent)
+    observed = outcome(
+        turn_intent,
+        result(turn_intent, "completed", ProviderMessage(role="assistant", content="Done.")),
+    )
+    with pytest.raises(ValueError, match="durable dispatch claim"):
+        ledger.append_outcome(observed)
+    ledger.claim_dispatch(turn_intent.attempt_id, 2)
+    with pytest.raises(ValueError, match="already claimed"):
+        ledger.claim_dispatch(turn_intent.attempt_id, 3)
+    ledger.append_outcome(observed)
+    history = ledger.verified_history()
+    assert len(history.dispatch_claims) == 1
+    assert history.outcomes == (observed,)

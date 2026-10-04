@@ -48,6 +48,7 @@ def free_port_block():
 @pytest.mark.gate_case("P07-HOST-SUBMISSIONS")
 @pytest.mark.gate_case("P07-PROVIDER-CALL-LINEAGE")
 @pytest.mark.gate_case("P07-VERIFIED-CONTINUATION-INTENT")
+@pytest.mark.gate_case("P07-PROVIDER-TURN-DISPATCH")
 @pytest.mark.gate_case("P06-LOCAL-STACK")
 @pytest.mark.gate_case("P07-INITIAL-REQUESTS")
 @pytest.mark.gate_case("P07-REQUEST-LINKS")
@@ -555,11 +556,10 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             ProviderTurnResult,
             initial_provider_request,
         )
+        from least_privilege_agent.harness.turn_controller import dispatch_pending_turn
         from least_privilege_agent.harness.turn_ledger import (
-            ProviderTurnHistory,
             ProviderTurnIntent,
             ProviderTurnLedger,
-            ProviderTurnOutcome,
         )
 
         provider_ledger = ProviderTurnLedger(host_private)
@@ -586,21 +586,30 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             assistant_message=ProviderMessage(role="assistant", tool_calls=(provider_call,)),
             usage=None,
         )
-        provider_outcome = ProviderTurnOutcome(
-            attempt_id=provider_intent.attempt_id,
-            result=provider_result,
-            result_digest=digest(provider_result),
-            recorded_at=2,
+
+        class FixtureAdapter:
+            calls = 0
+
+            def complete(self, request):
+                self.calls += 1
+                assert request == provider_request
+                return provider_result
+
+        fixture_adapter = FixtureAdapter()
+        provider_outcome = dispatch_pending_turn(
+            control_store,
+            provider_ledger,
+            fixture_adapter,
+            "local-run",
+            provider_intent.attempt_id,
         )
-        provider_history = ProviderTurnHistory(
-            intents=(provider_intent,), outcomes=(provider_outcome,)
-        )
-        provider_ledger.append_outcome(provider_outcome)
+        assert fixture_adapter.calls == 1
         active_provider_conversation = provider_ledger.load_active_conversation(
             control_store, "local-run"
         )
         assert active_provider_conversation.preflight.prepared == prepared
-        assert active_provider_conversation.history == provider_history
+        assert active_provider_conversation.history.outcomes == (provider_outcome,)
+        assert len(active_provider_conversation.history.dispatch_claims) == 1
         conflicting_input = prepared.model_copy(
             update={"conversation_id": "alternate-conversation"}
         )
@@ -749,7 +758,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             captured,
             ledger,
             attempt_id="fixture-provider-attempt-2",
-            recorded_at=3,
+            recorded_at=int(time.time()),
         )
         assert continuation_intent.continuation_verification == result_verification
         assert persisted_verification == result_verification
@@ -757,6 +766,33 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             provider_ledger.load_active_conversation(control_store, "local-run").history.intents[-1]
             == continuation_intent
         )
+
+        class InterruptedAdapter:
+            calls = 0
+
+            def complete(self, request):
+                self.calls += 1
+                raise TimeoutError("fixture response was interrupted after dispatch")
+
+        interrupted_adapter = InterruptedAdapter()
+        with pytest.raises(TimeoutError, match="interrupted after dispatch"):
+            dispatch_pending_turn(
+                control_store,
+                provider_ledger,
+                interrupted_adapter,
+                "local-run",
+                continuation_intent.attempt_id,
+            )
+        assert interrupted_adapter.calls == 1
+        with pytest.raises(ValueError, match="already claimed"):
+            dispatch_pending_turn(
+                control_store,
+                provider_ledger,
+                interrupted_adapter,
+                "local-run",
+                continuation_intent.attempt_id,
+            )
+        assert interrupted_adapter.calls == 1
         # A real response exceeding the declared host ceiling cannot be retained or attributed.
         missing, missing_reply = submit_host_command(
             control_store,
