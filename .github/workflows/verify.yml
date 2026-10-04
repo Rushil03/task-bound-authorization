@@ -67,6 +67,8 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=provider-result-custody
       - name: Verify claim-before-send provider dispatch
         run: make verify-phase PHASE=P07 STAGE=provider-dispatch
+      - name: Verify exact provider tool-call dispatch
+        run: make verify-phase PHASE=P07 STAGE=provider-tool-dispatch
       - name: Verify development corpus provenance and exact inputs
         run: make verify-phase PHASE=P07 STAGE=development-corpus
       - name: Verify authored wrong-target development counterpart

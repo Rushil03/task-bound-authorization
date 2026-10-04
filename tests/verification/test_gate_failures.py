@@ -261,6 +261,7 @@ def test_completed_gateway_phase_and_future_phases():
         "P06:full",
         "P07:provider-call-lineage",
         "P07:provider-dispatch",
+        "P07:provider-tool-dispatch",
     ]
     assert registry.phases["P07"]["provider-call-submission"].requires == [
         "P07:provider-turn-ledger",

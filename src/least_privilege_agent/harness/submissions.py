@@ -7,6 +7,7 @@ import sqlite3
 import stat
 import subprocess
 import time
+from collections.abc import Callable
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
@@ -426,6 +427,7 @@ def submit_host_command(
     deadline_seconds,
     max_worker_bytes=MAX_WORKER_BYTES,
     provider_call: ProviderCallReference | None = None,
+    _provider_call_guard: Callable[[tuple, tuple], None] | None = None,
 ):
     """Run one trusted operator-selected worker; persist intent before any stdin write.
 
@@ -448,6 +450,8 @@ def submit_host_command(
     controller_actor = TypeAdapter(Identifier).validate_python(controller_actor, strict=True)
     with supervisor_lock(control):
         prior_submissions, prior_observations = ledger.verified_records()
+        if _provider_call_guard is not None:
+            _provider_call_guard(prior_submissions, prior_observations)
         by_id = {o.submission_id: o for o in prior_observations}
         if any(
             s.run_id == run_id

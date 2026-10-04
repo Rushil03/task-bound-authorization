@@ -49,6 +49,7 @@ def free_port_block():
 @pytest.mark.gate_case("P07-PROVIDER-CALL-LINEAGE")
 @pytest.mark.gate_case("P07-VERIFIED-CONTINUATION-INTENT")
 @pytest.mark.gate_case("P07-PROVIDER-TURN-DISPATCH")
+@pytest.mark.gate_case("P07-PROVIDER-TOOL-CALL-DISPATCH")
 @pytest.mark.gate_case("P06-LOCAL-STACK")
 @pytest.mark.gate_case("P07-INITIAL-REQUESTS")
 @pytest.mark.gate_case("P07-REQUEST-LINKS")
@@ -194,9 +195,9 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             secret not in context for secret in (agent, reviewer, "TASK_BOUND", "STATIC_ROLE")
         )
         assert "tool_catalog" in context and "read_payroll" in context
+        from least_privilege_agent.harness.provider_tools import submit_provider_tool_call
         from least_privilege_agent.harness.submissions import (
             HostLedger,
-            ProviderCallReference,
             submit_host_command,
         )
 
@@ -633,20 +634,39 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         conflicting_ledger._append_intent(conflicting_intent)
         with pytest.raises(ValueError, match="conflicting history for the active run"):
             conflicting_ledger.load_active_conversation(control_store, "local-run")
-        observed, observed_reply = submit_host_command(
+        mismatched_command = submission_command.model_copy(
+            update={
+                "action": submission_command.action.model_copy(
+                    update={"resource": "ticket:support-002"}
+                )
+            }
+        )
+        with pytest.raises(ValueError, match="differs from the retained provider call"):
+            submit_provider_tool_call(
+                control_store,
+                provider_ledger,
+                ledger,
+                "local-run",
+                provider_intent.attempt_id,
+                provider_call.call_id,
+                mismatched_command,
+                worker_argv=worker,
+                controller_actor="local-controller",
+                deadline_seconds=10,
+                max_worker_bytes=65_600,
+            )
+        observed, observed_reply = submit_provider_tool_call(
             control_store,
+            provider_ledger,
             ledger,
             "local-run",
+            provider_intent.attempt_id,
+            provider_call.call_id,
             submission_command,
             worker_argv=worker,
             controller_actor="local-controller",
             deadline_seconds=10,
-            provider_call=ProviderCallReference(
-                conversation_id=provider_request.conversation_id,
-                provider_attempt_id=provider_intent.attempt_id,
-                provider_call_id=provider_call.call_id,
-                provider_request_digest=provider_intent.request_digest,
-            ),
+            max_worker_bytes=65_600,
         )
         assert observed.status == "OBSERVED" and observed_reply.body.status == "executed"
         command_path = host_private / "operator-command.json"

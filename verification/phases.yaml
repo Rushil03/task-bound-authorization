@@ -42,6 +42,13 @@ cases:
     - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
     expected_nodes:
     - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+  P07-PROVIDER-TOOL-CALL-DISPATCH:
+    selectors:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+    - tests/harness/test_provider_tool_dispatch.py
+    expected_nodes:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+    - tests/harness/test_provider_tool_dispatch.py::test_later_provider_call_waits_for_prior_execution
   P07-VERIFIED-CONTINUATION-INTENT:
     selectors:
     - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
@@ -3140,6 +3147,21 @@ phases:
         - tests/harness/test_turn_ledger.py
         - tests/deployment/test_local_stack.py
       required_artifacts: []
+    provider-tool-dispatch:
+      implemented: true
+      requires:
+      - P07:provider-dispatch
+      cases:
+      - P07-PROVIDER-TOOL-CALL-DISPATCH
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness
+        - tests/harness/test_provider_tool_dispatch.py
+        - tests/deployment/test_local_stack.py
+      required_artifacts: []
     captured-run:
       implemented: true
       requires:
@@ -3205,6 +3227,7 @@ phases:
       - P06:full
       - P07:provider-call-lineage
       - P07:provider-dispatch
+      - P07:provider-tool-dispatch
       cases:
       - P07-BASELINE-CONTRAST
       - P07-CORPUS
@@ -3217,6 +3240,7 @@ phases:
       - P07-PROVIDER-CALL-SUBMISSION
       - P07-PROVIDER-CALL-LINEAGE
       - P07-PROVIDER-TURN-DISPATCH
+      - P07-PROVIDER-TOOL-CALL-DISPATCH
       commands: []
       required_artifacts: []
     offline:
@@ -3225,6 +3249,7 @@ phases:
       - P06:full
       - P07:provider-call-lineage
       - P07:provider-dispatch
+      - P07:provider-tool-dispatch
       cases:
       - P07-BASELINE-CONTRAST
       - P07-CORPUS
@@ -3236,6 +3261,7 @@ phases:
       - P07-PROVIDER-CALL-SUBMISSION
       - P07-PROVIDER-CALL-LINEAGE
       - P07-PROVIDER-TURN-DISPATCH
+      - P07-PROVIDER-TOOL-CALL-DISPATCH
       commands: []
       required_artifacts: []
   P08:
