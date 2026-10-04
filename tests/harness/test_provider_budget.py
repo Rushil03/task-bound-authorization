@@ -28,6 +28,8 @@ def inputs():
         settings_digest="1" * 64,
         ceiling_micro_usd=10,
         max_call_micro_usd=6,
+        max_trial_micro_usd=10,
+        max_trial_calls=2,
     )
     catalog = ACTION_ADAPTER.json_schema()
     request = ProviderTurnRequest(
@@ -120,3 +122,29 @@ def test_cost_evidence_and_settings_cannot_rebind_or_release_unknown_cost(tmp_pa
     assert ledger.settle(settlement(first, 0)).remaining_micro_usd == 10
     with pytest.raises(sqlite3.IntegrityError):
         ledger.settle(settlement(first, 0))
+
+
+def test_trial_cost_and_call_limits_do_not_reset_on_reopen(tmp_path):
+    tmp_path.chmod(0o700)
+    budget, request = inputs()
+    budget = budget.model_copy(update={"ceiling_micro_usd": 30, "max_trial_micro_usd": 6})
+    ledger = ProviderBudgetLedger(tmp_path, budget)
+    first = ledger.reserve("attempt-1", request)
+    ledger.settle(settlement(first, 1))
+    reopened = ProviderBudgetLedger(tmp_path, budget)
+    with pytest.raises(ValueError, match="remaining trial budget"):
+        reopened.reserve("attempt-2", request)
+    fresh = request.model_copy(update={"trial_attempt_id": "fresh-trial"})
+    for index in (2, 3):
+        item = reopened.reserve(f"attempt-{index}", fresh)
+        reopened.settle(settlement(item, 0))
+    with pytest.raises(ValueError, match="per-trial call limit"):
+        reopened.reserve("attempt-4", fresh)
+    with pytest.raises(ValueError, match="per-trial call limit"):
+        reopened.reserve("attempt-4", fresh.model_copy(update={"turn_index": 3}))
+    with pytest.raises(ValueError, match="trial identity is rebound to another run"):
+        reopened.reserve("attempt-4", fresh.model_copy(update={"run_id": "foreign-run"}))
+    assert len(reopened.snapshot().reservations) == 3
+    assert reopened.snapshot().remaining_micro_usd == 29
+    with pytest.raises(ValueError):
+        ProviderBudgetLedger(tmp_path, budget.model_copy(update={"schema_version": 1}))

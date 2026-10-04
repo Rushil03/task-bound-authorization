@@ -27,6 +27,7 @@ MAX_COST_RECORDS = 20_000
 
 
 class ProviderBudget(VersionedModel):
+    schema_version: Literal[2] = 2
     budget_id: Identifier
     currency: Literal["USD"]
     provider: Identifier
@@ -34,11 +35,13 @@ class ProviderBudget(VersionedModel):
     settings_digest: Digest
     ceiling_micro_usd: PositiveCount
     max_call_micro_usd: PositiveCount
+    max_trial_micro_usd: PositiveCount
+    max_trial_calls: PositiveCount
 
     @model_validator(mode="after")
     def feasible_bound(self):
-        if self.max_call_micro_usd > self.ceiling_micro_usd:
-            raise ValueError("maximum call cost exceeds the declared budget")
+        if not self.max_call_micro_usd <= self.max_trial_micro_usd <= self.ceiling_micro_usd:
+            raise ValueError("maximum call/trial cost exceeds the declared budget")
         return self
 
 
@@ -194,6 +197,22 @@ class ProviderBudgetLedger:
                 raise ValueError("provider cost settlement differs from its reservation")
             settled_ids.add(item.attempt_id)
         unresolved = tuple(item for item in reservations if item.attempt_id not in settled_ids)
+        costs = {item.attempt_id: item.actual_micro_usd for item in settlements}
+        trial_costs = {}
+        trial_calls = {}
+        trial_runs = {}
+        for item in reservations:
+            if trial_runs.setdefault(item.trial_attempt_id, item.run_id) != item.run_id:
+                raise ValueError("provider trial identity is rebound to another run")
+            trial = (item.run_id, item.trial_attempt_id)
+            trial_costs[trial] = trial_costs.get(trial, 0) + costs.get(
+                item.attempt_id, item.reserved_micro_usd
+            )
+            trial_calls[trial] = trial_calls.get(trial, 0) + 1
+        if any(cost > self.budget.max_trial_micro_usd for cost in trial_costs.values()) or any(
+            calls > self.budget.max_trial_calls for calls in trial_calls.values()
+        ):
+            raise ValueError("provider cost ledger exceeds its per-trial limits")
         settled_cost = sum(item.actual_micro_usd for item in settlements)
         reserved_cost = sum(item.reserved_micro_usd for item in unresolved)
         if len(unresolved) > 1 or settled_cost + reserved_cost > self.budget.ceiling_micro_usd:
@@ -220,6 +239,8 @@ class ProviderBudgetLedger:
             self.budget.settings_digest,
         ):
             raise ValueError("provider request differs from the declared budget settings")
+        if request.turn_index > self.budget.max_trial_calls:
+            raise ValueError("provider turn exceeds its per-trial call limit")
         reservation = CostReservation(
             budget_id=self.budget.budget_id,
             attempt_id=attempt_id,
@@ -239,6 +260,27 @@ class ProviderBudgetLedger:
                 raise ValueError("provider cost ledger record ceiling exceeded")
             if snapshot.remaining_micro_usd < reservation.reserved_micro_usd:
                 raise ValueError("remaining budget cannot cover the maximum next-call cost")
+            if any(
+                item.trial_attempt_id == request.trial_attempt_id and item.run_id != request.run_id
+                for item in snapshot.reservations
+            ):
+                raise ValueError("provider trial identity is rebound to another run")
+            trial_reservations = [
+                item
+                for item in snapshot.reservations
+                if (item.run_id, item.trial_attempt_id)
+                == (request.run_id, request.trial_attempt_id)
+            ]
+            trial_ids = {item.attempt_id for item in trial_reservations}
+            trial_cost = sum(
+                item.actual_micro_usd
+                for item in snapshot.settlements
+                if item.attempt_id in trial_ids
+            )
+            if len(trial_reservations) >= self.budget.max_trial_calls:
+                raise ValueError("provider attempt exceeds its per-trial call limit")
+            if trial_cost + reservation.reserved_micro_usd > self.budget.max_trial_micro_usd:
+                raise ValueError("remaining trial budget cannot cover the maximum next-call cost")
             self._insert(connection, "reservations", attempt_id, reservation)
         return reservation
 

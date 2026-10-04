@@ -652,6 +652,8 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 settings_digest=provider_request.settings_digest,
                 ceiling_micro_usd=20,
                 max_call_micro_usd=10,
+                max_trial_micro_usd=20,
+                max_trial_calls=2,
             ),
         )
         fixture_adapter = FixtureAdapter()
