@@ -97,6 +97,8 @@ jobs:
         run: make verify-phase PHASE=P08 STAGE=outcome-accounting-component
       - name: Verify private reproducible outcome accounting artifacts
         run: make verify-phase PHASE=P08 STAGE=accounting-artifact-component
+      - name: Verify classified scheduled outcome count tables
+        run: make verify-phase PHASE=P09 STAGE=scheduled-outcome-counts
       - name: Verify paired analysis and scheduled missingness
         run: make verify-phase PHASE=P09 STAGE=paired-comparisons
       - name: Verify P03 principal catalog section

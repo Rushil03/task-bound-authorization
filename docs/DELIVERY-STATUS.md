@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-03. Active work and acceptance evidence are recorded below.
+Updated: 2026-10-04. Active work and acceptance evidence are recorded below.
 
 ## Current milestone
 
@@ -15,8 +15,8 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 | P05 Approval | DONE | PR #74 full-phase acceptance; 22 cases and 102 passing executions |
 | P06 Isolation | IN_PROGRESS | Actual service probes accepted; full isolation and clean-checkout acceptance remain |
 | P07 Agent and corpus | IN_PROGRESS | Provider-neutral transport runtime, durable request/effect/release capture, host submissions and captured-run bundles accepted. Eight implementation-exposed development workflows, four authority contrasts, two indirect-delivery channels, terminal/semantic protocol counterparts, provider-neutral turn ledger, required durable cost reservations and per-trial cost/call limits, exact provider-call mediation, generated verified continuations, and one exact approved-call resumption are accepted. A concrete provider adapter, held-out corpus, independent P06 rebuild, and funded pilot remain |
-| P08 Freeze and evaluation | NOT_STARTED | Schedule component verified; full entry requires P07 and evaluation budget |
-| P09 Analysis and report | IN_PROGRESS | Intervals and cell accounting accepted; paired comparisons accepted; captured request and lifecycle disclosure metrics accepted; full trial metrics and real P08 artifacts remain |
+| P08 Freeze and evaluation | NOT_STARTED | Schedule, outcome reconciliation and private accounting artifact components accepted; full entry requires P07 and evaluation budget |
+| P09 Analysis and report | IN_PROGRESS | Intervals and cell accounting accepted; paired comparisons accepted; captured request, lifecycle disclosure metrics and descriptive scheduled-outcome counts accepted; full trial metrics and real P08 artifacts remain |
 
 ## P01 work items
 
@@ -1634,3 +1634,11 @@ The acceptance commit changes only this ledger and remains outside the tested be
 - P08 outcome accounting preparation (2026-10-04, IN PROGRESS): exact schedule reconciliation preserves every cell, requires explicit unstarted reasons, rejects foreign/duplicate trial and run identities, and retains known attacks across retries. Two focused hand-calculated cases and three existing reducer cases pass locally. A dedicated component gate requires schedule and reducer evidence. Source-bound CI remains required; classified-result provenance, lifecycle/custody closure and full P08 remain outstanding.
 
 - P08 accounting artifact preparation (2026-10-04, IN PROGRESS): private non-overwriting publication retains schedule, classified inputs, explicit retry ceiling and recomputed report. Bounded reload requires trusted checksum and owned 0600 file; changed report values reject even with a matching checksum. One real filesystem case passes with a known attack and two explicit budget-stopped cells. Dedicated CI evidence remains required; this does not authenticate upstream oracle evidence or close P08.
+
+- P09 scheduled outcome count preparation (2026-10-04, IN PROGRESS): an actual private CLI loads checksum-bound accounting artifacts and publishes deterministic scenario/mode counts with distinct known-attack, completion and safe-completion denominators. One six-cell hand-calculated CLI case passes, including indeterminate/neutral/budget-stopped cells, byte-identical regeneration and custody rejection. Dedicated CI remains required; raw evidence provenance, frozen estimands/inference and full P09 remain outstanding.
+
+- P08 outcome accounting acceptance (2026-10-04): PR #126 merged as `9f640a2e26d3bf2f46aec7ea8ae0cf4baf193584` from source `d80cfd32011d0e807cdae6034971d81449cf93d6` after CI run `37241792468` (#383). All 101 gates PASS, all 469 artifact hashes and complete source dependency closure verified. Artifact `11318061320` matched SHA-256 `7cb14b17ce08523aa1e7ac9a22365fdbd8bdf37575efa3029300cbeef76a9671` and passed ZIP integrity. The accounting gate passed 2/2 cases; the pinned container reports 1,079 passed tests. Merged tree `fcff93528dee4d2bf83135daacbe922a1265a326` equals the submitted tree. This accepts trusted classified-outcome reconciliation, not oracle provenance or full P08.
+
+- P08 private accounting artifact acceptance (2026-10-04): PR #127 merged as `6fff4a71434b3c908b357046c816ae3fa5283aaa` from rebased source `01990b73cc81ef10c434e14bc55d2ffbce0790ea`, whose tree is byte-identical to tested source `8822244d3e579441b54d06c1a3b24330152babcc`. CI run `37241987293` (#384) passed all 102 gates; all 472 artifact hashes and complete source closure verified against the final head. Artifact `11317942821` matched SHA-256 `661ca016caf4c73e1f4ce9b0879169cbb8cb0d25bbf52559fb508d0dca467df7` and passed ZIP integrity. The real filesystem gate passed 1/1 case and the pinned container reports 1,080 passed tests. Merged tree `048a283f793d80e9bad731febd226c168f04743a` equals the tested tree. This accepts private reproducible publication/reload, not authenticated upstream classifications or phase closure.
+
+- P09 scheduled outcome counts verification (2026-10-04): PR #128 tested source `8bc7c1c48367122f69f6709278e13e5fbfda4f57` passed CI run `37242226404` (#385). All 103 gates PASS, all 475 artifact hashes and complete source dependency closure verified against the rebased head. Artifact `11318410525` matched SHA-256 `aa095212472e0a33537849f7a12704707fc04a5d722dd64c3b7c1c5c7783a703` and passed ZIP integrity; the dedicated actual CLI golden passed 1/1 case. A separate actual provider-free 480-cell structural run reloaded a 397,694-byte accounting artifact, retained all 480 explicit unstarted cells, and produced 48 scenario/mode count rows with byte-identical regeneration and zero determinate metric denominators. No provider calls or evaluation results were produced. The final ledger-only changes reuse this evidence after recomputing the unchanged source closure under the documented exclusion. Full P09 and the provider/model, spending, independent P06 rebuild and held-out corpus dependencies remain open.

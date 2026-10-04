@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P09-SCHEDULED-OUTCOME-COUNTS:
+    selectors:
+    - tests/analysis/test_accounting_tables.py
+    expected_nodes:
+    - tests/analysis/test_accounting_tables.py::test_count_cli_preserves_metric_denominators_and_reproduces_private_tables
   P08-ACCOUNTING-ARTIFACT-COMPONENT:
     selectors:
     - tests/experiments/test_accounting_artifact.py
@@ -3380,6 +3385,20 @@ phases:
       commands: []
       required_artifacts: []
   P09:
+    scheduled-outcome-counts:
+      implemented: true
+      requires:
+      - P08:accounting-artifact-component
+      cases:
+      - P09-SCHEDULED-OUTCOME-COUNTS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/analysis/accounting_tables.py
+        - tests/analysis/test_accounting_tables.py
+      required_artifacts: []
     full:
       implemented: false
       requires:
