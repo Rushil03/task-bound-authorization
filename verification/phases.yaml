@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P08-ACCOUNTING-ARTIFACT-COMPONENT:
+    selectors:
+    - tests/experiments/test_accounting_artifact.py
+    expected_nodes:
+    - tests/experiments/test_accounting_artifact.py::test_private_accounting_artifact_reloads_exactly_and_rejects_modified_results
   P08-OUTCOME-ACCOUNTING-COMPONENT:
     selectors:
     - tests/experiments/test_accounting.py
@@ -3301,6 +3306,20 @@ phases:
       commands: []
       required_artifacts: []
   P08:
+    accounting-artifact-component:
+      implemented: true
+      requires:
+      - P08:outcome-accounting-component
+      cases:
+      - P08-ACCOUNTING-ARTIFACT-COMPONENT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/experiments/accounting_artifact.py
+        - tests/experiments/test_accounting_artifact.py
+      required_artifacts: []
     outcome-accounting-component:
       implemented: true
       requires:
