@@ -4,6 +4,7 @@ from time import time
 
 from least_privilege_agent.contracts.serialization import digest
 from least_privilege_agent.harness.provider import ProviderAdapter, request_provider_turn
+from least_privilege_agent.harness.provider_budget import ProviderBudgetLedger
 from least_privilege_agent.harness.turn_ledger import (
     ProviderTurnLedger,
     ProviderTurnOutcome,
@@ -16,6 +17,8 @@ def dispatch_pending_turn(
     adapter: ProviderAdapter,
     run_id: str,
     attempt_id: str,
+    *,
+    cost_ledger: ProviderBudgetLedger,
 ):
     """Dispatch one retained active turn; uncertain sends stay claimed and never retry."""
     active = ledger.load_active_conversation(control, run_id)
@@ -26,6 +29,11 @@ def dispatch_pending_turn(
     if any(item.attempt_id == attempt_id for item in active.history.outcomes):
         raise ValueError("provider dispatch attempt already has an outcome")
 
+    if any(item.attempt_id == attempt_id for item in active.history.dispatch_claims):
+        raise ValueError("provider dispatch attempt is already claimed")
+
+    # A crash between these commits leaves a conservative cost hold, never a resend grant.
+    cost_ledger.reserve(attempt_id, intent.request)
     ledger.claim_dispatch(attempt_id, int(time()))
 
     # Recheck lifecycle after reserving the send and immediately before crossing the adapter seam.

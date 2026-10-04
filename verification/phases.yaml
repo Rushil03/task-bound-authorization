@@ -1,6 +1,13 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-PROVIDER-COST-RESERVATIONS:
+    selectors:
+    - tests/harness/test_provider_budget.py
+    expected_nodes:
+    - tests/harness/test_provider_budget.py::test_unresolved_cost_survives_restart_and_blocks_overspend
+    - tests/harness/test_provider_budget.py::test_concurrent_reservations_have_one_winner_and_immutable_records
+    - tests/harness/test_provider_budget.py::test_cost_evidence_and_settings_cannot_rebind_or_release_unknown_cost
   P07-PROVIDER-CONTRACT:
     selectors:
     - tests/harness/test_provider_contract.py
@@ -3074,6 +3081,20 @@ phases:
         - src/least_privilege_agent/harness/provider.py
         - tests/harness/test_provider_contract.py
       required_artifacts: []
+    provider-cost-reservations:
+      implemented: true
+      requires:
+      - P07:provider-contract
+      cases:
+      - P07-PROVIDER-COST-RESERVATIONS
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness/provider_budget.py
+        - tests/harness/test_provider_budget.py
+      required_artifacts: []
     provider-turn-ledger:
       implemented: true
       requires:
@@ -3137,6 +3158,7 @@ phases:
       implemented: true
       requires:
       - P07:provider-result-custody
+      - P07:provider-cost-reservations
       cases:
       - P07-PROVIDER-TURN-DISPATCH
       commands:

@@ -57,6 +57,8 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=conversation-input
       - name: Verify provider-neutral turn contracts
         run: make verify-phase PHASE=P07 STAGE=provider-contract
+      - name: Verify durable provider cost reservations
+        run: make verify-phase PHASE=P07 STAGE=provider-cost-reservations
       - name: Verify retained provider turn intents and outcomes
         run: make verify-phase PHASE=P07 STAGE=provider-turn-ledger
       - name: Verify provider call references in host submissions

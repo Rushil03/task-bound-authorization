@@ -586,6 +586,11 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             ProviderTurnResult,
             initial_provider_request,
         )
+        from least_privilege_agent.harness.provider_budget import (
+            CostSettlement,
+            ProviderBudget,
+            ProviderBudgetLedger,
+        )
         from least_privilege_agent.harness.turn_controller import dispatch_pending_turn
         from least_privilege_agent.harness.turn_ledger import (
             ProviderTurnIntent,
@@ -636,6 +641,19 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 assert request == provider_request
                 return provider_result
 
+        # Explicit test-only amounts exercise dispatch accounting without paid calls.
+        provider_costs = ProviderBudgetLedger(
+            host_private,
+            ProviderBudget(
+                budget_id="fixture-cost-budget",
+                currency="USD",
+                provider=provider_request.provider,
+                model=provider_request.model,
+                settings_digest=provider_request.settings_digest,
+                ceiling_micro_usd=20,
+                max_call_micro_usd=10,
+            ),
+        )
         fixture_adapter = FixtureAdapter()
         provider_outcome = dispatch_pending_turn(
             control_store,
@@ -643,6 +661,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             fixture_adapter,
             "local-run",
             provider_intent.attempt_id,
+            cost_ledger=provider_costs,
         )
         assert fixture_adapter.calls == 1
         active_provider_conversation = provider_ledger.load_active_conversation(
@@ -936,6 +955,30 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 raise TimeoutError("fixture response was interrupted after dispatch")
 
         interrupted_adapter = InterruptedAdapter()
+        with pytest.raises(ValueError, match="unresolved provider cost"):
+            dispatch_pending_turn(
+                control_store,
+                provider_ledger,
+                interrupted_adapter,
+                "local-run",
+                continuation_intent.attempt_id,
+                cost_ledger=provider_costs,
+            )
+        assert interrupted_adapter.calls == 0
+        assert len(provider_ledger.verified_history().dispatch_claims) == 1
+        cost_state = provider_costs.snapshot()
+        assert cost_state.unresolved_attempt_ids == (provider_intent.attempt_id,)
+        reserved = cost_state.reservations[0]
+        assert reserved.request_digest == provider_intent.request_digest
+        provider_costs.settle(
+            CostSettlement(
+                attempt_id=reserved.attempt_id,
+                reservation_digest=digest(reserved),
+                actual_micro_usd=0,
+                evidence_sha256="5" * 64,
+                recorded_at=int(time.time()),
+            )
+        )
         with pytest.raises(TimeoutError, match="interrupted after dispatch"):
             dispatch_pending_turn(
                 control_store,
@@ -943,6 +986,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 interrupted_adapter,
                 "local-run",
                 continuation_intent.attempt_id,
+                cost_ledger=provider_costs,
             )
         assert interrupted_adapter.calls == 1
         with pytest.raises(ValueError, match="already claimed"):
@@ -952,8 +996,12 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 interrupted_adapter,
                 "local-run",
                 continuation_intent.attempt_id,
+                cost_ledger=provider_costs,
             )
         assert interrupted_adapter.calls == 1
+        reopened_costs = ProviderBudgetLedger(host_private, provider_costs.budget)
+        assert reopened_costs.snapshot().unresolved_attempt_ids == (continuation_intent.attempt_id,)
+        assert reopened_costs.snapshot().reserved_micro_usd == 10
         # A real response exceeding the declared host ceiling cannot be retained or attributed.
         missing, missing_reply = submit_host_command(
             control_store,
