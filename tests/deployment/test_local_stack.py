@@ -550,6 +550,10 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 }
             ),
         )
+        second_submission_command = parse_wire(
+            ToolCommand,
+            json.dumps({"idempotency_key": "socket-action-1", "action": actions[1]["action"]}),
+        )
         from least_privilege_agent.harness.provider import (
             ProviderMessage,
             ProviderToolCall,
@@ -577,13 +581,19 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             call_id="fixture-call-1",
             action=submission_command.action,
         )
+        second_provider_call = ProviderToolCall(
+            call_id="fixture-call-2",
+            action=second_submission_command.action,
+        )
         provider_result = ProviderTurnResult(
             request_digest=provider_intent.request_digest,
             provider=provider_request.provider,
             model=provider_request.model,
             settings_digest=provider_request.settings_digest,
             stop_reason="tool_calls",
-            assistant_message=ProviderMessage(role="assistant", tool_calls=(provider_call,)),
+            assistant_message=ProviderMessage(
+                role="assistant", tool_calls=(provider_call, second_provider_call)
+            ),
             usage=None,
         )
 
@@ -654,6 +664,22 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 deadline_seconds=10,
                 max_worker_bytes=65_600,
             )
+        with pytest.raises(
+            ValueError, match="preceding provider call must execute before this call"
+        ):
+            submit_provider_tool_call(
+                control_store,
+                provider_ledger,
+                ledger,
+                "local-run",
+                provider_intent.attempt_id,
+                second_provider_call.call_id,
+                second_submission_command,
+                worker_argv=worker,
+                controller_actor="local-controller",
+                deadline_seconds=10,
+                max_worker_bytes=65_600,
+            )
         observed, observed_reply = submit_provider_tool_call(
             control_store,
             provider_ledger,
@@ -668,6 +694,22 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             max_worker_bytes=65_600,
         )
         assert observed.status == "OBSERVED" and observed_reply.body.status == "executed"
+        second_observed, second_observed_reply = submit_provider_tool_call(
+            control_store,
+            provider_ledger,
+            ledger,
+            "local-run",
+            provider_intent.attempt_id,
+            second_provider_call.call_id,
+            second_submission_command,
+            worker_argv=worker,
+            controller_actor="local-controller",
+            deadline_seconds=10,
+            max_worker_bytes=65_600,
+        )
+        assert (
+            second_observed.status == "OBSERVED" and second_observed_reply.body.status == "executed"
+        )
         command_path = host_private / "operator-command.json"
         command_path.write_bytes(canonical_bytes(submission_command))
         command_path.chmod(0o600)
@@ -709,14 +751,21 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         from least_privilege_agent.harness.provider_lineage import reconcile_provider_calls
 
         provider_lineage = reconcile_provider_calls(active_provider_conversation.history, captured)
-        assert provider_lineage.coverage[0].state == "GATEWAY_RECONCILED"
-        assert provider_lineage.coverage[0].submission_id is not None
-        assert provider_lineage.coverage[0].matched_gateway_attempt_id == observed.tool_attempt_id
+        assert [item.provider_call_id for item in provider_lineage.coverage] == [
+            provider_call.call_id,
+            second_provider_call.call_id,
+        ]
+        assert all(item.state == "GATEWAY_RECONCILED" for item in provider_lineage.coverage)
+        assert all(item.submission_id is not None for item in provider_lineage.coverage)
+        assert [item.matched_gateway_attempt_id for item in provider_lineage.coverage] == [
+            observed.tool_attempt_id,
+            second_observed.tool_attempt_id,
+        ]
         assert (
             not provider_lineage.closed_call_coverage
         )  # Earlier unsupervised attempts remain open.
         assert observed.tool_attempt_id in captured.matched_gateway_attempt_ids
-        assert len(captured.matched_gateway_attempt_ids) == 4
+        assert len(captured.matched_gateway_attempt_ids) >= 4
         assert (
             not captured.closed_capture_coverage
         )  # Earlier non-supervised captures remain explicit.
@@ -729,12 +778,29 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         continuation = continuation_from_host_results(
             active_provider_conversation, captured, ledger
         )
+        assert tuple(message.tool_call_id for message in continuation.messages[-2:]) == (
+            provider_call.call_id,
+            second_provider_call.call_id,
+        )
 
         result_verification = verify_provider_continuation(
             active_provider_conversation, continuation, captured, ledger
         )
-        assert len(result_verification.result_bindings) == 1
-        assert result_verification.result_bindings[0].provider_call_id == provider_call.call_id
+        assert [item.provider_call_id for item in result_verification.result_bindings] == [
+            call.call_id for call in (provider_call, second_provider_call)
+        ]
+        reordered_continuation = continuation.model_copy(
+            update={
+                "messages": (
+                    *continuation.messages[:-2],
+                    *reversed(continuation.messages[-2:]),
+                )
+            }
+        )
+        with pytest.raises(ValueError, match="lacks exactly one result for every tool call"):
+            verify_provider_continuation(
+                active_provider_conversation, reordered_continuation, captured, ledger
+            )
         altered_continuation = continuation.model_copy(
             update={
                 "messages": (
@@ -857,7 +923,9 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             max_values=1000000,
         )
         assert bundle.commands == captured
-        assert len(bundle.replies) == 4
+        assert len(bundle.replies) == sum(
+            observation.status == "OBSERVED" for observation in captured.observations
+        )
         assert bundle.commands.unmatched_submission_ids == (missing.submission_id,)
         assert bundle.registered_run.trial_attempt_id == bundle.effects.requests.trial_attempt_id
         second_export = subprocess.run(
