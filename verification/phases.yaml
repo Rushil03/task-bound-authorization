@@ -1,6 +1,12 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P08-OUTCOME-ACCOUNTING-COMPONENT:
+    selectors:
+    - tests/experiments/test_accounting.py
+    expected_nodes:
+    - tests/experiments/test_accounting.py::test_accounting_keeps_unstarted_unknown_and_known_attacks_visible
+    - tests/experiments/test_accounting.py::test_accounting_rejects_missing_reasons_foreign_duplicates_and_retry_drift
   P08-SCHEDULE-COMPONENT:
     selectors:
     - tests/experiments/test_schedule.py
@@ -3295,6 +3301,21 @@ phases:
       commands: []
       required_artifacts: []
   P08:
+    outcome-accounting-component:
+      implemented: true
+      requires:
+      - P08:schedule-component
+      - P09:cell-accounting
+      cases:
+      - P08-OUTCOME-ACCOUNTING-COMPONENT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/experiments/accounting.py
+        - tests/experiments/test_accounting.py
+      required_artifacts: []
     schedule-component:
       implemented: true
       requires:
