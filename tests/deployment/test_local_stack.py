@@ -895,7 +895,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 )
             }
         )
-        with pytest.raises(ValueError, match="lacks exactly one result for every tool call"):
+        with pytest.raises(ValueError, match="preserve provider call order"):
             verify_provider_continuation(
                 active_provider_conversation, reordered_continuation, captured, ledger
             )

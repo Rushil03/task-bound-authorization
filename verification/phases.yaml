@@ -8,6 +8,7 @@ cases:
     - tests/harness/test_provider_contract.py::test_initial_turn_is_fresh_and_uses_only_retained_common_input
     - tests/harness/test_provider_contract.py::test_tool_calls_are_typed_unique_and_individually_representable
     - tests/harness/test_provider_contract.py::test_provider_history_rejects_untrusted_system_and_interleaved_messages
+    - tests/harness/test_provider_contract.py::test_parallel_tool_results_must_preserve_provider_order
     - tests/harness/test_provider_contract.py::test_terminal_refusal_limit_and_timeout_stops_remain_explicit
     - tests/harness/test_provider_contract.py::test_adapter_turn_binds_settings_and_keeps_unknown_usage_unknown
     - tests/harness/test_provider_contract.py::test_unchecked_model_copies_are_revalidated_at_adapter_boundary

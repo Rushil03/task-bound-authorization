@@ -78,19 +78,21 @@ class ProviderTurnRequest(StrictModel):
             raise ValueError("provider turn must use the complete shared action catalog")
         if self.messages[0].role != "user":
             raise ValueError("provider conversation must begin with its retained user input")
-        pending_calls = set()
+        pending_calls = []
         for message in self.messages:
             if pending_calls and message.role != "tool":
                 raise ValueError("provider tool results must immediately follow their calls")
             if message.role == "assistant":
                 call_ids = {call.call_id for call in message.tool_calls}
-                if pending_calls.intersection(call_ids):
+                if set(pending_calls).intersection(call_ids):
                     raise ValueError("provider tool call identity was reused before its result")
-                pending_calls.update(call_ids)
+                pending_calls.extend(call.call_id for call in message.tool_calls)
             elif message.role == "tool":
                 if message.tool_call_id not in pending_calls:
                     raise ValueError("provider tool result has no preceding assistant call")
-                pending_calls.remove(message.tool_call_id)
+                if message.tool_call_id != pending_calls[0]:
+                    raise ValueError("provider tool results must preserve provider call order")
+                pending_calls.pop(0)
         if pending_calls:
             raise ValueError("provider request cannot omit results for preceding tool calls")
         if len(canonical_bytes(self)) > MAX_ARTIFACT_BYTES:
