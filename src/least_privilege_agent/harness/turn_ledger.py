@@ -23,6 +23,7 @@ from least_privilege_agent.harness.conversation_input import (
     load_active_prepared_conversation,
 )
 from least_privilege_agent.harness.provider import ProviderTurnRequest, ProviderTurnResult
+from least_privilege_agent.harness.provider_evidence import ProviderContinuationVerification
 from least_privilege_agent.raw_artifacts.json import MAX_ARTIFACT_BYTES
 
 MAX_PROVIDER_TURNS = 20_000
@@ -36,12 +37,15 @@ class ProviderTurnIntent(VersionedModel):
     prepared_input_digest: Digest
     prepared_input: PreparedConversationInput | None
     recorded_at: Epoch
+    continuation_verification: ProviderContinuationVerification | None = None
 
     @model_validator(mode="after")
     def binds_request(self):
         if digest(self.request) != self.request_digest:
             raise ValueError("provider turn intent digest mismatch")
         if self.request.turn_index == 1:
+            if self.continuation_verification is not None:
+                raise ValueError("first provider intent cannot carry continuation evidence")
             if self.prepared_input is None:
                 raise ValueError("first provider turn lacks its retained input anchor")
             prepared = PreparedConversationInput.model_validate_json(
@@ -137,6 +141,25 @@ class ProviderTurnHistory(StrictModel):
                         or {message.tool_call_id for message in tool_results} != expected_ids
                     ):
                         raise ValueError("provider continuation lacks exact tool results")
+                    verification = intent.continuation_verification
+                    if verification is None:
+                        raise ValueError("provider continuation lacks retained result verification")
+                    if (
+                        verification.conversation_id != request.conversation_id
+                        or verification.run_id != request.run_id
+                        or verification.trial_attempt_id != request.trial_attempt_id
+                        or verification.prior_provider_attempt_id != prior_intent.attempt_id
+                        or verification.continuation_request_digest != intent.request_digest
+                        or {item.provider_call_id for item in verification.result_bindings}
+                        != expected_ids
+                    ):
+                        raise ValueError("provider continuation proof differs from retained turns")
+                    messages_by_call = {message.tool_call_id: message for message in tool_results}
+                    if any(
+                        item.tool_message_digest != digest(messages_by_call[item.provider_call_id])
+                        for item in verification.result_bindings
+                    ):
+                        raise ValueError("provider continuation proof differs from tool messages")
                 if outcome is not None:
                     result = outcome.result
                     if (
@@ -326,7 +349,70 @@ class ProviderTurnLedger:
         ):
             raise ValueError("provider turn ledger exceeds physical database ceiling")
 
-    def append_intent(self, intent: ProviderTurnIntent):
+    def append_active_initial_intent(
+        self,
+        control,
+        run_id,
+        *,
+        provider,
+        model,
+        settings_digest,
+        attempt_id,
+        recorded_at,
+    ):
+        """Persist turn one derived only from the currently anchored active input."""
+        from least_privilege_agent.harness.provider import initial_provider_request
+
+        active = self.load_active_conversation(control, run_id)
+        if active.history.intents:
+            raise ValueError("provider conversation already has a retained turn")
+        prepared = active.preflight.prepared
+        request = initial_provider_request(
+            prepared,
+            provider=provider,
+            model=model,
+            settings_digest=settings_digest,
+        )
+        intent = ProviderTurnIntent(
+            attempt_id=attempt_id,
+            request=request,
+            request_digest=digest(request),
+            prepared_input_digest=digest(prepared),
+            prepared_input=prepared,
+            recorded_at=recorded_at,
+        )
+        self._append_intent(intent)
+        return intent
+
+    def append_verified_continuation(
+        self,
+        control,
+        run_id,
+        continuation,
+        inventory,
+        host_ledger,
+        *,
+        attempt_id,
+        recorded_at,
+    ):
+        """Verify exact host results and persist their proof with the next request."""
+        from least_privilege_agent.harness.provider_results import verify_provider_continuation
+
+        active = self.load_active_conversation(control, run_id)
+        verification = verify_provider_continuation(active, continuation, inventory, host_ledger)
+        intent = ProviderTurnIntent(
+            attempt_id=attempt_id,
+            request=continuation,
+            request_digest=digest(continuation),
+            prepared_input_digest=digest(active.preflight.prepared),
+            prepared_input=None,
+            recorded_at=recorded_at,
+            continuation_verification=verification,
+        )
+        self._append_intent(intent)
+        return intent, verification
+
+    def _append_intent(self, intent: ProviderTurnIntent):
         intent = parse_wire(ProviderTurnIntent, canonical_bytes(intent))
         raw = canonical_bytes(intent)
         if len(raw) > MAX_WIRE_BYTES:

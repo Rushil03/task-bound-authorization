@@ -2,12 +2,13 @@
 
 import os
 
-from pydantic import model_validator
-
-from least_privilege_agent.contracts.base import Digest, Identifier, StrictModel, VersionedModel
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest
 from least_privilege_agent.harness.command_inventory import HostCommandInventory
 from least_privilege_agent.harness.provider import ProviderTurnRequest
+from least_privilege_agent.harness.provider_evidence import (
+    ProviderContinuationVerification,
+    ProviderToolResultBinding,
+)
 from least_privilege_agent.harness.provider_lineage import reconcile_provider_calls
 from least_privilege_agent.harness.submissions import (
     MAX_WORKER_BYTES,
@@ -16,33 +17,6 @@ from least_privilege_agent.harness.submissions import (
 )
 from least_privilege_agent.harness.turn_ledger import ActiveProviderConversation
 from least_privilege_agent.raw_artifacts.json import read_json_artifact
-
-
-class ProviderToolResultBinding(StrictModel):
-    provider_attempt_id: Identifier
-    provider_call_id: Identifier
-    submission_id: Identifier
-    tool_attempt_id: Identifier
-    worker_reply_digest: Digest
-    tool_message_digest: Digest
-
-
-class ProviderContinuationVerification(VersionedModel):
-    run_id: Identifier
-    trial_attempt_id: Identifier
-    prior_provider_attempt_id: Identifier
-    continuation_request_digest: Digest
-    host_inventory_digest: Digest
-    result_bindings: tuple[ProviderToolResultBinding, ...]
-
-    @model_validator(mode="after")
-    def complete_call_bindings(self):
-        call_ids = [item.provider_call_id for item in self.result_bindings]
-        if not call_ids or len(set(call_ids)) != len(call_ids):
-            raise ValueError("provider continuation needs one unique binding per tool call")
-        if call_ids != sorted(call_ids):
-            raise ValueError("provider continuation bindings must be ordered by call identity")
-        return self
 
 
 def verify_provider_continuation(
@@ -161,6 +135,7 @@ def verify_provider_continuation(
             )
         )
     return ProviderContinuationVerification(
+        conversation_id=prepared.conversation_id,
         run_id=run.run_id,
         trial_attempt_id=run.trial_attempt_id,
         prior_provider_attempt_id=prior.attempt_id,

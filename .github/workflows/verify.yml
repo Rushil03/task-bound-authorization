@@ -63,6 +63,8 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=provider-call-submission
       - name: Verify provider call to gateway attempt lineage
         run: make verify-phase PHASE=P07 STAGE=provider-call-lineage
+      - name: Verify persisted provider continuation custody
+        run: make verify-phase PHASE=P07 STAGE=provider-result-custody
       - name: Verify development corpus provenance and exact inputs
         run: make verify-phase PHASE=P07 STAGE=development-corpus
       - name: Verify authored wrong-target development counterpart

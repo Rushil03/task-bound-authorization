@@ -36,6 +36,11 @@ cases:
     - tests/harness/test_provider_call_lineage.py::test_foreign_run_history_cannot_close_a_capture
     - tests/harness/test_provider_call_lineage.py::test_digest_cross_run_and_duplicate_submission_links_are_rejected
     - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+  P07-VERIFIED-CONTINUATION-INTENT:
+    selectors:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+    expected_nodes:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
   P07-SEMANTIC-COUNTERPART:
     selectors:
     - tests/experiments/test_semantic_probe.py
@@ -3100,6 +3105,20 @@ phases:
         - tests/harness/test_provider_call_lineage.py
         - tests/deployment/test_local_stack.py
       required_artifacts: []
+    provider-result-custody:
+      implemented: true
+      requires:
+      - P07:provider-call-lineage
+      cases:
+      - P07-VERIFIED-CONTINUATION-INTENT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness
+        - tests/deployment/test_local_stack.py
+      required_artifacts: []
     captured-run:
       implemented: true
       requires:
@@ -3175,6 +3194,7 @@ phases:
       - P07-PROVIDER-TURN-LEDGER
       - P07-PROVIDER-CALL-SUBMISSION
       - P07-PROVIDER-CALL-LINEAGE
+      - P07-VERIFIED-CONTINUATION-INTENT
       commands: []
       required_artifacts: []
     offline:
@@ -3192,6 +3212,7 @@ phases:
       - P07-PROVIDER-TURN-LEDGER
       - P07-PROVIDER-CALL-SUBMISSION
       - P07-PROVIDER-CALL-LINEAGE
+      - P07-VERIFIED-CONTINUATION-INTENT
       commands: []
       required_artifacts: []
   P08:

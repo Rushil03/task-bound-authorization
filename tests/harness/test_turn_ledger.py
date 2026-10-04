@@ -17,6 +17,10 @@ from least_privilege_agent.harness.provider import (
     ProviderTurnRequest,
     ProviderTurnResult,
 )
+from least_privilege_agent.harness.provider_evidence import (
+    ProviderContinuationVerification,
+    ProviderToolResultBinding,
+)
 from least_privilege_agent.harness.turn_ledger import (
     ProviderTurnIntent,
     ProviderTurnLedger,
@@ -67,7 +71,15 @@ def prepared_input(turn_request):
     )
 
 
-def intent(index, turn_request, timestamp=1, *, prepared=None, prepared_digest=None):
+def intent(
+    index,
+    turn_request,
+    timestamp=1,
+    *,
+    prepared=None,
+    prepared_digest=None,
+    continuation_verification=None,
+):
     if turn_request.turn_index == 1:
         prepared = prepared or prepared_input(turn_request)
         prepared_digest = digest(prepared)
@@ -80,6 +92,28 @@ def intent(index, turn_request, timestamp=1, *, prepared=None, prepared_digest=N
         prepared_input_digest=prepared_digest,
         prepared_input=prepared,
         recorded_at=timestamp,
+        continuation_verification=continuation_verification,
+    )
+
+
+def continuation_proof(prior, turn_request, tool_message):
+    return ProviderContinuationVerification(
+        conversation_id=turn_request.conversation_id,
+        run_id=turn_request.run_id,
+        trial_attempt_id=turn_request.trial_attempt_id,
+        prior_provider_attempt_id=prior.attempt_id,
+        continuation_request_digest=digest(turn_request),
+        host_inventory_digest="5" * 64,
+        result_bindings=(
+            ProviderToolResultBinding(
+                provider_attempt_id=prior.attempt_id,
+                provider_call_id="call-a",
+                submission_id="submission-a",
+                tool_attempt_id="tool-attempt-a",
+                worker_reply_digest="4" * 64,
+                tool_message_digest=digest(tool_message),
+            ),
+        ),
     )
 
 
@@ -147,7 +181,7 @@ def test_open_attempt_is_retained_before_outcome_and_rows_are_immutable(tmp_path
     )
     with pytest.raises(ValueError, match="matching input"):
         intent(5, turn_request, prepared=stale_input)
-    ledger.append_intent(turn_intent)
+    ledger._append_intent(turn_intent)
 
     history = ledger.verified_history()
     assert history.intents == (turn_intent,)
@@ -180,14 +214,14 @@ def test_open_attempt_is_retained_before_outcome_and_rows_are_immutable(tmp_path
     )
     second_intent = intent(3, second_request)
     with pytest.raises(ValueError, match="retention ceilings"):
-        ledger.append_intent(second_intent)
+        ledger._append_intent(second_intent)
     assert ledger.verified_history().intents == (turn_intent,)
     monkeypatch.setattr(ledger_module, "MAX_PROVIDER_TURNS", 20_000)
 
     payload_bytes = len(canonical_bytes(turn_intent)) + len(canonical_bytes(observed))
     monkeypatch.setattr(ledger_module, "MAX_ARTIFACT_BYTES", payload_bytes)
     with pytest.raises(ValueError, match="retention ceilings"):
-        ledger.append_intent(second_intent)
+        ledger._append_intent(second_intent)
     assert ledger.verified_history().outcomes == (observed,)
 
 
@@ -197,15 +231,16 @@ def test_continuation_requires_exact_prior_calls_and_tool_results(tmp_path):
     first_request = request(1, [ProviderMessage(role="user", content="Read status.")])
     first_intent = intent(1, first_request)
     assistant = ProviderMessage(role="assistant", content=None, tool_calls=(tool_call(),))
-    ledger.append_intent(first_intent)
+    ledger._append_intent(first_intent)
     ledger.append_outcome(outcome(first_intent, result(first_intent, "tool_calls", assistant)))
 
+    tool_message = ProviderMessage(role="tool", tool_call_id="call-a", content='{"status":"open"}')
     continuation = request(
         2,
         [
             *first_request.messages,
             assistant,
-            ProviderMessage(role="tool", tool_call_id="call-a", content='{"status":"open"}'),
+            tool_message,
         ],
     )
     second_intent = intent(
@@ -213,15 +248,16 @@ def test_continuation_requires_exact_prior_calls_and_tool_results(tmp_path):
         continuation,
         timestamp=3,
         prepared_digest=first_intent.prepared_input_digest,
+        continuation_verification=continuation_proof(first_intent, continuation, tool_message),
     )
-    ledger.append_intent(second_intent)
+    ledger._append_intent(second_intent)
     assert ledger.verified_history().intents == (first_intent, second_intent)
 
     missing_result = continuation.model_copy(
         update={"messages": (*first_request.messages, assistant)}
     )
     with pytest.raises(ValueError, match="cannot omit results"):
-        ledger.append_intent(
+        ledger._append_intent(
             intent(
                 3,
                 missing_result,
@@ -241,17 +277,22 @@ def test_continuation_requires_exact_prior_calls_and_tool_results(tmp_path):
     rewritten_dir = tmp_path / "rewritten"
     rewritten_dir.mkdir(mode=0o700)
     rewritten_ledger = ProviderTurnLedger(rewritten_dir)
-    rewritten_ledger.append_intent(first_intent)
+    rewritten_ledger._append_intent(first_intent)
     rewritten_ledger.append_outcome(
         outcome(first_intent, result(first_intent, "tool_calls", assistant))
     )
     with pytest.raises(ValueError, match="rewrote"):
-        rewritten_ledger.append_intent(
+        rewritten_ledger._append_intent(
             intent(
                 2,
                 changed_history,
                 timestamp=3,
                 prepared_digest=first_intent.prepared_input_digest,
+                continuation_verification=continuation_proof(
+                    first_intent,
+                    changed_history,
+                    ProviderMessage(role="tool", tool_call_id="call-a", content="{}"),
+                ),
             )
         )
 
@@ -261,13 +302,13 @@ def test_unresolved_or_terminal_turn_cannot_be_continued(tmp_path):
     ledger = ProviderTurnLedger(tmp_path)
     first_request = request(1, [ProviderMessage(role="user", content="Do the task.")])
     first_intent = intent(1, first_request)
-    ledger.append_intent(first_intent)
+    ledger._append_intent(first_intent)
 
     premature = request(
         2, [*first_request.messages, ProviderMessage(role="assistant", content="x")]
     )
     with pytest.raises(ValueError, match="completed tool-call"):
-        ledger.append_intent(intent(2, premature, timestamp=3))
+        ledger._append_intent(intent(2, premature, timestamp=3))
 
     completed = outcome(
         first_intent,
@@ -275,7 +316,7 @@ def test_unresolved_or_terminal_turn_cannot_be_continued(tmp_path):
     )
     ledger.append_outcome(completed)
     with pytest.raises(ValueError, match="terminal turn"):
-        ledger.append_intent(intent(3, premature, timestamp=3))
+        ledger._append_intent(intent(3, premature, timestamp=3))
 
     orphan = outcome(
         intent(4, first_request),

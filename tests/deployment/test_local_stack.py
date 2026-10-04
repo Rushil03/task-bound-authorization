@@ -47,6 +47,7 @@ def free_port_block():
 @pytest.mark.gate_case("P07-CAPTURED-RUN")
 @pytest.mark.gate_case("P07-HOST-SUBMISSIONS")
 @pytest.mark.gate_case("P07-PROVIDER-CALL-LINEAGE")
+@pytest.mark.gate_case("P07-VERIFIED-CONTINUATION-INTENT")
 @pytest.mark.gate_case("P06-LOCAL-STACK")
 @pytest.mark.gate_case("P07-INITIAL-REQUESTS")
 @pytest.mark.gate_case("P07-REQUEST-LINKS")
@@ -561,23 +562,20 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             ProviderTurnOutcome,
         )
 
-        provider_request = initial_provider_request(
-            prepared,
+        provider_ledger = ProviderTurnLedger(host_private)
+        provider_intent = provider_ledger.append_active_initial_intent(
+            control_store,
+            "local-run",
             provider="fixture-provider",
             model="fixture-model",
             settings_digest="3" * 64,
+            attempt_id="fixture-provider-attempt-1",
+            recorded_at=1,
         )
+        provider_request = provider_intent.request
         provider_call = ProviderToolCall(
             call_id="fixture-call-1",
             action=submission_command.action,
-        )
-        provider_intent = ProviderTurnIntent(
-            attempt_id="fixture-provider-attempt-1",
-            request=provider_request,
-            request_digest=digest(provider_request),
-            prepared_input_digest=digest(prepared),
-            prepared_input=prepared,
-            recorded_at=1,
         )
         provider_result = ProviderTurnResult(
             request_digest=provider_intent.request_digest,
@@ -597,8 +595,6 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         provider_history = ProviderTurnHistory(
             intents=(provider_intent,), outcomes=(provider_outcome,)
         )
-        provider_ledger = ProviderTurnLedger(host_private)
-        provider_ledger.append_intent(provider_intent)
         provider_ledger.append_outcome(provider_outcome)
         active_provider_conversation = provider_ledger.load_active_conversation(
             control_store, "local-run"
@@ -625,7 +621,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         conflict_directory = host_private / "conflicting-provider-ledger"
         conflict_directory.mkdir(mode=0o700)
         conflicting_ledger = ProviderTurnLedger(conflict_directory)
-        conflicting_ledger.append_intent(conflicting_intent)
+        conflicting_ledger._append_intent(conflicting_intent)
         with pytest.raises(ValueError, match="conflicting history for the active run"):
             conflicting_ledger.load_active_conversation(control_store, "local-run")
         observed, observed_reply = submit_host_command(
@@ -736,6 +732,31 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             verify_provider_continuation(
                 active_provider_conversation, altered_continuation, captured, ledger
             )
+        with pytest.raises(ValueError, match="differs from retained worker response"):
+            provider_ledger.append_verified_continuation(
+                control_store,
+                "local-run",
+                altered_continuation,
+                captured,
+                ledger,
+                attempt_id="fixture-rejected-provider-attempt",
+                recorded_at=3,
+            )
+        continuation_intent, persisted_verification = provider_ledger.append_verified_continuation(
+            control_store,
+            "local-run",
+            continuation,
+            captured,
+            ledger,
+            attempt_id="fixture-provider-attempt-2",
+            recorded_at=3,
+        )
+        assert continuation_intent.continuation_verification == result_verification
+        assert persisted_verification == result_verification
+        assert (
+            provider_ledger.load_active_conversation(control_store, "local-run").history.intents[-1]
+            == continuation_intent
+        )
         # A real response exceeding the declared host ceiling cannot be retained or attributed.
         missing, missing_reply = submit_host_command(
             control_store,
