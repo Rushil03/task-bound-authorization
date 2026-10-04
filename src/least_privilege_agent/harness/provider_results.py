@@ -121,6 +121,41 @@ def verify_provider_continuation(
             or len(canonical_bytes(reply.body.result)) != observation.protected_result_bytes
         ):
             raise ValueError("provider continuation cannot use an unverified or nonexecuted reply")
+        call_submissions = tuple(
+            item
+            for item in inventory.submissions
+            if item.provider_call is not None
+            and item.provider_call.conversation_id == prepared.conversation_id
+            and item.provider_call.provider_attempt_id == prior.attempt_id
+            and item.provider_call.provider_call_id == call_id
+        )
+        if len(call_submissions) == 2:
+            challenge_submission, resumed_submission = call_submissions
+            challenge_observation = by_observation.get(challenge_submission.submission_id)
+            challenge_reply = (
+                read_json_artifact(
+                    WorkerReply,
+                    host_ledger.directory / f"{challenge_submission.submission_id}.json",
+                    expected_sha256=challenge_observation.artifact_sha256,
+                    max_bytes=MAX_WORKER_BYTES,
+                    max_values=100_000,
+                    expected_owner_uid=os.getuid(),
+                    expected_mode=0o600,
+                )
+                if challenge_observation is not None and challenge_observation.status == "OBSERVED"
+                else None
+            )
+            if (
+                challenge_reply is None
+                or challenge_reply.body.status != "approval_required"
+                or challenge_reply.body.approval_id != resumed_submission.provider_call.approval_id
+                or challenge_reply.body.operation_id != reply.body.operation_id
+                or resumed_submission.provider_call.resumes_submission_id
+                != challenge_submission.submission_id
+            ):
+                raise ValueError(
+                    "provider continuation approval chain differs from retained replies"
+                )
         message = by_message[call_id]
         expected_content = canonical_bytes(reply.body).decode("utf-8")
         if message.content != expected_content:

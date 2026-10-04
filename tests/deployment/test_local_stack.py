@@ -60,7 +60,21 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
     for variable in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
         monkeypatch.setenv(variable, "http://127.0.0.1:1")
     monkeypatch.setenv("NO_PROXY", "")
-    root = Path(__file__).parents[2]
+    source_root = Path(__file__).parents[2]
+    root = tmp_path / "runtime-input"
+    (root / "config").mkdir(parents=True)
+    (root / "fixtures" / "synthetic").mkdir(parents=True)
+    for relative in (
+        "config/risk_policy.yaml",
+        "config/demo-support-scenario.json",
+        "fixtures/synthetic/enterprise-v1.json",
+    ):
+        (root / relative).write_bytes((source_root / relative).read_bytes())
+    workflow_source = (source_root / "config/workflows.yaml").read_text()
+    # Permit one additional approved operation so this case can exercise tool-call resumption.
+    (root / "config/workflows.yaml").write_text(
+        workflow_source.replace("messages: 1", "messages: 2", 1)
+    )
     state = tmp_path / "stack"
     base = free_port_block()
     manifest = provision_local(root, state, base_port=base)
@@ -195,7 +209,10 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             secret not in context for secret in (agent, reviewer, "TASK_BOUND", "STATIC_ROLE")
         )
         assert "tool_catalog" in context and "read_payroll" in context
-        from least_privilege_agent.harness.provider_tools import submit_provider_tool_call
+        from least_privilege_agent.harness.provider_tools import (
+            resume_approved_provider_tool_call,
+            submit_provider_tool_call,
+        )
         from least_privilege_agent.harness.submissions import (
             HostLedger,
             submit_host_command,
@@ -554,6 +571,15 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             ToolCommand,
             json.dumps({"idempotency_key": "socket-action-1", "action": actions[1]["action"]}),
         )
+        approval_submission_command = parse_wire(
+            ToolCommand,
+            json.dumps(
+                {
+                    "idempotency_key": "provider-approved-operation",
+                    "action": actions[2]["action"],
+                }
+            ),
+        )
         from least_privilege_agent.harness.provider import (
             ProviderMessage,
             ProviderToolCall,
@@ -585,6 +611,10 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             call_id="fixture-call-2",
             action=second_submission_command.action,
         )
+        approval_provider_call = ProviderToolCall(
+            call_id="fixture-call-3",
+            action=approval_submission_command.action,
+        )
         provider_result = ProviderTurnResult(
             request_digest=provider_intent.request_digest,
             provider=provider_request.provider,
@@ -592,7 +622,8 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             settings_digest=provider_request.settings_digest,
             stop_reason="tool_calls",
             assistant_message=ProviderMessage(
-                role="assistant", tool_calls=(provider_call, second_provider_call)
+                role="assistant",
+                tool_calls=(provider_call, second_provider_call, approval_provider_call),
             ),
             usage=None,
         )
@@ -710,6 +741,70 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         assert (
             second_observed.status == "OBSERVED" and second_observed_reply.body.status == "executed"
         )
+        approval_observed, approval_reply = submit_provider_tool_call(
+            control_store,
+            provider_ledger,
+            ledger,
+            "local-run",
+            provider_intent.attempt_id,
+            approval_provider_call.call_id,
+            approval_submission_command,
+            worker_argv=worker,
+            controller_actor="local-controller",
+            deadline_seconds=10,
+            max_worker_bytes=65_600,
+        )
+        assert approval_observed.status == "OBSERVED"
+        assert approval_reply.body.status == "approval_required"
+        assert approval_reply.body.approval_id is not None
+        approval_path = f"/v1/approver/approvals/{approval_reply.body.approval_id}"
+
+        def resume_provider_call(
+            command=approval_submission_command, approval=approval_reply.body.approval_id
+        ):
+            return resume_approved_provider_tool_call(
+                control_store,
+                provider_ledger,
+                ledger,
+                "local-run",
+                provider_intent.attempt_id,
+                approval_provider_call.call_id,
+                command,
+                approval,
+                worker_argv=worker,
+                controller_actor="local-controller",
+                deadline_seconds=10,
+                max_worker_bytes=65_600,
+            )
+
+        with pytest.raises(ValueError, match="approval is not active"):
+            resume_provider_call()
+        with pytest.raises(ValueError, match="retained approval challenge"):
+            resume_provider_call(
+                approval_submission_command.model_copy(
+                    update={"idempotency_key": "changed-provider-operation"}
+                )
+            )
+        approved = post(
+            base + 1,
+            approval_path + "/decision",
+            reviewer,
+            {
+                "schema_version": 1,
+                "command_id": "provider-tool-approve",
+                "decision": "APPROVED",
+            },
+        )
+        assert approved.status_code == 200, approved.text
+        resumed_observation, resumed_reply = resume_provider_call()
+        assert resumed_observation.status == "OBSERVED"
+        assert resumed_reply.body.status == "executed", resumed_reply.body.model_dump(mode="json")
+        with pytest.raises(ValueError, match="exactly one pending approval submission"):
+            resume_provider_call()
+        with control_store.transaction() as connection:
+            resumed_approval = current_approval_in(connection, approval_reply.body.approval_id)
+        assert resumed_approval.status == "CONSUMED"
+        assert resumed_approval.operation_id == resumed_reply.body.operation_id
         command_path = host_private / "operator-command.json"
         command_path.write_bytes(canonical_bytes(submission_command))
         command_path.chmod(0o600)
@@ -754,12 +849,14 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         assert [item.provider_call_id for item in provider_lineage.coverage] == [
             provider_call.call_id,
             second_provider_call.call_id,
+            approval_provider_call.call_id,
         ]
         assert all(item.state == "GATEWAY_RECONCILED" for item in provider_lineage.coverage)
         assert all(item.submission_id is not None for item in provider_lineage.coverage)
         assert [item.matched_gateway_attempt_id for item in provider_lineage.coverage] == [
             observed.tool_attempt_id,
             second_observed.tool_attempt_id,
+            resumed_observation.tool_attempt_id,
         ]
         assert (
             not provider_lineage.closed_call_coverage
@@ -778,22 +875,23 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         continuation = continuation_from_host_results(
             active_provider_conversation, captured, ledger
         )
-        assert tuple(message.tool_call_id for message in continuation.messages[-2:]) == (
+        assert tuple(message.tool_call_id for message in continuation.messages[-3:]) == (
             provider_call.call_id,
             second_provider_call.call_id,
+            approval_provider_call.call_id,
         )
 
         result_verification = verify_provider_continuation(
             active_provider_conversation, continuation, captured, ledger
         )
         assert [item.provider_call_id for item in result_verification.result_bindings] == [
-            call.call_id for call in (provider_call, second_provider_call)
+            call.call_id for call in (provider_call, second_provider_call, approval_provider_call)
         ]
         reordered_continuation = continuation.model_copy(
             update={
                 "messages": (
-                    *continuation.messages[:-2],
-                    *reversed(continuation.messages[-2:]),
+                    *continuation.messages[:-3],
+                    *reversed(continuation.messages[-3:]),
                 )
             }
         )
@@ -958,9 +1056,9 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         records = {row["resource"]: row["data"] for row in final["resources"]}
         assert records["ticket:support-001"]["status"] == "resolved"
         messages = [message for message in final["messages"] if message not in initial["messages"]]
-        assert len(messages) == 1
-        assert messages[0]["recipient"] == "customer-001@example.test"
-        assert messages[0]["body"] == "Synthetic resolution"
+        assert len(messages) == 2
+        assert all(message["recipient"] == "customer-001@example.test" for message in messages)
+        assert all(message["body"] == "Synthetic resolution" for message in messages)
     finally:
         client.close()
         for process in processes:

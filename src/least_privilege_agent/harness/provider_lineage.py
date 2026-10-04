@@ -164,14 +164,31 @@ def reconcile_provider_calls(
             or submission.command.action != call.action
         ):
             raise ValueError("provider call, host submission, and run identities differ")
-        if key in submissions_by_call:
-            raise ValueError("provider tool call has multiple host submissions")
-        submissions_by_call[key] = submission
+        submissions_by_call.setdefault(key, []).append(submission)
 
     matched_attempts = set(inventory.matched_gateway_attempt_ids)
     coverage = []
     for key, (intent, call) in sorted(expected.items()):
-        submission = submissions_by_call.get(key)
+        linked = submissions_by_call.get(key, [])
+        if len(linked) > 2:
+            raise ValueError("provider tool call has more than one approval resumption")
+        if len(linked) == 2:
+            first, resumed = linked
+            reference = resumed.provider_call
+            if reference.resumes_submission_id is None:
+                raise ValueError("provider tool call has multiple host submissions")
+            if (
+                first.provider_call.resumes_submission_id is not None
+                or reference.resumes_submission_id != first.submission_id
+                or reference.approval_id is None
+                or reference.model_copy(update={"resumes_submission_id": None, "approval_id": None})
+                != first.provider_call
+                or resumed.command != first.command
+            ):
+                raise ValueError("provider call resumption differs from its retained challenge")
+        elif linked and linked[0].provider_call.resumes_submission_id is not None:
+            raise ValueError("provider call resumption lacks its original challenge submission")
+        submission = linked[-1] if linked else None
         observation = observations.get(submission.submission_id) if submission else None
         if submission is None:
             state = "NOT_SUBMITTED"

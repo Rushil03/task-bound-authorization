@@ -53,6 +53,14 @@ class ProviderCallReference(StrictModel):
     provider_attempt_id: Identifier
     provider_call_id: Identifier
     provider_request_digest: Digest
+    resumes_submission_id: Identifier | None = None
+    approval_id: Identifier | None = None
+
+    @model_validator(mode="after")
+    def resume_pair(self):
+        if (self.resumes_submission_id is None) != (self.approval_id is None):
+            raise ValueError("provider call resumption requires its prior submission and approval")
+        return self
 
 
 class HostSubmission(VersionedModel):
@@ -131,6 +139,22 @@ class HostObservation(VersionedModel):
         if (self.protected_result_digest is None) != (self.protected_result_bytes == 0):
             raise ValueError("protected result observation is incomplete")
         return self
+
+
+def _provider_call_key_candidates(reference):
+    if reference is None:
+        return {None}
+    return {
+        digest(reference),
+        digest(
+            {
+                "conversation_id": reference.conversation_id,
+                "provider_attempt_id": reference.provider_attempt_id,
+                "provider_call_id": reference.provider_call_id,
+                "provider_request_digest": reference.provider_request_digest,
+            }
+        ),
+    }
 
 
 def _private_directory(path):
@@ -281,7 +305,7 @@ class HostLedger:
                         or (
                             isinstance(value, HostSubmission)
                             and row["provider_call_key"]
-                            != (digest(value.provider_call) if value.provider_call else None)
+                            not in _provider_call_key_candidates(value.provider_call)
                         )
                     ):
                         raise SupervisorUnavailable("host record binding or digest mismatch")
@@ -304,7 +328,66 @@ class HostLedger:
                                 "host artifact length differs from retained file"
                             )
                 records.append(tuple(values))
-            return tuple(records)
+            submissions, observations = tuple(records)
+            call_groups = {}
+            for submission in submissions:
+                reference = submission.provider_call
+                if reference is not None:
+                    key = (
+                        reference.conversation_id,
+                        reference.provider_attempt_id,
+                        reference.provider_call_id,
+                    )
+                    call_groups.setdefault(key, []).append(submission)
+            observation_by_id = {item.submission_id: item for item in observations}
+            for linked in call_groups.values():
+                if len(linked) == 1:
+                    if linked[0].provider_call.resumes_submission_id is not None:
+                        raise SupervisorUnavailable(
+                            "provider resumption lacks its original submission"
+                        )
+                    continue
+                if len(linked) != 2:
+                    raise SupervisorUnavailable("provider call has too many retained submissions")
+                first, resumed = linked
+                reference = resumed.provider_call
+                observation = observation_by_id.get(first.submission_id)
+                if (
+                    first.provider_call.resumes_submission_id is not None
+                    or reference.resumes_submission_id != first.submission_id
+                    or reference.approval_id is None
+                    or reference.model_copy(
+                        update={"resumes_submission_id": None, "approval_id": None}
+                    )
+                    != first.provider_call
+                    or resumed.command != first.command
+                    or observation is None
+                    or observation.status != "OBSERVED"
+                ):
+                    raise SupervisorUnavailable(
+                        "provider resumption differs from its first submission"
+                    )
+                from least_privilege_agent.raw_artifacts.json import read_json_artifact
+
+                reply = read_json_artifact(
+                    WorkerReply,
+                    self.directory / f"{first.submission_id}.json",
+                    expected_sha256=observation.artifact_sha256,
+                    max_bytes=MAX_WORKER_BYTES,
+                    max_values=100_000,
+                    expected_owner_uid=os.getuid(),
+                    expected_mode=0o600,
+                )
+                if (
+                    reply.body.status != "approval_required"
+                    or reply.body.approval_id != reference.approval_id
+                    or reply.body.tool_attempt_id != observation.tool_attempt_id
+                    or digest(reply.body) != observation.response_digest
+                ):
+                    raise SupervisorUnavailable(
+                        "provider resumption lacks its retained approval challenge"
+                    )
+            return submissions, observations
 
     def append(self, record, *, artifact_bytes=0):
         if type(artifact_bytes) is not int or not 0 <= artifact_bytes <= MAX_WORKER_BYTES:
@@ -461,21 +544,72 @@ def submit_host_command(
             raise SupervisorUnavailable(
                 "unresolved prior submission requires trusted reconciliation"
             )
-        if provider_call is not None and any(
-            s.provider_call is not None
-            and (
-                s.provider_call.conversation_id,
-                s.provider_call.provider_attempt_id,
-                s.provider_call.provider_call_id,
+        if provider_call is not None:
+            linked = tuple(
+                submission
+                for submission in prior_submissions
+                if submission.provider_call is not None
+                and (
+                    submission.provider_call.conversation_id,
+                    submission.provider_call.provider_attempt_id,
+                    submission.provider_call.provider_call_id,
+                )
+                == (
+                    provider_call.conversation_id,
+                    provider_call.provider_attempt_id,
+                    provider_call.provider_call_id,
+                )
             )
-            == (
-                provider_call.conversation_id,
-                provider_call.provider_attempt_id,
-                provider_call.provider_call_id,
-            )
-            for s in prior_submissions
-        ):
-            raise SupervisorUnavailable("provider tool call already has a host submission")
+            if provider_call.resumes_submission_id is None:
+                if linked:
+                    raise SupervisorUnavailable("provider tool call already has a host submission")
+            elif (
+                len(linked) != 1
+                or linked[0].submission_id != provider_call.resumes_submission_id
+                or linked[0].provider_call.resumes_submission_id is not None
+                or by_id.get(linked[0].submission_id) is None
+                or by_id[linked[0].submission_id].status != "OBSERVED"
+                or linked[0].provider_call.approval_id is not None
+                or linked[0].command.action != command.action
+                or linked[0].command.idempotency_key != command.idempotency_key
+            ):
+                raise SupervisorUnavailable(
+                    "provider call resumption differs from its first attempt"
+                )
+            else:
+                from least_privilege_agent.gateway.approval_state import current_approval_in
+                from least_privilege_agent.gateway.challenges import lookup_challenge_by_id_in
+                from least_privilege_agent.gateway.proposals import lookup_in
+
+                with control.transaction() as connection:
+                    approval = current_approval_in(connection, provider_call.approval_id)
+                    challenge = lookup_challenge_by_id_in(connection, provider_call.approval_id)
+                    proposal = lookup_in(
+                        connection,
+                        run_id,
+                        linked[0].principal_id,
+                        command.idempotency_key,
+                        command.action,
+                    )
+                    if (
+                        approval is None
+                        or challenge is None
+                        or proposal is None
+                        or approval.status != "APPROVED"
+                        or int(time.time()) >= approval.expires_at
+                        or approval.operation_id != proposal.operation_id
+                    ):
+                        raise SupervisorUnavailable(
+                            "provider call resumption lacks its current exact approval"
+                        )
+                    if (
+                        challenge.approval.approval_id != provider_call.approval_id
+                        or approval.authority != proposal.authority
+                        or approval.bound_digest != proposal.bound_digest
+                    ):
+                        raise SupervisorUnavailable(
+                            "provider call resumption approval differs from its operation"
+                        )
         with control.transaction() as connection:
             run, _, _ = control.current_run_in(connection, run_id)
         submission = HostSubmission(
