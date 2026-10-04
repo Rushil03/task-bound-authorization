@@ -432,21 +432,24 @@ class ProviderTurnLedger:
         self._append_intent(intent)
         return intent
 
-    def append_verified_continuation(
+    def append_continuation_from_host_results(
         self,
         control,
         run_id,
-        continuation,
         inventory,
         host_ledger,
         *,
         attempt_id,
         recorded_at,
     ):
-        """Verify exact host results and persist their proof with the next request."""
-        from least_privilege_agent.harness.provider_results import verify_provider_continuation
+        """Construct and persist the next turn from retained host replies only."""
+        from least_privilege_agent.harness.provider_results import (
+            continuation_from_host_results,
+            verify_provider_continuation,
+        )
 
         active = self.load_active_conversation(control, run_id)
+        continuation = continuation_from_host_results(active, inventory, host_ledger)
         verification = verify_provider_continuation(active, continuation, inventory, host_ledger)
         intent = ProviderTurnIntent(
             attempt_id=attempt_id,

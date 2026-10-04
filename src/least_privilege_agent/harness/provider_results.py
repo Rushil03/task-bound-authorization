@@ -4,7 +4,7 @@ import os
 
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest
 from least_privilege_agent.harness.command_inventory import HostCommandInventory
-from least_privilege_agent.harness.provider import ProviderTurnRequest
+from least_privilege_agent.harness.provider import ProviderMessage, ProviderTurnRequest
 from least_privilege_agent.harness.provider_evidence import (
     ProviderContinuationVerification,
     ProviderToolResultBinding,
@@ -69,7 +69,8 @@ def verify_provider_continuation(
     if (
         len(messages) != len(calls)
         or any(message.role != "tool" for message in messages)
-        or {message.tool_call_id for message in messages} != set(calls)
+        or tuple(message.tool_call_id for message in messages)
+        != tuple(call.call_id for call in assistant.tool_calls)
     ):
         raise ValueError("provider continuation lacks exactly one result for every tool call")
 
@@ -142,4 +143,85 @@ def verify_provider_continuation(
         continuation_request_digest=digest(continuation),
         host_inventory_digest=digest(inventory),
         result_bindings=tuple(bindings),
+    )
+
+
+def continuation_from_host_results(
+    active: ActiveProviderConversation,
+    inventory: HostCommandInventory,
+    host_ledger: HostLedger,
+) -> ProviderTurnRequest:
+    """Build the next provider request solely from retained calls and verified replies."""
+    active = ActiveProviderConversation.model_validate_json(active.model_dump_json(), strict=True)
+    intents = tuple(
+        intent
+        for intent in active.history.intents
+        if intent.request.conversation_id == active.preflight.prepared.conversation_id
+    )
+    if not intents:
+        raise ValueError("provider continuation has no retained prior tool-call turn")
+    prior = max(intents, key=lambda item: item.request.turn_index)
+    prior_outcome = next(
+        (item for item in active.history.outcomes if item.attempt_id == prior.attempt_id), None
+    )
+    if prior_outcome is None or prior_outcome.result.stop_reason != "tool_calls":
+        raise ValueError("provider continuation follows an unresolved or terminal turn")
+    assistant = prior_outcome.result.assistant_message
+    assert assistant is not None
+    lineage = reconcile_provider_calls(active.history, inventory)
+    by_call = {
+        item.provider_call_id: item
+        for item in lineage.coverage
+        if item.conversation_id == prior.request.conversation_id
+        and item.provider_attempt_id == prior.attempt_id
+    }
+    if set(by_call) != {call.call_id for call in assistant.tool_calls}:
+        raise ValueError("provider call lineage differs from the pending tool-call batch")
+    submissions = {item.submission_id: item for item in inventory.submissions}
+    observations = {item.submission_id: item for item in inventory.observations}
+    tool_messages = []
+    for call in assistant.tool_calls:
+        coverage = by_call[call.call_id]
+        if coverage.state != "GATEWAY_RECONCILED" or coverage.submission_id is None:
+            raise ValueError("provider tool call lacks a reconciled host result")
+        submission = submissions[coverage.submission_id]
+        observation = observations.get(submission.submission_id)
+        if observation is None or observation.status != "OBSERVED":
+            raise ValueError("provider tool call has an uncertain host result")
+        reply = read_json_artifact(
+            WorkerReply,
+            host_ledger.directory / f"{submission.submission_id}.json",
+            expected_sha256=observation.artifact_sha256,
+            max_bytes=MAX_WORKER_BYTES,
+            max_values=100_000,
+            expected_owner_uid=os.getuid(),
+            expected_mode=0o600,
+        )
+        if (
+            reply.body.tool_attempt_id != observation.tool_attempt_id
+            or digest(reply.body) != observation.response_digest
+            or reply.body.status != "executed"
+            or digest(reply.body.result) != observation.protected_result_digest
+            or len(canonical_bytes(reply.body.result)) != observation.protected_result_bytes
+        ):
+            raise ValueError("provider continuation cannot use an unverified or nonexecuted reply")
+        tool_messages.append(
+            ProviderMessage(
+                role="tool",
+                tool_call_id=call.call_id,
+                content=canonical_bytes(reply.body).decode("utf-8"),
+            )
+        )
+    request = prior.request
+    return ProviderTurnRequest(
+        conversation_id=request.conversation_id,
+        run_id=request.run_id,
+        trial_attempt_id=request.trial_attempt_id,
+        provider=request.provider,
+        model=request.model,
+        settings_digest=request.settings_digest,
+        turn_index=request.turn_index + 1,
+        messages=(*request.messages, assistant, *tool_messages),
+        tool_catalog=request.tool_catalog,
+        tool_catalog_digest=request.tool_catalog_digest,
     )

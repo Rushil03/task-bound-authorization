@@ -553,7 +553,6 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         from least_privilege_agent.harness.provider import (
             ProviderMessage,
             ProviderToolCall,
-            ProviderTurnRequest,
             ProviderTurnResult,
             initial_provider_request,
         )
@@ -722,27 +721,14 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             not captured.closed_capture_coverage
         )  # Earlier non-supervised captures remain explicit.
         assert captured.unmatched_gateway_attempt_ids and not captured.unmatched_submission_ids
-        continuation = ProviderTurnRequest(
-            conversation_id=provider_request.conversation_id,
-            run_id=provider_request.run_id,
-            trial_attempt_id=provider_request.trial_attempt_id,
-            provider=provider_request.provider,
-            model=provider_request.model,
-            settings_digest=provider_request.settings_digest,
-            turn_index=2,
-            messages=(
-                *provider_request.messages,
-                provider_outcome.result.assistant_message,
-                ProviderMessage(
-                    role="tool",
-                    tool_call_id=provider_call.call_id,
-                    content=canonical_bytes(observed_reply.body).decode("utf-8"),
-                ),
-            ),
-            tool_catalog=provider_request.tool_catalog,
-            tool_catalog_digest=provider_request.tool_catalog_digest,
+        from least_privilege_agent.harness.provider_results import (
+            continuation_from_host_results,
+            verify_provider_continuation,
         )
-        from least_privilege_agent.harness.provider_results import verify_provider_continuation
+
+        continuation = continuation_from_host_results(
+            active_provider_conversation, captured, ledger
+        )
 
         result_verification = verify_provider_continuation(
             active_provider_conversation, continuation, captured, ledger
@@ -761,24 +747,15 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             verify_provider_continuation(
                 active_provider_conversation, altered_continuation, captured, ledger
             )
-        with pytest.raises(ValueError, match="differs from retained worker response"):
-            provider_ledger.append_verified_continuation(
+        continuation_intent, persisted_verification = (
+            provider_ledger.append_continuation_from_host_results(
                 control_store,
                 "local-run",
-                altered_continuation,
                 captured,
                 ledger,
-                attempt_id="fixture-rejected-provider-attempt",
-                recorded_at=3,
+                attempt_id="fixture-provider-attempt-2",
+                recorded_at=int(time.time()),
             )
-        continuation_intent, persisted_verification = provider_ledger.append_verified_continuation(
-            control_store,
-            "local-run",
-            continuation,
-            captured,
-            ledger,
-            attempt_id="fixture-provider-attempt-2",
-            recorded_at=int(time.time()),
         )
         assert continuation_intent.continuation_verification == result_verification
         assert persisted_verification == result_verification
