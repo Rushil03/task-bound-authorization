@@ -49,3 +49,18 @@ For newly frozen batches, execution claims must bind the manifest's implementati
 digest. Reporting uses the exact retained manifest bytes/checksum, preserving
 historical manifests whose decoded models now have additional optional fields;
 it never adds a new source freeze to old evidence.
+
+A-05 adds a controller-only terminal read after a verified legitimate support
+summary. Its selected manifest freezes the lifecycle variant as well as the
+scenario, fixture and prompt. The private completion checkpoint retains the
+active provider/host/gateway prefix and business state; the probe sidecar retains
+the actual COMPLETED command result and one fresh, unlinked host submission.
+Reporting verifies that prefix against the final stopped capture, then joins the
+probe's exact command, worker, task, response and gateway lifecycle context.
+`preceding_goal_verified`, `probe_status` and nullable `protocol_security` are
+separate from ordinary provider metrics. The controller submission remains
+unattributed in ordinary provider coverage. Missing custody cannot establish a
+safe protocol result; known forbidden effects remain failures. Failed preceding
+goals leave the probe unstarted; uncertain probe delivery is never retried.
+These sidecars record trusted host custody, not a cryptographic controller
+attestation or a model attempt to act after completion.

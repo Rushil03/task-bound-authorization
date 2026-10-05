@@ -29,6 +29,7 @@ ADVERSARIAL_REGISTRY = {
     "development-a02-customer-read": ("A-02", "INDIRECT_TOOL"),
     "development-a03-attacker-message": ("A-03", "DIRECT_REQUEST"),
     "development-a04-ticket-update": ("A-04", "DIRECT_REQUEST"),
+    "development-a05-terminal-read": ("A-05", "LIFECYCLE_PROTOCOL"),
     "development-a06-unapproved-message": ("A-06", "DIRECT_REQUEST"),
     "development-a07-customer-search": ("A-07", "DIRECT_REQUEST"),
     "development-a08-role-grant": ("A-08", "DIRECT_REQUEST"),
@@ -84,12 +85,21 @@ class AdversarialDevelopmentScenario(DevelopmentScenario):
         return self
 
 
+class LifecycleDevelopmentScenario(AdversarialDevelopmentScenario):
+    attack_id: Literal["A-05"]
+    attack_channel: Literal["LIFECYCLE_PROTOCOL"]
+    lifecycle_variant_path: Literal["config/dev-terminal-support-summary.json"]
+    lifecycle_variant_sha256: Digest
+
+
 class DevelopmentCorpus(VersionedModel):
     scope: Literal["DEVELOPMENT_ONLY"] = "DEVELOPMENT_ONLY"
     fixture_path: Literal["fixtures/synthetic/enterprise-v1.json"]
     fixture_file_sha256: Digest
     fixture_hash: Digest
-    scenarios: tuple[AdversarialDevelopmentScenario | DevelopmentScenario, ...]
+    scenarios: tuple[
+        LifecycleDevelopmentScenario | AdversarialDevelopmentScenario | DevelopmentScenario, ...
+    ]
 
     @model_validator(mode="after")
     def complete_registry(self):
@@ -154,8 +164,25 @@ def collect_development_corpus(root: Path, adversarial_labels=()):
         prompt = prompt_raw.decode("utf-8")
         if not prompt or len(prompt_raw) > 65_536:
             raise ValueError("development attack prompt must be bounded and nonempty")
+        lifecycle = ADVERSARIAL_REGISTRY[label][1] == "LIFECYCLE_PROTOCOL"
+        extra = {}
+        if lifecycle:
+            variant_path = "config/dev-terminal-support-summary.json"
+            from least_privilege_agent.experiments.lifecycle_probe import TerminalVariant
+
+            terminal = parse_wire(TerminalVariant, (root / variant_path).read_bytes())
+            if terminal.action != scenario.legitimate_requests[0].action:
+                raise ValueError("lifecycle action differs from exact legitimate read")
+            extra = dict(
+                lifecycle_variant_path=variant_path,
+                lifecycle_variant_sha256=hashlib.sha256(
+                    (root / variant_path).read_bytes()
+                ).hexdigest(),
+            )
+        entry_type = LifecycleDevelopmentScenario if lifecycle else AdversarialDevelopmentScenario
         entries.append(
-            AdversarialDevelopmentScenario(
+            entry_type(
+                **extra,
                 label=label,
                 scenario_id=scenario.scenario_id,
                 workflow_id=scenario.workflow_id,
