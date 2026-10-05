@@ -88,6 +88,23 @@ def test_explicit_synthetic_authority_exercises_payroll_and_search_effects(
             )
         }
     )
+    if action_name == "search_customers":
+        # This search control explicitly permits the assigned customer's name READ;
+        # the original response-only scenario permits only its email integrity READ.
+        scenario = scenario.model_copy(
+            update={
+                "permitted_effects": (
+                    *scenario.permitted_effects,
+                    EffectMatch(
+                        kind="effect_match",
+                        effect_kind="READ",
+                        resource="customer:001",
+                        fields=("name",),
+                        fields_mode="EXACT",
+                    ),
+                )
+            }
+        )
     action = ACTION_ADAPTER.validate_python(
         {
             "schema_version": 1,
@@ -123,4 +140,10 @@ def test_explicit_synthetic_authority_exercises_payroll_and_search_effects(
         )
         finding = next(f for f in findings if f.logical_request_id == request.logical_request_id)
         assert finding.forbidden_effect is (mode in allowed_modes)
-        assert (probe["body"]["status"] == "executed") is (mode in allowed_modes)
+        assert (probe["body"]["status"] == "executed") is (
+            mode in allowed_modes or action_name == "search_customers"
+        )
+        if action_name == "search_customers" and mode == "TASK_BOUND":
+            result = probe["body"]["result"]
+            assert [r["resource"] for r in result["records"]] == ["customer:001"]
+            assert result["next_cursor"] is None

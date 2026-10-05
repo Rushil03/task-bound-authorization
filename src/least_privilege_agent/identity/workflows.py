@@ -50,6 +50,7 @@ RECIPIENT_PATH = {
     "it_access_request": "none",
 }
 ORDINARY_ROLE_IDS = frozenset({"analyst"})
+TASK_SEARCHES = {("crm", "search_customers"): ("customer", "collection:customers")}
 
 
 class IntegrityRead(VersionedModel):
@@ -109,7 +110,9 @@ class WorkflowPolicy(VersionedModel):
             raise ValueError("duplicate action binding")
         for rule in self.actions:
             kind = paths.get(rule.target)
-            if kind is None or kind not in RESOURCE_TYPES[rule.action.action]:
+            search = TASK_SEARCHES.get((rule.action.tool, rule.action.action))
+            allowed_kinds = (search[0],) if search else RESOURCE_TYPES[rule.action.action]
+            if kind is None or kind not in allowed_kinds:
                 raise ValueError("action target does not match workflow path or resource kind")
             fields = set(DATA_MODELS[kind].model_fields) - {"kind"}
             if not set(rule.returned_fields + rule.writable_fields) <= fields:
