@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-OPENAI-COST-BOUND:
+    selectors:
+    - tests/harness/test_openai_cost_bound.py
+    expected_nodes:
+    - tests/harness/test_openai_cost_bound.py::test_usage_bound_releases_only_proven_ceiling_and_never_claims_actual_billing
   P07-OPENAI-ADAPTER:
     selectors:
     - tests/harness/test_openai_adapter.py
@@ -2937,6 +2942,22 @@ phases:
         - tests/gateway/test_gateway_runtime.py
       required_artifacts: []
   P07:
+    openai-cost-bound:
+      implemented: true
+      requires:
+      - P07:openai-adapter
+      - P07:provider-cost-reservations
+      cases:
+      - P07-OPENAI-COST-BOUND
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness/openai_cost_bound.py
+        - src/least_privilege_agent/harness/provider_budget.py
+        - tests/harness/test_openai_cost_bound.py
+      required_artifacts: []
     openai-adapter:
       implemented: true
       requires:

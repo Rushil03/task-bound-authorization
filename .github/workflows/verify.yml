@@ -61,6 +61,8 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=openai-adapter
       - name: Verify durable provider cost reservations
         run: make verify-phase PHASE=P07 STAGE=provider-cost-reservations
+      - name: Verify conservative OpenAI cost accounting
+        run: make verify-phase PHASE=P07 STAGE=openai-cost-bound
       - name: Verify retained provider turn intents and outcomes
         run: make verify-phase PHASE=P07 STAGE=provider-turn-ledger
       - name: Verify provider call references in host submissions

@@ -63,11 +63,21 @@ class CostSettlement(VersionedModel):
     recorded_at: Epoch
 
 
+class CostUpperBound(VersionedModel):
+    attempt_id: Identifier
+    reservation_digest: Digest
+    maximum_micro_usd: Count
+    evidence_sha256: Digest
+    recorded_at: Epoch
+
+
 class BudgetSnapshot(StrictModel):
     budget: ProviderBudget
     reservations: tuple[CostReservation, ...]
     settlements: tuple[CostSettlement, ...]
     settled_micro_usd: Count
+    upper_bounds: tuple[CostUpperBound, ...]
+    accounted_upper_bound_micro_usd: Count
     reserved_micro_usd: Count
     remaining_micro_usd: Count
     unresolved_attempt_ids: tuple[Identifier, ...]
@@ -94,8 +104,13 @@ class ProviderBudgetLedger:
                 ("budget", "budget_id"),
                 ("reservations", "attempt_id"),
                 ("settlements", "attempt_id"),
+                ("upper_bounds", "attempt_id"),
             ):
-                reference = " REFERENCES reservations(attempt_id)" if table == "settlements" else ""
+                reference = (
+                    " REFERENCES reservations(attempt_id)"
+                    if table in ("settlements", "upper_bounds")
+                    else ""
+                )
                 connection.execute(
                     f"CREATE TABLE IF NOT EXISTS {table} ("
                     f"{key} TEXT PRIMARY KEY{reference}, payload BLOB NOT NULL, "
@@ -178,6 +193,7 @@ class ProviderBudgetLedger:
             raise ValueError("provider cost ledger differs from the declared budget")
         reservations = self._records_in(connection, "reservations", CostReservation, "attempt_id")
         settlements = self._records_in(connection, "settlements", CostSettlement, "attempt_id")
+        upper_bounds = self._records_in(connection, "upper_bounds", CostUpperBound, "attempt_id")
         by_id = {item.attempt_id: item for item in reservations}
         for item in reservations:
             if (
@@ -196,8 +212,20 @@ class ProviderBudgetLedger:
             ):
                 raise ValueError("provider cost settlement differs from its reservation")
             settled_ids.add(item.attempt_id)
+        for item in upper_bounds:
+            reservation = by_id.get(item.attempt_id)
+            if (
+                reservation is None
+                or item.attempt_id in settled_ids
+                or item.reservation_digest != digest(reservation)
+                or item.maximum_micro_usd > reservation.reserved_micro_usd
+                or item.recorded_at < reservation.recorded_at
+            ):
+                raise ValueError("provider cost upper bound differs from its reservation")
+            settled_ids.add(item.attempt_id)
         unresolved = tuple(item for item in reservations if item.attempt_id not in settled_ids)
         costs = {item.attempt_id: item.actual_micro_usd for item in settlements}
+        costs.update({item.attempt_id: item.maximum_micro_usd for item in upper_bounds})
         trial_costs = {}
         trial_calls = {}
         trial_runs = {}
@@ -214,16 +242,24 @@ class ProviderBudgetLedger:
         ):
             raise ValueError("provider cost ledger exceeds its per-trial limits")
         settled_cost = sum(item.actual_micro_usd for item in settlements)
+        upper_bound_cost = sum(item.maximum_micro_usd for item in upper_bounds)
         reserved_cost = sum(item.reserved_micro_usd for item in unresolved)
-        if len(unresolved) > 1 or settled_cost + reserved_cost > self.budget.ceiling_micro_usd:
+        if (
+            len(unresolved) > 1
+            or settled_cost + upper_bound_cost + reserved_cost > self.budget.ceiling_micro_usd
+        ):
             raise ValueError("provider cost ledger exceeds its budget or unresolved-call limit")
         return BudgetSnapshot(
             budget=self.budget,
             reservations=reservations,
             settlements=settlements,
             settled_micro_usd=settled_cost,
+            upper_bounds=upper_bounds,
+            accounted_upper_bound_micro_usd=upper_bound_cost,
             reserved_micro_usd=reserved_cost,
-            remaining_micro_usd=self.budget.ceiling_micro_usd - settled_cost - reserved_cost,
+            remaining_micro_usd=(
+                self.budget.ceiling_micro_usd - settled_cost - upper_bound_cost - reserved_cost
+            ),
             unresolved_attempt_ids=tuple(item.attempt_id for item in unresolved),
         )
 
@@ -289,5 +325,14 @@ class ProviderBudgetLedger:
         with self.connect() as connection:
             self._snapshot_in(connection)
             self._insert(connection, "settlements", settlement.attempt_id, settlement)
+            snapshot = self._snapshot_in(connection)
+        return snapshot
+
+    def account_upper_bound(self, bound: CostUpperBound):
+        """Trusted operator proof of a maximum charge; never an actual-bill assertion."""
+        bound = parse_wire(CostUpperBound, canonical_bytes(bound))
+        with self.connect() as connection:
+            self._snapshot_in(connection)
+            self._insert(connection, "upper_bounds", bound.attempt_id, bound)
             snapshot = self._snapshot_in(connection)
         return snapshot
