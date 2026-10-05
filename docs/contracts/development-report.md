@@ -1,0 +1,38 @@
+# Private developer result report
+
+Reproduce descriptive results from a checksum-bound admitted loopback batch:
+
+```sh
+uv run --locked python -m least_privilege_agent.analysis.development_report \
+  --state-dir "$PRIVATE_ADMISSION_DIRECTORY" --batch-sha256 "$BATCH_SHA256" \
+  --output-dir "$NEW_PRIVATE_REPORT_DIRECTORY"
+```
+
+The CLI reads the exact batch, admission, retained manifest and frozen scenarios.
+It requires every scheduled identity once and in order. Attempt claims must bind
+the same scenario, prompt, run and trial. Captures must match the frozen
+configuration, experiment/cell identity, policy, fixture, prompt and provider
+settings. Each retained oracle classification is recomputed from that capture
+and scenario; changed checksums, missing custody or different findings reject.
+Unknown metrics and explicit unstarted cells remain visible. The command never
+loads a provider credential, starts services or makes a paid call.
+
+The owned 0600 JSON and Markdown report are published only in a new private 0700
+directory. Regeneration from unchanged evidence is byte-identical. The Markdown
+contains a table of security, completion and safe completion. Its host goal
+column is an explicitly recorded runtime assertion, separate from recomputed
+oracle completion; it is not independently authenticated by this report.
+
+Reports retain DEVELOPMENT scope, exposed corpus provenance and no container or
+held-out evaluation claim. One result per scheduled developer cell does not
+justify statistical inference or a study conclusion. Adverse old runs remain
+adverse under their original frozen scenarios; a corrected scenario requires a
+new admission, not replacement of old classifications. Full P09 acceptance still
+requires funded/frozen evaluation and its independent provenance.
+
+Historical manifests can be decoded after prompt edits. Fresh admission and
+execution additionally require the current exact prompt digests. A report uses
+the recorded prompt digest and captured initial input, never substitutes a newer
+prompt or scenario. The oracle source bound in a retained classification must
+still reproduce exactly; retain the corresponding source revision for future
+rebuilds.

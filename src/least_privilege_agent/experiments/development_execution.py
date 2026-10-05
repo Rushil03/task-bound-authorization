@@ -20,7 +20,7 @@ from least_privilege_agent.experiments.development_admission import (
     _bounded_source,
 )
 from least_privilege_agent.experiments.development_corpus import verify_development_sources
-from least_privilege_agent.experiments.development_prompts import PROMPTS
+from least_privilege_agent.experiments.development_prompts import PROMPTS, prompt_digests
 from least_privilege_agent.experiments.openai_support_demo import (
     run_openai_support_demo,
 )
@@ -156,6 +156,8 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
     manifest = _private(
         DevelopmentManifest, state_dir / "manifest.json", hashlib.sha256(manifest_raw).hexdigest()
     )
+    if manifest.prompt_digests != prompt_digests():
+        raise ValueError("execution requires the exact admitted prompt implementation")
     if admission.frozen_manifest_digest != digest(manifest):
         raise ValueError("admission differs from retained manifest")
     frozen = state_dir / "inputs"

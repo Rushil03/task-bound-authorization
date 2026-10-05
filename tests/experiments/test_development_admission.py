@@ -120,3 +120,31 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
             credential_path=tmp_path / "no-credential",
         )
     assert not (state / "execution").exists() and ledger.snapshot() == before
+
+    # Historical prompt declarations remain readable; fresh admission rejects drift.
+    historical = manifest.model_copy(
+        update={
+            "prompt_digests": {**manifest.prompt_digests, "support": "0" * 64},
+        }
+    )
+    assert (
+        DevelopmentManifest.model_validate_json(
+            historical.model_dump_json(), strict=True
+        ).prompt_digests["support"]
+        == "0" * 64
+    )
+    drift_path = tmp_path / "drift-manifest.json"
+    drift_checksum = publish_private_inventory(
+        DevelopmentManifest, historical, drift_path, max_bytes=1_048_576, max_values=100_000
+    )
+    from least_privilege_agent.experiments.development_admission import admit_development_runs
+
+    with pytest.raises(ValueError, match="prompt declarations"):
+        admit_development_runs(
+            root=root,
+            manifest_path=drift_path,
+            manifest_sha256=drift_checksum,
+            cost_directory=cost,
+            state_dir=tmp_path / "drift-admission",
+        )
+    assert not (tmp_path / "drift-admission").exists() and ledger.snapshot() == before

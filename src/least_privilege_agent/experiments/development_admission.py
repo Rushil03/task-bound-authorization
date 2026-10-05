@@ -48,7 +48,7 @@ class DevelopmentManifest(VersionedModel):
     @model_validator(mode="after")
     def exact_development_population(self):
         if (
-            self.prompt_digests != prompt_digests()
+            set(self.prompt_digests) != set(prompt_digests())
             or not set(self.schedule.spec.scenario_ids).issubset(
                 {s.scenario_id for s in self.corpus.scenarios}
             )
@@ -157,6 +157,8 @@ def admit_development_runs(*, root, manifest_path, manifest_sha256, cost_directo
         expected_owner_uid=os.getuid(),
         expected_mode=0o600,
     )
+    if manifest.prompt_digests != prompt_digests():
+        raise ValueError("admission prompt declarations differ from current executable prompts")
     cost_directory = cost_directory.absolute()
     if not (cost_directory / "provider-costs.sqlite").is_file():
         raise ValueError("admission requires the existing shared project cost ledger")

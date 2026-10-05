@@ -57,3 +57,9 @@ local ledgers on different machines cannot enforce a single global ceiling.
 
 
 Actions are pinned to the verified v7.0.1 commits from the official [checkout release](https://github.com/actions/checkout/releases/tag/v7.0.1) and [artifact upload release](https://github.com/actions/upload-artifact/releases/tag/v7.0.1). CI uses read-only repository permission and does not retain checkout credentials. Evidence artifacts are retained for 90 days; the run/artifact link and digest belong in the delivery ledger. Before expiration, preserve release/freeze evidence in project-controlled durable storage. A CI link without its retained report is insufficient.
+
+Private descriptive results from admitted developer batches can be regenerated
+without provider calls using `least_privilege_agent.analysis.development_report`;
+see [development-report.md](contracts/development-report.md). Historical prompt
+declarations remain readable, while fresh admission/execution reject changed
+executable prompt digests.
