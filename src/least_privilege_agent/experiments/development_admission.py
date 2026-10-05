@@ -28,6 +28,7 @@ from least_privilege_agent.harness.provider_budget import ProviderBudget, Provid
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.raw_artifacts.json import read_json_artifact
+from least_privilege_agent.tools.database import Database
 
 
 class DevelopmentManifest(VersionedModel):
@@ -63,6 +64,7 @@ class AdmittedCell(VersionedModel):
     trial_attempt_id: Identifier
     configuration: Literal["BROAD", "STATIC_ROLE", "TASK_BOUND"]
     policy_hash: Digest
+    initial_state_digest: Digest
     deterministic_feasibility: Literal["PASSED"] = "PASSED"
     provider_trial_status: Literal["UNSTARTED"] = "UNSTARTED"
     unstarted_reason: Literal["PROVIDER_FREE_PREFLIGHT"] = "PROVIDER_FREE_PREFLIGHT"
@@ -223,6 +225,7 @@ def admit_development_runs(*, root, manifest_path, manifest_sha256, cost_directo
                 trial_attempt_id=trial_id,
                 configuration=cell.configuration,
                 policy_hash=run.policy_hash,
+                initial_state_digest=Database(stack / "business.sqlite").snapshot_hash(run_id),
             )
         )
     if costs.snapshot() != snapshot:

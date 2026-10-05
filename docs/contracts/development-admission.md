@@ -37,7 +37,7 @@ A failed preflight retains its partial namespace for diagnosis and cannot be
 resumed by silently overwriting it.
 
 The private report records the complete admitted population, exact manifest and
-budget snapshot digests, distinct run/trial identities and policy hashes.
+budget snapshot digests, distinct run/trial identities and policy hashes plus the actual seeded business snapshot digest.
 Every provider trial remains explicitly `UNSTARTED`, with reason
 `PROVIDER_FREE_PREFLIGHT`; deterministic feasibility is a separate field. No
 trial outcome, invoice, provider result, container execution or independent
@@ -46,15 +46,38 @@ reservation: the executable provider runner must reserve each actual call in the
 same ledger, recheck lifecycle/settings/provenance and stop with visible unstarted
 cells when necessary. Separate local files cannot enforce a cross-host ceiling.
 
-The remaining execution slice must consume the admitted identities and frozen
-inputs, bind prompt provenance before dispatch, use independently credentialed
-controlled approvals, retain initial/final state, stopped provider capture,
-failure/cost evidence and teardown, then publish developer outcomes. Pilot/study
-admission additionally requires accepted P06 rebuild/isolation evidence, scenario
-provenance and declared funding/freeze criteria. The current top-level command
-implements preflight only; `pilot` without `--preflight` still fails closed.
+Consume the admission with the same private shared ledger and an owned 0600
+credential file (the credential is never copied into the admission):
 
-Validation uses one compact integration: three real deterministic mode workflows,
-no spending or provider calls, rejected manifest checksum, immutable publication
-and explicit unstarted cells. Existing schedule and service-container checks
-remain applicable. Acceptance still requires restored GitHub CI.
+```sh
+uv run --locked python -m least_privilege_agent.cli pilot \
+  --admission-sha256 "$ADMISSION_SHA256" --state-dir "$NEW_PRIVATE_ADMISSION" \
+  --cost-directory "$EXISTING_PRIVATE_COST_DIRECTORY" --credential "$PRIVATE_ENV_FILE"
+```
+
+This currently executes the support scenario in all three modes over real
+loopback services. Other scheduled scenarios remain explicitly UNSTARTED.
+The executor consumes the exact admitted run/trial identities, checks the seeded
+business snapshot and absence of prior business attempts, and binds the prompt
+before dispatch. It uses separate actual controller/approver credentials and
+per-call reservations in the same project ledger. Each attempted cell retains
+initial/final state, conversation and stopped capture/classification when
+available. Failed cells remain visible, with sanitized exception type and no
+credential or exception text. Immutable per-cell result records precede the
+aggregate result; an interrupted batch retains its claims and completed cells.
+The exclusive execution directory forbids rerunning that admission, including
+when the first attempt fails. Do not delete markers to retry.
+
+Every retained classification is recomputed from the checksum-bound capture and
+frozen scenario before publication. Missing evidence produces INDETERMINATE;
+budget stops or unsupported workflows produce UNSTARTED. These are developer
+outcomes, never invoice, container execution or held-out evaluation claims.
+Pilot/study admission still requires accepted P06 rebuild/isolation evidence,
+independent scenario provenance and declared funding/freeze criteria. Legacy
+admissions lacking the seeded snapshot digest must be retained as historical
+evidence; create a fresh admission instead of upgrading them in place.
+
+Validation combines the compact provider-free admission integration with an
+actual paid three-mode support batch and existing real-listener capture checks.
+GitHub CI is currently unavailable because account billing blocks job startup;
+local results are recorded separately from CI acceptance.

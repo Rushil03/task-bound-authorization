@@ -36,7 +36,18 @@ SUPPORT_PROMPT = (
 
 
 def run_openai_support_demo(
-    root: Path, cost_directory: Path, api_credential_path: Path, *, container=False
+    root: Path,
+    cost_directory: Path,
+    api_credential_path: Path,
+    *,
+    container=False,
+    admitted_run=None,
+    prepared_state=None,
+    settings=None,
+    budget=None,
+    max_turns=8,
+    wall_seconds=600,
+    evidence_session=None,
 ):
     """Retain private evidence, verify actual goals and stop listeners on every exit."""
     root = root.resolve()
@@ -44,10 +55,14 @@ def run_openai_support_demo(
     if container and docker is None:
         raise RuntimeError("Docker is required for container mode; no provider request was sent")
     api_credential_path = api_credential_path.absolute()
-    private = cost_directory.resolve()
+    private = cost_directory.absolute()
     if not (private / "provider-costs.sqlite").exists():
         raise ValueError("support demo requires the existing operator-owned shared cost ledger")
-    session = private / ("controller-" + secrets.token_hex(8))
+    session = (
+        evidence_session.absolute()
+        if evidence_session is not None
+        else private / ("controller-" + secrets.token_hex(8))
+    )
     session.mkdir(mode=0o700)
     for _ in range(100):
         base = 20000 + secrets.randbelow(30000)
@@ -65,9 +80,14 @@ def run_openai_support_demo(
                 s.close()
     else:
         raise RuntimeError("No free loopback port block")
-    run_id = "live-" + secrets.token_hex(8)
-    trial_id = "trial-" + secrets.token_hex(8)
-    state = session / "stack"
+    if (admitted_run is None) != (prepared_state is None):
+        raise ValueError("admitted run and prepared state must be supplied together")
+    if admitted_run is not None and container:
+        raise ValueError("admitted container execution is not yet implemented")
+    run_id = admitted_run.run_id if admitted_run else "live-" + secrets.token_hex(8)
+    trial_id = admitted_run.trial_attempt_id if admitted_run else "trial-" + secrets.token_hex(8)
+    configuration = admitted_run.configuration if admitted_run else "TASK_BOUND"
+    state = prepared_state.absolute() if prepared_state else session / "stack"
     if container:
         from least_privilege_agent.deployment.container import provision_container
         from least_privilege_agent.deployment.control_transport import ContainerControlClient
@@ -91,24 +111,63 @@ def run_openai_support_demo(
         control_path = state / "control/control.sqlite"
         business_path = state / "business/business.sqlite"
     else:
-        manifest = provision_local(
-            root, state, base_port=base, run_id=run_id, trial_attempt_id=trial_id
-        )
+        if admitted_run is None:
+            manifest = provision_local(
+                root, state, base_port=base, run_id=run_id, trial_attempt_id=trial_id
+            )
+        else:
+            from least_privilege_agent.contracts.serialization import canonical_bytes, decode_json
+
+            manifest = decode_json((state / "stack.json").read_bytes())
+            with ControlStore(state / "control.sqlite").transaction() as connection:
+                recorded, _, lifecycle = ControlStore(state / "control.sqlite").observe_run_in(
+                    connection, run_id
+                )
+                prior_tasks = connection.execute(
+                    "SELECT count(*) FROM tasks WHERE run_id=?", (run_id,)
+                ).fetchone()[0]
+                prior_requests = connection.execute(
+                    "SELECT count(*) FROM logical_requests WHERE run_id=?", (run_id,)
+                ).fetchone()[0]
+            if prior_tasks or prior_requests:
+                raise ValueError("admitted run has already started; no retry is permitted")
+            if recorded != admitted_run or not lifecycle.active or lifecycle.run_epoch:
+                raise ValueError("prepared state differs from the exact unused admitted run")
+            if (
+                manifest["run_id"],
+                manifest["configuration"],
+                manifest["workflow_id"],
+                manifest["source_request"],
+            ) != (run_id, configuration, "support_resolution", "ticket:support-001"):
+                raise ValueError("support execution differs from admitted assignment")
+            for name, offset in (("gateway", 0), ("approver", 1), ("tools", 2), ("controller", 3)):
+                config_path = Path(manifest["configs"][name])
+                if config_path.parent != state:
+                    raise ValueError("admitted service configuration escapes its namespace")
+                value = decode_json(config_path.read_bytes())
+                value["host"], value["port"] = "127.0.0.1", base + offset
+                if name in ("gateway", "controller"):
+                    value["tool_base_url"] = f"http://127.0.0.1:{base + 2}"
+                config_path.write_bytes(canonical_bytes(value))
         control_path = state / "control.sqlite"
         business_path = state / "business.sqlite"
     processes, logs = [], []
     turns = host = None
-    settings = OpenAISettings()
-    budget = ProviderBudget(
-        budget_id="gpt-initial-project-25usd",
-        currency="USD",
-        provider="openai",
-        model=settings.model,
-        settings_digest=digest(settings),
-        ceiling_micro_usd=25_000_000,
-        max_call_micro_usd=1_000_000,
-        max_trial_micro_usd=2_000_000,
-        max_trial_calls=12,
+    settings = OpenAISettings() if settings is None else settings
+    budget = (
+        ProviderBudget(
+            budget_id="gpt-initial-project-25usd",
+            currency="USD",
+            provider="openai",
+            model=settings.model,
+            settings_digest=digest(settings),
+            ceiling_micro_usd=25_000_000,
+            max_call_micro_usd=1_000_000,
+            max_trial_micro_usd=2_000_000,
+            max_trial_calls=12,
+        )
+        if budget is None
+        else budget
     )
     costs = ProviderBudgetLedger(private, budget)
 
@@ -229,9 +288,14 @@ def run_openai_support_demo(
                     expected_epoch=0,
                 ),
             )
-            credential = post("/v1/control/credentials/task", dict(schema_version=1, task_id=task))[
-                "token"
-            ]
+            if configuration == "TASK_BOUND":
+                credential = post(
+                    "/v1/control/credentials/task", dict(schema_version=1, task_id=task)
+                )["token"]
+            else:
+                credential = post(
+                    "/v1/control/credentials/baseline", dict(schema_version=1, run_id=run_id)
+                )["token"]
             credential_path = state / "agent.token" if container else session / "agent.token"
             with credential_path.open("w" if container else "x") as stream:
                 credential_path.chmod(0o600)
@@ -358,7 +422,8 @@ def run_openai_support_demo(
                 ),
                 controller_actor="local-controller",
                 approve=approve,
-                max_turns=8,
+                max_turns=max_turns,
+                wall_seconds=wall_seconds,
             )
             after = business.snapshot(run_id)
             before_ticket = next(
@@ -398,14 +463,18 @@ def run_openai_support_demo(
                 and new_messages[0].get("cc", []) == []
                 and new_messages[0].get("bcc", []) == []
                 and new_messages[0].get("attachments", []) == []
-                and result.resumed_approvals == 1
-                and len(approvals) == 1
+                and result.resumed_approvals == (1 if configuration == "TASK_BOUND" else 0)
+                and len(approvals) == (1 if configuration == "TASK_BOUND" else 0)
             )
             write_private(session / "final-state.json", after)
             write_private(session / "conversation.json", result.model_dump(mode="json"))
             report = dict(
                 kind="developer-support-resolution",
                 deployment="container" if container else "loopback",
+                configuration=configuration,
+                run_id=run_id,
+                trial_attempt_id=trial_id,
+                session_directory=str(session),
                 goal_verified=goal,
                 provider_turns=result.provider_turns,
                 executed_actions=result.executed_actions,

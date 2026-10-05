@@ -99,3 +99,24 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
         DevelopmentManifest.model_validate_json(
             manifest.model_copy(update={"max_turns": 13}).model_dump_json(), strict=True
         )
+
+    from least_privilege_agent.experiments.development_execution import (
+        execute_development_admission,
+    )
+    from least_privilege_agent.tools.database import Database
+
+    first = report.cells[0]
+    with Database(state / first.run_id / "business.sqlite").transaction() as connection:
+        connection.execute(
+            "UPDATE crm SET value=? WHERE run_id=? AND resource=? AND field=?",
+            ('"changed after admission"', first.run_id, "ticket:support-001", "subject"),
+        )
+    # No provider credential exists: state drift must reject before credential access.
+    with pytest.raises(ValueError, match="business state changed"):
+        execute_development_admission(
+            state_dir=state,
+            admission_sha256=summary["sha256"],
+            cost_directory=cost,
+            credential_path=tmp_path / "no-credential",
+        )
+    assert not (state / "execution").exists() and ledger.snapshot() == before

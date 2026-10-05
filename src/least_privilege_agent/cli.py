@@ -28,6 +28,8 @@ def main():
     parser.add_argument("--manifest")
     parser.add_argument("--manifest-sha256")
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--admission-sha256")
+    parser.add_argument("--credential", type=Path)
     parser.add_argument("--cost-directory", type=Path)
     parser.add_argument("--config")
     parser.add_argument("--root", type=Path, default=Path.cwd())
@@ -42,11 +44,62 @@ def main():
         "--component", choices=("agent", "gateway", "tools", "controller", "approver")
     )
     args = parser.parse_args()
-    if (args.preflight or args.manifest_sha256 or args.cost_directory) and args.command != "pilot":
-        parser.error("development admission options are only supported by pilot --preflight")
+    if (
+        args.preflight
+        or args.manifest_sha256
+        or args.cost_directory
+        or args.admission_sha256
+        or args.credential
+    ) and args.command != "pilot":
+        parser.error("development admission options are only supported by pilot")
+    if args.command == "pilot" and args.admission_sha256:
+        if (
+            args.preflight
+            or args.manifest
+            or args.manifest_sha256
+            or not args.cost_directory
+            or not args.state_dir
+            or not args.credential
+            or args.config
+            or args.component
+            or args.scenario
+            or args.source
+            or args.mode != "TASK_BOUND"
+            or args.base_port != 8080
+        ):
+            parser.error(
+                "development execution requires admission checksum, state, "
+                "shared cost directory and credential"
+            )
+        from .experiments.development_execution import execute_development_admission
+
+        try:
+            report, checksum = execute_development_admission(
+                state_dir=args.state_dir.absolute(),
+                admission_sha256=args.admission_sha256,
+                cost_directory=args.cost_directory.absolute(),
+                credential_path=args.credential.absolute(),
+            )
+        except OSError, ValueError, RuntimeError, sqlite3.Error:
+            parser.exit(
+                1, "development execution unavailable; retain claims and reconcile private state\n"
+            )
+        print(
+            json.dumps(
+                {
+                    "sha256": checksum,
+                    "classified": sum(c.status == "CLASSIFIED" for c in report.cells),
+                    "indeterminate": sum(c.status == "INDETERMINATE" for c in report.cells),
+                    "unstarted": sum(c.status == "UNSTARTED" for c in report.cells),
+                    "evaluation_eligible": False,
+                }
+            )
+        )
+        return
     if args.command == "pilot" and args.preflight:
         if (
-            not args.manifest
+            args.credential
+            or not args.manifest
             or not args.manifest_sha256
             or not args.cost_directory
             or not args.state_dir
