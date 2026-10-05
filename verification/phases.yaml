@@ -1,6 +1,12 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-OPENAI-ADAPTER:
+    selectors:
+    - tests/harness/test_openai_adapter.py
+    expected_nodes:
+    - tests/harness/test_openai_adapter.py::test_responses_codec_preserves_action_catalog_and_ordered_tool_history
+    - tests/harness/test_openai_adapter.py::test_responses_codec_preserves_terminal_limits_and_rejects_unrepresentable_output
   P09-SCHEDULED-OUTCOME-COUNTS:
     selectors:
     - tests/analysis/test_accounting_tables.py
@@ -2931,6 +2937,20 @@ phases:
         - tests/gateway/test_gateway_runtime.py
       required_artifacts: []
   P07:
+    openai-adapter:
+      implemented: true
+      requires:
+      - P07:provider-contract
+      cases:
+      - P07-OPENAI-ADAPTER
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness/openai_adapter.py
+        - tests/harness/test_openai_adapter.py
+      required_artifacts: []
     initial-requests:
       implemented: true
       requires:
