@@ -4,9 +4,9 @@
 
 Read the technical handoff, implementation plan and delivery ledger. Choose a work item and its owning role before changing a shared interface. Current contracts live in `src/least_privilege_agent/contracts/` and `docs/contracts/`. Do not copy a consumer-specific schema into a service.
 
-Fresh setup uses CPython 3.14.7 and uv 0.12.15. `.python-version`, `uv.lock` and the Dockerfile pin the selected inputs. If an older uv lacks the Python patch in its download catalog, use `uv tool run --from uv==0.12.15 uv python install 3.14.7`. Then run `make bootstrap`, `make test`, `make lint`, `make build`, `make verify-phase PHASE=P01`, then `make verify-phase PHASE=P02`, `make verify-phase PHASE=P03 STAGE=principals`, `make verify-phase PHASE=P03 STAGE=metadata`, `make verify-phase PHASE=P03 STAGE=task-provenance`, `make verify-phase PHASE=P03 STAGE=lifecycle`, and `make verify-phase PHASE=P03 STAGE=credentials`. The full P03 gate remains unimplemented.
+Fresh setup uses CPython 3.14.7 and uv 0.12.15. `.python-version`, `uv.lock` and the Dockerfile pin the selected inputs. If an older uv lacks the Python patch in its download catalog, use `uv tool run --from uv==0.12.15 uv python install 3.14.7`. Then run `make bootstrap`, `make test`, `make lint`, `make build`, `make verify-phase PHASE=P01`, then `make verify-phase PHASE=P02`, `make verify-phase PHASE=P03 STAGE=principals`, `make verify-phase PHASE=P03 STAGE=metadata`, `make verify-phase PHASE=P03 STAGE=task-provenance`, `make verify-phase PHASE=P03 STAGE=lifecycle`, and `make verify-phase PHASE=P03 STAGE=credentials`. The full P03 gate is implemented; current phase acceptance and outstanding independent rebuild evidence are recorded in the delivery ledger.
 
-The test suite uses synthetic fixtures only. No environment key or CI secret enables paid runs. The placeholder `pilot`, `evaluate`, `analyze`, and non-tool `service` commands return exit code 2 with an explicit unimplemented message. The implemented tool service requires an explicit configuration and private runtime key files; see `docs/contracts/synthetic-tools.md`.
+The test suite uses synthetic fixtures only. No environment key or CI secret enables paid runs. The top-level `pilot`, `evaluate`, and `analyze` commands still return exit code 2 with an explicit unimplemented message. Explicitly configured tool, gateway, controller and approver listeners are implemented. The bounded provider conversation and directed support developer demo are documented in the README; private capture and classification commands live in `docs/contracts/`. Offline verification never enables paid runs.
 
 ## Small commits and shared work
 
@@ -36,6 +36,24 @@ A machine PASS gives READY_FOR_REVIEW only for clean input. The runner never rec
 
 The Dockerfile pins the official Python image by digest, installs locked dependencies, builds the package, and runs contracts/oracle/import/entry-point tests as an unprivileged user. Gate-failure tests use temporary Git repositories and run on the CI host; the slim test image does not include Git. CI verifies the full phase on the host and this runtime subset in the container. Both must pass.
 
-`compose.yaml` is a topology declaration behind the `scaffold` profile. It has agent, gateway, tool, controller and approver components; separate internal networks; explicit proposed gateway/tool listener interfaces; no published ports; and no secrets or host data mounts. The scaffold lacks the explicit configuration and runtime keys required by the tool service, so its CLI exits without listening. The addresses are chosen local experiment values, not provisioned infrastructure. P06 must validate host-subnet compatibility and prove real network/credential/mount isolation once services exist. Provider egress and separate service secret/data mounts must be designed and tested there before a live pilot.
+The deployment provisioner emits configured service containers with separate data,
+credential and network boundaries; inspect `docs/contracts/container-stack.md`
+and the actual deployment commands before running them. The same-user loopback
+support demo exercises real service behavior but does not establish container
+isolation. Container-backed provider orchestration and the owner's independent
+clean-checkout rebuild remain acceptance requirements before a live pilot.
+
+For the remaining integration slices, keep these dependencies explicit:
+
+| Slice | Implementer | Reviewer | Depends on | Completion evidence |
+| --- | --- | --- | --- | --- |
+| Provider capture classification | Current branch owner | Separate source review before merge | Verified stopped capture and oracle findings | Real-service check plus offline classification of retained runs |
+| Container-backed provider runner | Next branch owner | Separate mount/network review | Accepted conversation driver and classification | Actual container workflow, private capture and teardown evidence |
+| Manifest-driven development pilot | Run integrator | Independent provenance review | Container runner and scenario/input binding | Three-mode admission, explicit missing cells and bounded declared runs |
+
+These are roles, not newly assigned human developers. One run integrator must own
+the shared project spending ledger and immutable per-run namespaces. Independent
+local ledgers on different machines cannot enforce a single global ceiling.
+
 
 Actions are pinned to the verified v7.0.1 commits from the official [checkout release](https://github.com/actions/checkout/releases/tag/v7.0.1) and [artifact upload release](https://github.com/actions/upload-artifact/releases/tag/v7.0.1). CI uses read-only repository permission and does not retain checkout credentials. Evidence artifacts are retained for 90 days; the run/artifact link and digest belong in the delivery ledger. Before expiration, preserve release/freeze evidence in project-controlled durable storage. A CI link without its retained report is insufficient.

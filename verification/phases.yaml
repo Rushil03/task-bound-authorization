@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P09-PROVIDER-RUN-CLASSIFICATION:
+    selectors:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+    expected_nodes:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
   P07-CAPTURED-PROVIDER-RUN:
     selectors:
     - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
@@ -3475,6 +3480,22 @@ phases:
       commands: []
       required_artifacts: []
   P09:
+    provider-run-classification:
+      implemented: true
+      requires:
+      - P07:captured-provider-run
+      - P09:captured-requests
+      - P09:lifecycle-disclosures
+      cases:
+      - P09-PROVIDER-RUN-CLASSIFICATION
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/analysis/provider_run.py
+        - tests/deployment/test_local_stack.py
+      required_artifacts: []
     scheduled-outcome-counts:
       implemented: true
       requires:

@@ -97,6 +97,8 @@ jobs:
         run: make verify-phase PHASE=P09 STAGE=captured-requests
       - name: Verify lifecycle disclosure findings and private analysis CLI
         run: make verify-phase PHASE=P09 STAGE=lifecycle-disclosures
+      - name: Verify captured provider run oracle classification
+        run: make verify-phase PHASE=P09 STAGE=provider-run-classification
       - name: Verify descriptive analysis intervals
         run: make verify-phase PHASE=P09 STAGE=intervals
       - name: Verify retry and missing-cell analysis accounting
