@@ -150,7 +150,7 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
     assert not (tmp_path / "drift-admission").exists() and ledger.snapshot() == before
 
     container_state = tmp_path / "container-admission"
-    container_report, _ = admit_development_runs(
+    container_report, container_checksum = admit_development_runs(
         root=root,
         manifest_path=path,
         manifest_sha256=checksum,
@@ -159,6 +159,14 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
         container=True,
     )
     assert container_report.deployment == "CONTAINER"
+    with pytest.raises(ValueError, match="frozen runtime image"):
+        execute_development_admission(
+            state_dir=container_state,
+            admission_sha256=container_checksum,
+            cost_directory=cost,
+            credential_path=tmp_path / "no-credential",
+        )
+    assert not (container_state / "execution").exists()
     assert (
         not container_report.container_execution_verified and container_report.provider_calls == 0
     )

@@ -49,6 +49,7 @@ def run_openai_conversation(
     wall_seconds=600,
     approve: Callable[[str, Action], bool] | None = None,
     frozen_implementation_digest: Digest | None = None,
+    verify_runtime: Callable[[], None] | None = None,
 ):
     """Run from an existing unused intent; failures never imply resend permission.
 
@@ -77,6 +78,8 @@ def run_openai_conversation(
         )
 
     def verify_source():
+        if verify_runtime is not None:
+            verify_runtime()
         if frozen_implementation_digest is not None:
             from least_privilege_agent.harness.implementation_freeze import (
                 verify_implementation,
@@ -135,6 +138,8 @@ def run_openai_conversation(
                 if monotonic() >= deadline:
                     return result("limit")
                 verify_source()
+                if monotonic() >= deadline:
+                    return result("limit")
                 observed, reply = resume_approved_provider_tool_call(
                     control,
                     provider_ledger,

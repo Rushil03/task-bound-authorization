@@ -26,7 +26,10 @@ uv run --locked python -m least_privilege_agent.cli pilot --preflight \
 ```
 
 Add `--container` to preflight to prepare container-backed identities and stores
-instead of loopback listeners. No container or provider starts during preflight.
+instead of loopback listeners. No container or provider starts during preflight. Container CLI preflight queries
+the selected Docker daemon for the existing `lpa-runtime` image ID and pins every
+prepared service to that immutable ID. Missing image/daemon metadata fails
+without provider spending.
 The deployment declaration is bound by the resulting admission checksum; paid
 execution consumes it without a second deployment-selection option. Container
 execution requires a current runtime image and explicitly selected Docker daemon.
@@ -108,10 +111,24 @@ and between cells. The driver checks before each provider dispatch, action and
 approval resume. A changed implementation stops later cells with
 `IMPLEMENTATION_CHANGED`; it does not grant retry permission. This detects
 ordinary source/runtime drift, not a malicious host or an atomic filesystem
-snapshot. It does not bind the container interpreter or dependency versions;
-the current container inspector compares application source, while formal P08
-image/runtime freeze remains separate. Keep an admitted checkout immutable during
+snapshot. Container CLI admissions additionally bind the actual immutable Docker image
+ID, which retains the container interpreter/dependency filesystem. Before paid
+dispatch, the inspector checks every provisioned service against that image ID
+as well as application source. Formal P08 treatment freeze remains separate. Keep an admitted checkout immutable during
 execution.
 Historical manifests without this binding remain readable for reports; fresh
 admission/execution requires a newly built manifest. Source hashes do not confer
 independent P06 acceptance or held-out study eligibility.
+
+The provider-free Python API may prepare diagnostic container stores with
+`freeze_container_image=False`; such admissions cannot execute paid cells.
+Pass `freeze_container_image=True` to bind the actual selected local image.
+Historical unpinned admissions remain reportable; create a fresh pinned admission
+rather than updating their retained bytes.
+
+The runner receives the admitted image ID directly, rechecks per-cell topology
+before dispatch, and verifies actual container boundary/image state before each
+provider call, action and approval resume. A later metadata/image mismatch cannot
+be accepted merely by changing the mutable stack declaration. Verification is a
+trusted-host check, not an atomic guarantee against a malicious Docker operator;
+keep the admitted stack under exclusive operator custody.

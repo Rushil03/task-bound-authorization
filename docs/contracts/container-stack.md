@@ -148,3 +148,9 @@ afterward; the host temporary directory must be mounted into the VM.
 Compose can return zero while a network remains in use. Paid execution therefore
 also checks project-labelled containers, networks and volumes after teardown,
 and stops the batch if removal fails or cannot be established.
+
+Paid container admission resolves the actual local `lpa-runtime` image ID and
+pins all services to that ID, preventing later tag changes from changing an
+admitted runtime. Pre-dispatch daemon inspection verifies every provisioned
+service image against the frozen ID. Prototype/provider-free topologies without
+an image freeze cannot be consumed by the paid admitted executor.

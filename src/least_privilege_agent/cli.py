@@ -127,6 +127,7 @@ def main():
                 cost_directory=args.cost_directory,
                 state_dir=args.state_dir.absolute(),
                 container=args.container,
+                freeze_container_image=args.container,
             )
         except OSError, ValueError, RuntimeError, sqlite3.Error:
             parser.exit(

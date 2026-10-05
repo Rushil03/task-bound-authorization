@@ -109,6 +109,14 @@ def reproduce_development_report(*, state_dir, batch_sha256):
                         boundary.get("network_roles") != ["agent_data"]
                         or boundary.get("trusted_control_mounted") is not False
                         or boundary.get("package_source_verified") is not True
+                        or (
+                            admission.runtime_image_digest is not None
+                            and (
+                                boundary.get("image_id")
+                                != "sha256:" + admission.runtime_image_digest
+                                or boundary.get("service_images_verified") is not True
+                            )
+                        )
                         or any(
                             boundary.get(flag) is not True
                             for flag in ("network_isolation_verified", "exact_mounts_verified")
@@ -134,6 +142,7 @@ def reproduce_development_report(*, state_dir, batch_sha256):
                     raise ValueError("recorded cleanup status differs from retained teardown")
             if (
                 claim.implementation_digest != manifest.implementation_digest
+                or claim.runtime_image_digest != admission.runtime_image_digest
                 or claim.admission_sha256 != batch.admission_sha256
                 or claim.manifest_digest != batch.manifest_digest
                 or claim.scheduled_cell_id != planned.scheduled_cell_id
