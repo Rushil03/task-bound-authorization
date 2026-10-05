@@ -29,6 +29,7 @@ from least_privilege_agent.harness.implementation_freeze import (
     verify_implementation,
 )
 from least_privilege_agent.harness.openai_adapter import OpenAISettings
+from least_privilege_agent.harness.principal_freeze import verify_principal_bindings
 from least_privilege_agent.harness.provider_budget import ProviderBudget, ProviderBudgetLedger
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
 from least_privilege_agent.identity.store import ControlStore
@@ -73,6 +74,7 @@ class AdmittedCell(VersionedModel):
     configuration: Literal["BROAD", "STATIC_ROLE", "TASK_BOUND"]
     policy_hash: Digest
     initial_state_digest: Digest
+    principal_catalog_sha256: Digest | None = None
     deterministic_feasibility: Literal["PASSED"] = "PASSED"
     provider_trial_status: Literal["UNSTARTED"] = "UNSTARTED"
     unstarted_reason: Literal["PROVIDER_FREE_PREFLIGHT"] = "PROVIDER_FREE_PREFLIGHT"
@@ -205,6 +207,8 @@ def admit_development_runs(
         max_values=100_000,
     )
     frozen = freeze_development_inputs(root, state_dir / "inputs", manifest)
+    catalogs = state_dir / "principal-catalogs"
+    catalogs.mkdir(mode=0o700)
     scenarios = {s.scenario_id: s for s in manifest.corpus.scenarios}
     admitted = []
     for cell in manifest.schedule.cells:
@@ -256,6 +260,12 @@ def admit_development_runs(
         )
         if summary["status"] != "completed":
             raise ValueError("deterministic development feasibility did not complete")
+        catalog_raw = _bounded_source(stack / "principals.json")
+        catalog_sha = hashlib.sha256(catalog_raw).hexdigest()
+        verify_principal_bindings(stack, catalog_sha, container=container)
+        with (catalogs / (run_id + ".json")).open("xb") as stream:
+            (catalogs / (run_id + ".json")).chmod(0o600)
+            stream.write(catalog_raw)
         for path in feasibility.rglob("*"):
             if path.is_file():
                 path.chmod(0o600)
@@ -266,6 +276,7 @@ def admit_development_runs(
                 trial_attempt_id=trial_id,
                 configuration=cell.configuration,
                 policy_hash=run.policy_hash,
+                principal_catalog_sha256=catalog_sha,
                 initial_state_digest=Database(
                     stack / ("business/business.sqlite" if container else "business.sqlite")
                 ).snapshot_hash(run_id),

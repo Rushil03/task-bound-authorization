@@ -1,5 +1,6 @@
 """Actual Docker rejection probes; no provider calls, credentials or network doubles."""
 
+import hashlib
 import json
 import secrets
 import subprocess
@@ -24,6 +25,7 @@ def verify(root):
         ("unexpected-volume", "mount type"),
         ("retained-network", "cleanup"),
         ("image-binding-changed", "frozen runtime image"),
+        ("principal-mount-changed", "principal catalog mount"),
     ):
         with tempfile.TemporaryDirectory(prefix="lpa-boundary-fault-") as directory:
             project = "lpa-fault-" + secrets.token_hex(8)
@@ -32,6 +34,8 @@ def verify(root):
             )
             path = Path(manifest["compose_path"])
             declaration = yaml.safe_load(path.read_text())
+            principal_path = path.parent / "principals.json"
+            principal_sha = hashlib.sha256(principal_path.read_bytes()).hexdigest()
             if fault == "external-agent-network":
                 declaration["networks"]["agent_data"]["internal"] = False
             elif fault == "unexpected-volume":
@@ -44,6 +48,14 @@ def verify(root):
                     }
                 )
                 declaration["volumes"] = {"unexpected-volume": {}}
+            elif fault == "principal-mount-changed":
+                alternate = path.parent / "alternate-principals.json"
+                alternate.write_bytes(principal_path.read_bytes())
+                alternate.chmod(0o600)
+                for role in ("gateway", "controller"):
+                    for mount in declaration["services"][role]["volumes"]:
+                        if mount["target"] == "/inputs/principals.json":
+                            mount["source"] = str(alternate)
             path.write_text(yaml.safe_dump(declaration))
             compose = [
                 *docker_client_argv(),
@@ -102,6 +114,9 @@ def verify(root):
                         manifest,
                         expected_runtime_image_digest=(
                             "0" * 64 if fault == "image-binding-changed" else None
+                        ),
+                        expected_principal_catalog_sha256=(
+                            principal_sha if fault == "principal-mount-changed" else None
                         ),
                     )
                 except ValueError as error:
