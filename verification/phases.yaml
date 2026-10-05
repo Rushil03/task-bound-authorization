@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-CAPTURED-PROVIDER-RUN:
+    selectors:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
+    expected_nodes:
+    - tests/deployment/test_local_stack.py::test_provisioned_listeners_execute_support_with_separate_approval
   P07-PROVIDER-FAILURE-ARTIFACT:
     selectors:
     - tests/harness/test_provider_failure_artifact.py
@@ -2947,6 +2952,23 @@ phases:
         - tests/gateway/test_gateway_runtime.py
       required_artifacts: []
   P07:
+    captured-provider-run:
+      implemented: true
+      requires:
+      - P07:captured-run
+      - P07:provider-turn-ledger
+      - P07:provider-call-lineage
+      cases:
+      - P07-CAPTURED-PROVIDER-RUN
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness/captured_provider_run.py
+        - src/least_privilege_agent/harness/captured_run.py
+        - tests/deployment/test_local_stack.py
+      required_artifacts: []
     provider-failure-artifact:
       implemented: true
       requires:

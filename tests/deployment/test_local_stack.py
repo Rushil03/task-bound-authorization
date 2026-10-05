@@ -45,6 +45,7 @@ def free_port_block():
 
 @pytest.mark.gate_case("P07-CONVERSATION-INPUT")
 @pytest.mark.gate_case("P07-CAPTURED-RUN")
+@pytest.mark.gate_case("P07-CAPTURED-PROVIDER-RUN")
 @pytest.mark.gate_case("P07-HOST-SUBMISSIONS")
 @pytest.mark.gate_case("P07-PROVIDER-CALL-LINEAGE")
 @pytest.mark.gate_case("P07-VERIFIED-CONTINUATION-INTENT")
@@ -1071,6 +1072,32 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             max_values=1000000,
         )
         assert bundle.commands == captured
+        from least_privilege_agent.harness.captured_provider_run import (
+            CapturedProviderRun,
+            collect_captured_provider_run,
+        )
+
+        provider_capture = collect_captured_provider_run(
+            control_store, business, ledger, provider_ledger, "local-run", max_bytes=67_108_864
+        )
+        assert provider_capture.run == bundle
+        assert provider_capture.provider_history == provider_ledger.verified_history()
+        assert not provider_capture.lineage.closed_call_coverage
+        assert (
+            continuation_intent.attempt_id
+            in provider_capture.lineage.unresolved_provider_attempt_ids
+        )
+        with pytest.raises(ValueError, match="lineage differs"):
+            CapturedProviderRun.model_validate_json(
+                provider_capture.model_copy(
+                    update={
+                        "lineage": provider_capture.lineage.model_copy(
+                            update={"provider_history_digest": "0" * 64}
+                        )
+                    }
+                ).model_dump_json(),
+                strict=True,
+            )
         assert len(bundle.replies) == sum(
             observation.status == "OBSERVED" for observation in captured.observations
         )

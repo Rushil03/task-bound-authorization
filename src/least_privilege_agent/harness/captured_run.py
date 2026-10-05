@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sqlite3
 from pathlib import Path
 from typing import Literal
@@ -107,6 +108,8 @@ def collect_captured_run(control, business, ledger, run_id, *, max_bytes):
                 expected_sha256=observation.artifact_sha256,
                 max_bytes=MAX_WORKER_BYTES,
                 max_values=100_000,
+                expected_owner_uid=os.getuid(),
+                expected_mode=0o600,
             )
             retained = RetainedWorkerReply(submission_id=observation.submission_id, reply=reply)
             total += len(canonical_bytes(retained))

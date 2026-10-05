@@ -1,0 +1,9 @@
+# Stopped provider run capture
+
+`CapturedProviderRun` combines the existing consistent host/gateway run bundle, immutable provider history, trusted initial-input anchor and derived provider-call lineage. Collection requires a stopped run, exact run/trial/conversation identity, the owned 0600 anchored input bytes, durable claims for every outcome and an exact rebuilt lineage report. Worker reply ingestion now also enforces private ownership and mode. Explicit byte/value ceilings and private non-overwriting publication remain required.
+
+Run `uv run --locked python -m least_privilege_agent.harness.captured_provider_run --help`. Supply existing control/business databases, host/provider ledger directories, the exact run ID, a new private output path and explicit limits. The output includes its checksum, call-coverage status and unresolved provider attempt IDs. It performs no provider calls, tool execution, run reactivation or retries.
+
+This is structural capture custody, not provider-side authentication, cost/billing reconciliation, oracle classification, whole-trial completion or phase acceptance. `closed_call_coverage` means the captured provider calls reconcile to the host/gateway evidence; it does not establish that the model completed its task. Retain raw responses, response receipts, budget proofs and failures separately for those further checks. An unsupported/unknown provider turn remains unresolved in the capture even if its cost hold was consumed conservatively.
+
+The actual CLI exported both retained live development runs without another paid call: the verified support run had closed call coverage and no unresolved provider attempts, while the deliberately malformed proposal retained false coverage and its exact unresolved attempt. The existing real-listener integration also verifies capture with an unresolved continuation and rejects a forged lineage digest. These are development/component checks, not pilot or evaluation artifacts.
