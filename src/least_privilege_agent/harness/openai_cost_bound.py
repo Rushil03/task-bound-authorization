@@ -14,6 +14,7 @@ from least_privilege_agent.harness.openai_adapter import (
     decode_response,
     responses_payload,
 )
+from least_privilege_agent.harness.provider import ProviderTurnRequest, ProviderTurnResult
 from least_privilege_agent.harness.provider_budget import CostUpperBound, ProviderBudgetLedger
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
 
@@ -42,10 +43,12 @@ def account_response_bound(
     ledger: ProviderBudgetLedger,
     attempt_id: str,
     settings: OpenAISettings,
-    request,
+    request: ProviderTurnRequest,
     response_path: Path,
     response_sha256: str,
     proof_path: Path,
+    *,
+    expected_result: ProviderTurnResult,
 ):
     """Account the trusted retained response; unknown usage keeps its cost hold."""
     responses_payload(settings, request)
@@ -68,6 +71,8 @@ def account_response_bound(
     if hashlib.sha256(raw).hexdigest() != response_sha256:
         raise ValueError("cost proof response checksum mismatch")
     result = decode_response(request, raw)
+    if result != expected_result:
+        raise ValueError("cost proof response differs from the retained provider outcome")
     # Parse the actual served tier separately; decoder has already rejected duplicate JSON keys.
     import json
 
