@@ -7,7 +7,7 @@ import pytest
 
 from least_privilege_agent.contracts.actions import ACTION_ADAPTER
 from least_privilege_agent.contracts.serialization import digest
-from least_privilege_agent.harness.openai_adapter import OpenAISettings
+from least_privilege_agent.harness.openai_adapter import OpenAISettings, decode_response
 from least_privilege_agent.harness.openai_cost_bound import account_response_bound
 from least_privilege_agent.harness.provider import ProviderMessage, ProviderTurnRequest
 from least_privilege_agent.harness.provider_budget import (
@@ -65,8 +65,29 @@ def test_usage_bound_releases_only_proven_ceiling_and_never_claims_actual_billin
     response.write_bytes(json.dumps(body).encode())
     response.chmod(0o600)
     checksum = hashlib.sha256(response.read_bytes()).hexdigest()
+    result = decode_response(request, response.read_bytes())
+    with pytest.raises(ValueError, match="retained provider outcome"):
+        account_response_bound(
+            ledger,
+            "bound-attempt",
+            settings,
+            request,
+            response,
+            checksum,
+            tmp_path / "wrong-outcome.json",
+            expected_result=result.model_copy(update={"stop_reason": "refusal"}),
+        )
+    assert not (tmp_path / "wrong-outcome.json").exists()
+    assert ledger.snapshot().unresolved_attempt_ids == ("bound-attempt",)
     proof = account_response_bound(
-        ledger, "bound-attempt", settings, request, response, checksum, tmp_path / "proof.json"
+        ledger,
+        "bound-attempt",
+        settings,
+        request,
+        response,
+        checksum,
+        tmp_path / "proof.json",
+        expected_result=result,
     )
     assert proof.maximum_micro_usd == 510
     reopened = ProviderBudgetLedger(tmp_path, budget)
@@ -104,6 +125,7 @@ def test_usage_bound_releases_only_proven_ceiling_and_never_claims_actual_billin
                 response,
                 sha,
                 tmp_path / "rejected.json",
+                expected_result=decode_response(second, response.read_bytes()),
             )
         assert reopened.snapshot().unresolved_attempt_ids == ("unknown-attempt",)
         assert not (tmp_path / "rejected.json").exists()
@@ -116,4 +138,5 @@ def test_usage_bound_releases_only_proven_ceiling_and_never_claims_actual_billin
             response,
             "0" * 64,
             tmp_path / "rejected.json",
+            expected_result=decode_response(second, response.read_bytes()),
         )

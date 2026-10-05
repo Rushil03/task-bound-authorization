@@ -2947,6 +2947,7 @@ phases:
       requires:
       - P07:openai-adapter
       - P07:provider-cost-reservations
+      - P07:provider-dispatch
       cases:
       - P07-OPENAI-COST-BOUND
       commands:
@@ -2955,6 +2956,7 @@ phases:
         - ruff
         - check
         - src/least_privilege_agent/harness/openai_cost_bound.py
+        - src/least_privilege_agent/harness/openai_controller.py
         - src/least_privilege_agent/harness/provider_budget.py
         - tests/harness/test_openai_cost_bound.py
       required_artifacts: []
