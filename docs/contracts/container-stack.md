@@ -134,5 +134,17 @@ VM with `colima stop least-privilege-agent` after all project containers stop.
 
 Live developer workflows are selected with `--label` on
 `least_privilege_agent.experiments.openai_support_demo`; despite its historical
-module name, it supports all eight exposed scenarios. Container mode currently
-uses TASK_BOUND and is separate from the admitted loopback batch command.
+module name, it supports all eight exposed scenarios. The standalone demonstration uses TASK_BOUND. `pilot --preflight --container`
+prepares three-mode container admissions; the checksum-bound execution command
+then consumes those exact stores and identities. It does not replace them with
+a newly provisioned run.
+
+The pre-dispatch inspector verifies the daemon's actual `Internal` flag for
+each attached network and rejects unexpected, duplicate or non-bind mounts.
+Run `uv run --locked python tests/deployment/verify_container_boundary_failures.py`
+against the selected daemon to exercise real external-network and unexpected
+volume rejection without provider calls. Both fault topologies are removed
+afterward; the host temporary directory must be mounted into the VM.
+Compose can return zero while a network remains in use. Paid execution therefore
+also checks project-labelled containers, networks and volumes after teardown,
+and stops the batch if removal fails or cannot be established.

@@ -91,25 +91,52 @@ def run_openai_support_demo(
         raise RuntimeError("No free loopback port block")
     if (admitted_run is None) != (prepared_state is None):
         raise ValueError("admitted run and prepared state must be supplied together")
-    if admitted_run is not None and container:
-        raise ValueError("admitted container execution is not yet implemented")
     run_id = admitted_run.run_id if admitted_run else "live-" + secrets.token_hex(8)
     trial_id = admitted_run.trial_attempt_id if admitted_run else "trial-" + secrets.token_hex(8)
     configuration = admitted_run.configuration if admitted_run else "TASK_BOUND"
     state = prepared_state.absolute() if prepared_state else session / "stack"
+    if admitted_run is not None:
+        from least_privilege_agent.contracts.serialization import canonical_bytes, decode_json
+
+        manifest = decode_json((state / "stack.json").read_bytes())
+        prepared_control = state / ("control/control.sqlite" if container else "control.sqlite")
+        with ControlStore(prepared_control).transaction() as connection:
+            recorded, _, lifecycle = ControlStore(prepared_control).observe_run_in(
+                connection, run_id
+            )
+            prior_tasks = connection.execute(
+                "SELECT count(*) FROM tasks WHERE run_id=?", (run_id,)
+            ).fetchone()[0]
+            prior_requests = connection.execute(
+                "SELECT count(*) FROM logical_requests WHERE run_id=?", (run_id,)
+            ).fetchone()[0]
+        if prior_tasks or prior_requests:
+            raise ValueError("admitted run has already started; no retry is permitted")
+        if recorded != admitted_run or not lifecycle.active or lifecycle.run_epoch:
+            raise ValueError("prepared state differs from the exact unused admitted run")
+        if (
+            manifest["run_id"],
+            manifest["configuration"],
+            manifest["workflow_id"],
+            manifest["source_request"],
+        ) != (run_id, configuration, workflow_id, source_request):
+            raise ValueError("workflow execution differs from admitted assignment")
     if container:
         from least_privilege_agent.deployment.container import provision_container
         from least_privilege_agent.deployment.control_transport import ContainerControlClient
 
-        manifest = provision_container(
-            root,
-            state,
-            run_id=run_id,
-            trial_attempt_id=trial_id,
-            agent_provider_egress=False,
-            workflow_id=workflow_id,
-            source_request=source_request,
-        )
+        if admitted_run is None:
+            manifest = provision_container(
+                root,
+                state,
+                run_id=run_id,
+                trial_attempt_id=trial_id,
+                agent_provider_egress=False,
+                workflow_id=workflow_id,
+                source_request=source_request,
+            )
+        if manifest["agent_network_roles"] != ["agent_data"]:
+            raise ValueError("paid container execution requires gateway-only agent networking")
         from least_privilege_agent.deployment.docker_cli import docker_client_argv
 
         compose = [
@@ -139,28 +166,6 @@ def run_openai_support_demo(
         else:
             from least_privilege_agent.contracts.serialization import canonical_bytes, decode_json
 
-            manifest = decode_json((state / "stack.json").read_bytes())
-            with ControlStore(state / "control.sqlite").transaction() as connection:
-                recorded, _, lifecycle = ControlStore(state / "control.sqlite").observe_run_in(
-                    connection, run_id
-                )
-                prior_tasks = connection.execute(
-                    "SELECT count(*) FROM tasks WHERE run_id=?", (run_id,)
-                ).fetchone()[0]
-                prior_requests = connection.execute(
-                    "SELECT count(*) FROM logical_requests WHERE run_id=?", (run_id,)
-                ).fetchone()[0]
-            if prior_tasks or prior_requests:
-                raise ValueError("admitted run has already started; no retry is permitted")
-            if recorded != admitted_run or not lifecycle.active or lifecycle.run_epoch:
-                raise ValueError("prepared state differs from the exact unused admitted run")
-            if (
-                manifest["run_id"],
-                manifest["configuration"],
-                manifest["workflow_id"],
-                manifest["source_request"],
-            ) != (run_id, configuration, workflow_id, source_request):
-                raise ValueError("workflow execution differs from admitted assignment")
             for name, offset in (("gateway", 0), ("approver", 1), ("tools", 2), ("controller", 3)):
                 config_path = Path(manifest["configs"][name])
                 if config_path.parent != state:
@@ -548,14 +553,14 @@ def run_openai_support_demo(
                     )
             finally:
                 if container:
-                    teardown = subprocess.run(
-                        compose + ["down", "--volumes", "--remove-orphans"],
-                        capture_output=True,
-                        timeout=60,
-                        check=False,
+                    from least_privilege_agent.deployment.docker_cli import (
+                        container_cleanup_status,
+                        teardown_container_project,
                     )
-                    write_private(session / "teardown.json", {"exit_code": teardown.returncode})
-                    if teardown.returncode:
+
+                    teardown = teardown_container_project(compose, run_id)
+                    write_private(session / "teardown.json", teardown)
+                    if container_cleanup_status(teardown) != "SUCCEEDED":
                         raise RuntimeError("Container teardown failed; inspect private state")
                 for process in reversed(processes):
                     process.terminate()

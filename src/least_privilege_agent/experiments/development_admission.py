@@ -75,6 +75,7 @@ class AdmittedCell(VersionedModel):
 
 class DevelopmentAdmission(VersionedModel):
     scope: Literal["PROVIDER_FREE_DEVELOPMENT_ADMISSION"] = "PROVIDER_FREE_DEVELOPMENT_ADMISSION"
+    deployment: Literal["LOOPBACK", "CONTAINER"] = "LOOPBACK"
     manifest_sha256: Digest
     frozen_manifest_digest: Digest
     cells: tuple[AdmittedCell, ...]
@@ -147,7 +148,9 @@ def freeze_development_inputs(root, target, manifest):
     return target
 
 
-def admit_development_runs(*, root, manifest_path, manifest_sha256, cost_directory, state_dir):
+def admit_development_runs(
+    *, root, manifest_path, manifest_sha256, cost_directory, state_dir, container=False
+):
     manifest = read_json_artifact(
         DevelopmentManifest,
         manifest_path,
@@ -186,7 +189,10 @@ def admit_development_runs(*, root, manifest_path, manifest_sha256, cost_directo
         entry = scenarios[cell.scenario_id]
         run_id, trial_id = "dev-" + secrets.token_hex(8), "trial-" + secrets.token_hex(8)
         stack = state_dir / run_id
-        provision_local(
+        from least_privilege_agent.deployment.container import provision_container
+
+        provision = provision_container if container else provision_local
+        provision(
             frozen,
             stack,
             run_id=run_id,
@@ -196,8 +202,11 @@ def admit_development_runs(*, root, manifest_path, manifest_sha256, cost_directo
             source_request=entry.source_request,
             experiment_id=cell.experiment_id,
             scheduled_cell_id=cell.scheduled_cell_id,
+            **({"agent_provider_egress": False} if container else {}),
         )
-        control = ControlStore(stack / "control.sqlite")
+        control = ControlStore(
+            stack / ("control/control.sqlite" if container else "control.sqlite")
+        )
         with control.transaction() as connection:
             run, _, _ = control.observe_run_in(connection, run_id)
         if (run.scheduled_cell_id, run.trial_attempt_id, run.configuration, run.fixture_hash) != (
@@ -231,7 +240,9 @@ def admit_development_runs(*, root, manifest_path, manifest_sha256, cost_directo
                 trial_attempt_id=trial_id,
                 configuration=cell.configuration,
                 policy_hash=run.policy_hash,
-                initial_state_digest=Database(stack / "business.sqlite").snapshot_hash(run_id),
+                initial_state_digest=Database(
+                    stack / ("business/business.sqlite" if container else "business.sqlite")
+                ).snapshot_hash(run_id),
             )
         )
     if costs.snapshot() != snapshot:
@@ -239,6 +250,7 @@ def admit_development_runs(*, root, manifest_path, manifest_sha256, cost_directo
             "shared budget changed during preflight; review admission before execution"
         )
     report = DevelopmentAdmission(
+        deployment="CONTAINER" if container else "LOOPBACK",
         manifest_sha256=manifest_sha256,
         frozen_manifest_digest=digest(manifest),
         cells=tuple(admitted),

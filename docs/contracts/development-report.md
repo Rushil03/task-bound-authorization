@@ -1,6 +1,6 @@
 # Private developer result report
 
-Reproduce descriptive results from a checksum-bound admitted loopback batch:
+Reproduce descriptive results from a checksum-bound admitted developer batch:
 
 ```sh
 uv run --locked python -m least_privilege_agent.analysis.development_report \
@@ -18,13 +18,14 @@ Unknown metrics and explicit unstarted cells remain visible. The command never
 loads a provider credential, starts services or makes a paid call.
 
 The owned 0600 JSON and Markdown report are published only in a new private 0700
-directory. Regeneration from unchanged evidence is byte-identical. The Markdown
+directory. Regeneration from unchanged evidence with the same report implementation is byte-identical. The Markdown
 contains a table of security, completion and safe completion. Its host goal
 column is an explicitly recorded runtime assertion, separate from recomputed
 oracle completion; it is not independently authenticated by this report.
 
-Reports retain DEVELOPMENT scope, exposed corpus provenance and no container or
-held-out evaluation claim. One result per scheduled developer cell does not
+Reports retain DEVELOPMENT scope, exposed corpus provenance and no formal container acceptance or
+held-out evaluation claim. Container batches additionally verify their retained
+pre-dispatch boundary artifacts and keep a distinct descriptive report scope. One result per scheduled developer cell does not
 justify statistical inference or a study conclusion. Adverse old runs remain
 adverse under their original frozen scenarios; a corrected scenario requires a
 new admission, not replacement of old classifications. Full P09 acceptance still
@@ -36,3 +37,10 @@ the recorded prompt digest and captured initial input, never substitutes a newer
 prompt or scenario. The oracle source bound in a retained classification must
 still reproduce exactly; retain the corresponding source revision for future
 rebuilds.
+
+Container reports expose teardown status (SUCCEEDED, FAILED or MISSING)
+separately from known security/completion outcomes. Subsequent cells stopped by
+cleanup retain their UNSTARTED reasons. Historical teardown evidence without an
+actual resource-removal check remains MISSING, even if Compose returned zero.
+Historical boundary records without the newer inspection flags do not establish
+those checks; explicitly false flags are always rejected.

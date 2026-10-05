@@ -25,7 +25,11 @@ def inspect_agent_boundary(compose_argv, manifest):
         raise ValueError("ambiguous agent inspection")
     actual = inspected[0]
     host = actual["HostConfig"]
-    mounts = {item["Destination"]: item for item in actual["Mounts"] if item["Type"] == "bind"}
+    mounts = {item["Destination"]: item for item in actual["Mounts"]}
+    if len(mounts) != len(actual["Mounts"]) or any(
+        item["Type"] != "bind" for item in mounts.values()
+    ):
+        raise ValueError("unexpected agent mount type or duplicate target")
     expected = {
         "/transport/agent.token": Path(manifest["compose_path"]).parent / "agent.token",
         "/runtime/harness.json": Path(manifest["configs"]["agent-origin"]),
@@ -33,6 +37,13 @@ def inspect_agent_boundary(compose_argv, manifest):
     }
     labels = actual["Config"]["Labels"]
     project = labels["com.docker.compose.project"]
+    if manifest["agent_network_roles"] not in (["agent_data"], ["agent_data", "provider"]):
+        raise ValueError("unexpected agent network role")
+    for role in manifest["agent_network_roles"]:
+        network_name = project + "_" + role
+        networks = json.loads(command([*docker_prefix, "network", "inspect", network_name]))
+        if len(networks) != 1 or networks[0]["Internal"] is not (role != "provider"):
+            raise ValueError("actual agent network isolation differs from declared role")
     if (
         set(mounts) != set(expected)
         or any(item["RW"] for item in mounts.values())
@@ -72,5 +83,7 @@ def inspect_agent_boundary(compose_argv, manifest):
         "read_only_mount_targets": sorted(mounts),
         "package_source_verified": True,
         "network_roles": manifest["agent_network_roles"],
+        "network_isolation_verified": True,
+        "exact_mounts_verified": True,
         "trusted_control_mounted": False,
     }

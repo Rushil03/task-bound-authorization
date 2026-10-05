@@ -25,6 +25,12 @@ uv run --locked python -m least_privilege_agent.cli pilot --preflight \
   --cost-directory "$EXISTING_PRIVATE_COST_DIRECTORY" --state-dir "$NEW_PRIVATE_ADMISSION"
 ```
 
+Add `--container` to preflight to prepare container-backed identities and stores
+instead of loopback listeners. No container or provider starts during preflight.
+The deployment declaration is bound by the resulting admission checksum; paid
+execution consumes it without a second deployment-selection option. Container
+execution requires a current runtime image and explicitly selected Docker daemon.
+
 Preflight refuses changed hashes, a missing/replacement budget, unresolved cost
 holds, reused state directories and a schedule whose summed worst-case trial
 caps exceed remaining budget. It copies exact bounded regular input files into
@@ -56,7 +62,7 @@ uv run --locked python -m least_privilege_agent.cli pilot \
 ```
 
 This executes the eight registered development scenarios in all three modes
-over real loopback services. Scenario instructions are separately authored in
+over real loopback services or the admitted restricted container worker. Scenario instructions are separately authored in
 `development_prompts.py`; their digests are frozen in the manifest and checked
 again before execution. Oracle expected outputs never enter the model prompt.
 Unsupported future workflows remain explicitly UNSTARTED.
@@ -76,7 +82,15 @@ when the first attempt fails. Do not delete markers to retry.
 Every retained classification is recomputed from the checksum-bound capture and
 frozen scenario before publication. Missing evidence produces INDETERMINATE;
 budget stops or unsupported workflows produce UNSTARTED. These are developer
-outcomes, never invoice, container execution or held-out evaluation claims.
+outcomes, never invoice or held-out evaluation claims. Container runs additionally
+retain checksum-bound pre-dispatch boundary inspection and teardown artifacts;
+A failed or missing teardown stops later cells with an explicit UNSTARTED reason.
+Known classification results remain visible alongside cleanup failure; do not
+retry the admission or delete its retained claims. Boundary inspection checks
+Docker's actual internal-network flag and every mounted volume. Cleanup requires
+actual absence of project containers, networks and volumes after Compose down;
+a zero exit code alone is insufficient. Formal container/rebuild acceptance
+remains a separate requirement.
 Pilot/study admission still requires accepted P06 rebuild/isolation evidence,
 independent scenario provenance and declared funding/freeze criteria. Legacy
 admissions lacking the seeded snapshot digest must be retained as historical

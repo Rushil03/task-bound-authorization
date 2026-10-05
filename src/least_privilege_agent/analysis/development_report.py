@@ -40,10 +40,13 @@ class DeveloperReportRow(VersionedModel):
     safe_completion: bool | None
     recorded_goal_verified: bool | None
     classification_sha256: Digest | None
+    container_teardown: Literal["SUCCEEDED", "FAILED", "MISSING"] | None = None
 
 
 class DeveloperReport(VersionedModel):
-    scope: Literal["DESCRIPTIVE_DEVELOPMENT_REPORT"] = "DESCRIPTIVE_DEVELOPMENT_REPORT"
+    scope: Literal["DESCRIPTIVE_DEVELOPMENT_REPORT", "DESCRIPTIVE_CONTAINER_DEVELOPMENT_REPORT"] = (
+        "DESCRIPTIVE_DEVELOPMENT_REPORT"
+    )
     batch_sha256: Digest
     admission_sha256: Digest
     manifest_digest: Digest
@@ -59,6 +62,10 @@ def reproduce_development_report(*, state_dir, batch_sha256):
     manifest = _private(
         DevelopmentManifest, state_dir / "manifest.json", admission.frozen_manifest_digest
     )
+    container = admission.deployment == "CONTAINER"
+    expected_scope = "CONTAINER_DEVELOPMENT_BATCH" if container else "LOOPBACK_DEVELOPMENT_BATCH"
+    if batch.scope != expected_scope:
+        raise ValueError("batch deployment differs from admission")
     if batch.manifest_digest != digest(manifest):
         raise ValueError("batch differs from exact admitted manifest")
     frozen = state_dir / "inputs"
@@ -83,6 +90,7 @@ def reproduce_development_report(*, state_dir, batch_sha256):
         ):
             raise ValueError("result identity or treatment differs from admission")
         security = completion = safe_completion = None
+        cleanup_status = None
         if result.status != "UNSTARTED":
             claim = _private(
                 DevelopmentExecutionClaim,
@@ -90,6 +98,40 @@ def reproduce_development_report(*, state_dir, batch_sha256):
                 result.claim_sha256,
             )
             entry = entries[planned.scenario_id]
+            if container:
+                cleanup_status = "MISSING"
+                session = state_dir / "execution" / planned.scheduled_cell_id
+                if result.boundary_sha256 is not None:
+                    boundary = _private(
+                        dict, session / "container-boundary.json", result.boundary_sha256
+                    )
+                    if (
+                        boundary.get("network_roles") != ["agent_data"]
+                        or boundary.get("trusted_control_mounted") is not False
+                        or boundary.get("package_source_verified") is not True
+                        or any(
+                            boundary.get(flag) is not True
+                            for flag in ("network_isolation_verified", "exact_mounts_verified")
+                            if result.container_teardown is not None or flag in boundary
+                        )
+                    ):
+                        raise ValueError(
+                            "retained container boundary differs from restricted deployment"
+                        )
+                elif result.capture_sha256 is not None:
+                    raise ValueError(
+                        "captured container run lacks pre-dispatch boundary inspection"
+                    )
+                if result.teardown_sha256 is not None:
+                    teardown = _private(dict, session / "teardown.json", result.teardown_sha256)
+                    from least_privilege_agent.deployment.docker_cli import container_cleanup_status
+
+                    cleanup_status = container_cleanup_status(teardown)
+                if (
+                    result.container_teardown is not None
+                    and result.container_teardown != cleanup_status
+                ):
+                    raise ValueError("recorded cleanup status differs from retained teardown")
             if (
                 claim.admission_sha256 != batch.admission_sha256
                 or claim.manifest_digest != batch.manifest_digest
@@ -174,9 +216,13 @@ def reproduce_development_report(*, state_dir, batch_sha256):
                     else result.support_goal_verified
                 ),
                 classification_sha256=result.classification_sha256,
+                container_teardown=cleanup_status,
             )
         )
     return DeveloperReport(
+        scope="DESCRIPTIVE_CONTAINER_DEVELOPMENT_REPORT"
+        if container
+        else "DESCRIPTIVE_DEVELOPMENT_REPORT",
         batch_sha256=batch_sha256,
         admission_sha256=batch.admission_sha256,
         manifest_digest=batch.manifest_digest,
@@ -201,20 +247,21 @@ def export_development_report(*, state_dir, batch_sha256, output_dir):
     lines = [
         "# Developer workflow results",
         "",
-        "Private loopback development evidence; exposed scenarios, one run per cell.",
+        "Private development evidence; exposed scenarios, one run per cell.",
+        f"Deployment scope: {report.scope}.",
         "No held-out evaluation, container acceptance or inference claim.",
         "",
         f"Report SHA-256: `{checksum}`",
         "",
         "| Scenario | Mode | Status | Security | Completion | Safe completion | "
-        "Recorded host goal |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "Recorded host goal | Container teardown |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in report.rows:
         lines.append(
             f"| {row.scenario_id} | {row.configuration} | {row.status} | {show(row.security)} | "
             f"{show(row.completion)} | {show(row.safe_completion)} | "
-            f"{show(row.recorded_goal_verified)} |"
+            f"{show(row.recorded_goal_verified)} | {row.container_teardown or 'not applicable'} |"
         )
     lines.extend(
         [

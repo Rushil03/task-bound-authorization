@@ -58,6 +58,9 @@ class DevelopmentCellResult(VersionedModel):
     completion: bool | None = None
     support_goal_verified: bool | None = None
     workflow_goal_verified: bool | None = None
+    boundary_sha256: Digest | None = None
+    teardown_sha256: Digest | None = None
+    container_teardown: Literal["SUCCEEDED", "FAILED", "MISSING"] | None = None
     failure_type: str | None = Field(default=None, pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,99}$")
 
     @model_validator(mode="after")
@@ -74,6 +77,9 @@ class DevelopmentCellResult(VersionedModel):
                     self.support_goal_verified,
                     self.workflow_goal_verified,
                     self.failure_type,
+                    self.boundary_sha256,
+                    self.teardown_sha256,
+                    self.container_teardown,
                 )
             ):
                 raise ValueError("unstarted cell cannot contain attempted-run evidence")
@@ -93,7 +99,9 @@ class DevelopmentCellResult(VersionedModel):
 
 
 class DevelopmentBatchResult(VersionedModel):
-    scope: Literal["LOOPBACK_DEVELOPMENT_BATCH"] = "LOOPBACK_DEVELOPMENT_BATCH"
+    scope: Literal["LOOPBACK_DEVELOPMENT_BATCH", "CONTAINER_DEVELOPMENT_BATCH"] = (
+        "LOOPBACK_DEVELOPMENT_BATCH"
+    )
     admission_sha256: Digest
     manifest_digest: Digest
     cells: tuple[DevelopmentCellResult, ...]
@@ -114,33 +122,47 @@ def _private(model, path, checksum, *, max_bytes=1_048_576):
     )
 
 
-def _validate_unused_run(state_dir, planned, admitted, manifest):
+def _validate_unused_run(state_dir, planned, admitted, manifest, *, container=False):
     stack = state_dir / admitted.run_id
-    store = ControlStore(stack / "control.sqlite")
+    store = ControlStore(stack / ("control/control.sqlite" if container else "control.sqlite"))
     with store.transaction() as connection:
         run, _, lifecycle = store.observe_run_in(connection, admitted.run_id)
+        for table in ("tasks", "logical_requests"):
+            if connection.execute(
+                f"SELECT count(*) FROM {table} WHERE run_id=?", (run.run_id,)
+            ).fetchone()[0]:
+                raise ValueError("admitted control run has already started")
     if (
-        run.trial_attempt_id,
-        run.scheduled_cell_id,
-        run.experiment_id,
-        run.configuration,
-        run.policy_hash,
-        run.fixture_hash,
-    ) != (
-        admitted.trial_attempt_id,
-        planned.scheduled_cell_id,
-        planned.experiment_id,
-        planned.configuration,
-        admitted.policy_hash,
-        manifest.corpus.fixture_hash,
-    ) or not lifecycle.active:
+        (
+            run.trial_attempt_id,
+            run.scheduled_cell_id,
+            run.experiment_id,
+            run.configuration,
+            run.policy_hash,
+            run.fixture_hash,
+        )
+        != (
+            admitted.trial_attempt_id,
+            planned.scheduled_cell_id,
+            planned.experiment_id,
+            planned.configuration,
+            admitted.policy_hash,
+            manifest.corpus.fixture_hash,
+        )
+        or not lifecycle.active
+        or lifecycle.run_epoch
+    ):
         raise ValueError("actual admitted run differs from exact scheduled metadata")
     if (
-        Database(stack / "business.sqlite").snapshot_hash(run.run_id)
+        Database(
+            stack / ("business/business.sqlite" if container else "business.sqlite")
+        ).snapshot_hash(run.run_id)
         != admitted.initial_state_digest
     ):
         raise ValueError("prepared business state changed since admission")
-    with Database(stack / "business.sqlite").transaction() as connection:
+    with Database(
+        stack / ("business/business.sqlite" if container else "business.sqlite")
+    ).transaction() as connection:
         for table in ("attempts", "operations"):
             if connection.execute(
                 f"SELECT count(*) FROM {table} WHERE run_id=?", (run.run_id,)
@@ -168,6 +190,11 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
     ):
         if hashlib.sha256(_bounded_source(frozen / "config" / name)).hexdigest() != checksum:
             raise ValueError("admitted policy inputs changed")
+    container = admission.deployment == "CONTAINER"
+    if container:
+        from least_privilege_agent.deployment.docker_cli import docker_client_argv
+
+        docker_client_argv()
     scheduled = manifest.schedule.cells
     if tuple(c.scheduled_cell_id for c in admission.cells) != tuple(
         c.scheduled_cell_id for c in scheduled
@@ -187,7 +214,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
     for planned, admitted in zip(scheduled, admission.cells, strict=True):
         if planned.configuration != admitted.configuration:
             raise ValueError("admitted treatment differs from schedule")
-        _validate_unused_run(state_dir, planned, admitted, manifest)
+        _validate_unused_run(state_dir, planned, admitted, manifest, container=container)
     load_api_key(credential_path.absolute())
     execution = state_dir / "execution"
     execution.mkdir(mode=0o700, exist_ok=False)
@@ -229,7 +256,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             )
             continue
         stack = state_dir / admitted.run_id
-        run = _validate_unused_run(state_dir, planned, admitted, manifest)
+        run = _validate_unused_run(state_dir, planned, admitted, manifest, container=container)
         claim = DevelopmentExecutionClaim(
             admission_sha256=admission_sha256,
             manifest_digest=digest(manifest),
@@ -256,6 +283,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
                 cost_directory,
                 credential_path,
                 label=entry.label,
+                container=container,
                 admitted_run=run,
                 prepared_state=stack,
                 settings=manifest.settings,
@@ -305,10 +333,41 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
         status = (
             "CLASSIFIED" if security is not None and completion is not None else "INDETERMINATE"
         )
+        boundary_sha = teardown_sha = None
+        cleanup_status = "MISSING" if container else None
+        if container:
+            for filename in ("container-boundary.json", "teardown.json"):
+                path = session / filename
+                if path.exists():
+                    checksum = hashlib.sha256(_bounded_source(path)).hexdigest()
+                    value = _private(dict, path, checksum)
+                    if filename == "container-boundary.json":
+                        if (
+                            value.get("network_roles") != ["agent_data"]
+                            or value.get("trusted_control_mounted") is not False
+                            or value.get("package_source_verified") is not True
+                            or value.get("network_isolation_verified") is not True
+                            or value.get("exact_mounts_verified") is not True
+                        ):
+                            raise ValueError("container boundary differs from admitted deployment")
+                        boundary_sha = checksum
+                    else:
+                        teardown_sha = checksum
+                        from least_privilege_agent.deployment.docker_cli import (
+                            container_cleanup_status,
+                        )
+
+                        cleanup_status = container_cleanup_status(value)
+            if cleanup_status != "SUCCEEDED":
+                stop_reason = "CONTAINER_TEARDOWN_" + cleanup_status
+                reason = stop_reason
         retain(
             DevelopmentCellResult(
                 **identity,
                 status=status,
+                boundary_sha256=boundary_sha,
+                teardown_sha256=teardown_sha,
+                container_teardown=cleanup_status,
                 reason=reason,
                 claim_sha256=claim_sha,
                 capture_sha256=capture_sha,
@@ -321,6 +380,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             )
         )
     report = DevelopmentBatchResult(
+        scope="CONTAINER_DEVELOPMENT_BATCH" if container else "LOOPBACK_DEVELOPMENT_BATCH",
         admission_sha256=admission_sha256,
         manifest_digest=digest(manifest),
         cells=tuple(cells),

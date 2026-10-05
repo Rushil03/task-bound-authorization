@@ -148,3 +148,25 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
             state_dir=tmp_path / "drift-admission",
         )
     assert not (tmp_path / "drift-admission").exists() and ledger.snapshot() == before
+
+    container_state = tmp_path / "container-admission"
+    container_report, _ = admit_development_runs(
+        root=root,
+        manifest_path=path,
+        manifest_sha256=checksum,
+        cost_directory=cost,
+        state_dir=container_state,
+        container=True,
+    )
+    assert container_report.deployment == "CONTAINER"
+    assert (
+        not container_report.container_execution_verified and container_report.provider_calls == 0
+    )
+    from least_privilege_agent.experiments.development_execution import _validate_unused_run
+
+    for planned, admitted in zip(manifest.schedule.cells, container_report.cells, strict=True):
+        actual = _validate_unused_run(container_state, planned, admitted, manifest, container=True)
+        assert actual.run_id == admitted.run_id
+        declaration = json.loads((container_state / actual.run_id / "stack.json").read_text())
+        assert declaration["agent_network_roles"] == ["agent_data"]
+    assert ledger.snapshot() == before

@@ -28,6 +28,7 @@ def main():
     parser.add_argument("--manifest")
     parser.add_argument("--manifest-sha256")
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--container", action="store_true")
     parser.add_argument("--admission-sha256")
     parser.add_argument("--credential", type=Path)
     parser.add_argument("--cost-directory", type=Path)
@@ -45,7 +46,8 @@ def main():
     )
     args = parser.parse_args()
     if (
-        args.preflight
+        args.container
+        or args.preflight
         or args.manifest_sha256
         or args.cost_directory
         or args.admission_sha256
@@ -54,7 +56,8 @@ def main():
         parser.error("development admission options are only supported by pilot")
     if args.command == "pilot" and args.admission_sha256:
         if (
-            args.preflight
+            args.container
+            or args.preflight
             or args.manifest
             or args.manifest_sha256
             or not args.cost_directory
@@ -123,6 +126,7 @@ def main():
                 manifest_sha256=args.manifest_sha256,
                 cost_directory=args.cost_directory,
                 state_dir=args.state_dir.absolute(),
+                container=args.container,
             )
         except OSError, ValueError, RuntimeError, sqlite3.Error:
             parser.exit(
