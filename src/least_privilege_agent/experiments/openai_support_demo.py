@@ -28,6 +28,8 @@ def run_openai_support_demo(root: Path, cost_directory: Path, api_credential_pat
     root = root.resolve()
     api_credential_path = api_credential_path.absolute()
     private = cost_directory.resolve()
+    if not (private / "provider-costs.sqlite").exists():
+        raise ValueError("support demo requires the existing operator-owned shared cost ledger")
     session = private / ("controller-" + secrets.token_hex(8))
     session.mkdir(mode=0o700)
     for _ in range(100):

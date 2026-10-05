@@ -4,6 +4,7 @@ from pathlib import Path
 
 from least_privilege_agent.harness.openai_adapter import (
     OpenAIAdapter,
+    OpenAIResponseFailure,
     OpenAISettings,
     load_api_key,
     responses_payload,
@@ -38,9 +39,17 @@ def dispatch_openai_turn(
     # Fail local configuration before reserving or claiming a potentially billable send.
     responses_payload(settings, intent.request)
     adapter = OpenAIAdapter(settings, load_api_key(credential_path), evidence_directory)
-    outcome = dispatch_pending_turn(
-        control, ledger, adapter, run_id, attempt_id, cost_ledger=cost_ledger
-    )
+    try:
+        outcome = dispatch_pending_turn(
+            control, ledger, adapter, run_id, attempt_id, cost_ledger=cost_ledger
+        )
+    except OpenAIResponseFailure as failure:
+        from least_privilege_agent.harness.provider_failure_artifact import publish_provider_failure
+
+        publish_provider_failure(
+            ledger, attempt_id, failure, evidence_directory / f"{attempt_id}.failure.json"
+        )
+        raise
     if adapter.last_response_path is None or adapter.last_response_sha256 is None:
         raise ValueError("OpenAI outcome lacks retained raw response custody")
     proof = account_response_bound(
@@ -60,6 +69,7 @@ def main(argv=None):
     """Dispatch an already prepared intent; never implicitly create or retry one."""
     import argparse
     import json
+    import os
 
     from least_privilege_agent.harness.provider_budget import ProviderBudget
     from least_privilege_agent.identity.store import ControlStore
@@ -83,6 +93,8 @@ def main(argv=None):
         expected_sha256=args.budget_sha256,
         max_bytes=65_536,
         max_values=128,
+        expected_owner_uid=os.getuid(),
+        expected_mode=0o600,
     )
     outcome, proof = dispatch_openai_turn(
         ControlStore(args.control),

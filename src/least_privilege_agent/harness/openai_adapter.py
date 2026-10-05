@@ -49,6 +49,17 @@ class RawResponseReceipt(StrictModel):
     http_status: Annotated[int, Field(ge=100, le=599)]
 
 
+class OpenAIResponseFailure(ValueError):
+    """A retained HTTP response could not become a dispatchable provider outcome."""
+
+    def __init__(self, kind, response_path, receipt_path, receipt_sha256):
+        super().__init__("provider response failed; inspect retained private evidence")
+        self.kind = kind
+        self.response_path = response_path
+        self.receipt_path = receipt_path
+        self.receipt_sha256 = receipt_sha256
+
+
 def load_api_key(path: Path) -> str:
     """Read one private environment entry without executing shell configuration."""
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -228,6 +239,7 @@ class OpenAIAdapter:
         self.evidence_directory = Path(evidence_directory)
         self.last_response_sha256 = None
         self.last_response_path = None
+        self.last_receipt_path = self.last_receipt_sha256 = None
 
     def complete(self, request: ProviderTurnRequest) -> ProviderTurnResult:
         payload = responses_payload(self.settings, request)
@@ -239,6 +251,7 @@ class OpenAIAdapter:
         ):
             raise ValueError("provider evidence requires an owned private directory")
         self.last_response_sha256 = self.last_response_path = None
+        self.last_receipt_path = self.last_receipt_sha256 = None
         # HTTPX defaults to no retries; disable environment proxies and redirects explicitly.
         try:
             with httpx.Client(
@@ -273,20 +286,29 @@ class OpenAIAdapter:
                         response_sha256=self.last_response_sha256,
                         http_status=response.status_code,
                     )
-                    publish_private_inventory(
+                    self.last_receipt_path = path.with_suffix(".receipt.json")
+                    self.last_receipt_sha256 = publish_private_inventory(
                         RawResponseReceipt,
                         receipt,
-                        path.with_suffix(".receipt.json"),
+                        self.last_receipt_path,
                         max_bytes=65_536,
                         max_values=128,
                     )
                     if response.status_code != 200:
-                        raise ValueError("provider failure; inspect private evidence")
+                        raise OpenAIResponseFailure(
+                            "HTTP_ERROR",
+                            path,
+                            self.last_receipt_path,
+                            self.last_receipt_sha256,
+                        )
         except httpx.HTTPError:
             raise RuntimeError("provider delivery uncertain; retry disabled") from None
         try:
             return decode_response(request, bytes(raw))
         except ValueError, KeyError, TypeError, RecursionError, AttributeError:
-            raise ValueError(
-                "provider response unsupported; inspect retained private evidence"
+            raise OpenAIResponseFailure(
+                "UNSUPPORTED_RESPONSE",
+                self.last_response_path,
+                self.last_receipt_path,
+                self.last_receipt_sha256,
             ) from None
