@@ -6,7 +6,7 @@ Read the technical handoff, implementation plan and delivery ledger. Choose a wo
 
 Fresh setup uses CPython 3.14.7 and uv 0.12.15. `.python-version`, `uv.lock` and the Dockerfile pin the selected inputs. If an older uv lacks the Python patch in its download catalog, use `uv tool run --from uv==0.12.15 uv python install 3.14.7`. Then run `make bootstrap`, `make test`, `make lint`, `make build`, `make verify-phase PHASE=P01`, then `make verify-phase PHASE=P02`, `make verify-phase PHASE=P03 STAGE=principals`, `make verify-phase PHASE=P03 STAGE=metadata`, `make verify-phase PHASE=P03 STAGE=task-provenance`, `make verify-phase PHASE=P03 STAGE=lifecycle`, and `make verify-phase PHASE=P03 STAGE=credentials`. The full P03 gate is implemented; current phase acceptance and outstanding independent rebuild evidence are recorded in the delivery ledger.
 
-The test suite uses synthetic fixtures only. No environment key or CI secret enables paid runs. The top-level `pilot --preflight` implements provider-free development admission; see `docs/contracts/development-admission.md`. Checksum-bound admitted development workflow execution is available through `pilot --admission-sha256`; it is loopback development evidence. The top-level study `evaluate`/`analyze` commands still fail closed. Explicitly configured tool, gateway, controller and approver listeners are implemented. The bounded provider conversation and directed support developer demo are documented in the README; private capture and classification commands live in `docs/contracts/`. Offline verification never enables paid runs.
+The test suite uses synthetic fixtures only. No environment key or CI secret enables paid runs. The top-level `pilot --preflight` implements provider-free development admission; see `docs/contracts/development-admission.md`. Checksum-bound admitted development workflow execution is available through `pilot --admission-sha256`; it uses the declared loopback or restricted container deployment and remains exposed-development evidence. The top-level study `evaluate`/`analyze` commands still fail closed. Explicitly configured tool, gateway, controller and approver listeners are implemented. The bounded provider conversation and directed support developer demo are documented in the README; private capture and classification commands live in `docs/contracts/`. Offline verification never enables paid runs.
 
 ## Small commits and shared work
 
@@ -63,3 +63,18 @@ without provider calls using `least_privilege_agent.analysis.development_report`
 see [development-report.md](contracts/development-report.md). Historical prompt
 declarations remain readable, while fresh admission/execution reject changed
 executable prompt digests.
+
+## Admitted development commands
+
+`make pilot-preflight MANIFEST=... MANIFEST_SHA256=... COST_DIRECTORY=... STATE_DIRECTORY=...`
+prepares provider-free runs. Add `CONTAINER=1` to declare container execution.
+`make pilot ADMISSION_SHA256=... STATE_DIRECTORY=... COST_DIRECTORY=... CREDENTIAL=...`
+consumes that admission and makes paid calls under its frozen shared budget.
+The credential path must be supplied explicitly; keep its contents out of shell
+arguments, committed files and logs. Each admission is single-use.
+`make analyze-development STATE_DIRECTORY=... BATCH_SHA256=... OUTPUT_DIRECTORY=...`
+regenerates private descriptive JSON and Markdown without provider calls.
+All checksums come from the preceding command's verified output. Use a new
+private output directory, preserve stopped/failed runs and read the full
+[admission contract](contracts/development-admission.md) before spending.
+The formal `make evaluate` and `make analyze` entry points remain fail-closed.
