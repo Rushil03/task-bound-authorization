@@ -2957,6 +2957,9 @@ phases:
         - check
         - src/least_privilege_agent/harness/openai_cost_bound.py
         - src/least_privilege_agent/harness/openai_controller.py
+        - src/least_privilege_agent/harness/openai_conversation.py
+        - src/least_privilege_agent/experiments/openai_support_demo.py
+        - src/least_privilege_agent/deployment/local.py
         - src/least_privilege_agent/harness/provider_budget.py
         - tests/harness/test_openai_cost_bound.py
       required_artifacts: []

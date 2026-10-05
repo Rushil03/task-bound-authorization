@@ -5,6 +5,7 @@ import os
 import stat
 from pathlib import Path
 from time import time
+from typing import Literal
 
 from least_privilege_agent.contracts.base import Count, Digest, StrictModel
 from least_privilege_agent.contracts.serialization import digest
@@ -37,6 +38,63 @@ class OpenAICostProof(StrictModel):
     input_tokens: Count
     output_tokens: Count
     maximum_micro_usd: Count
+
+
+class AbandonedHoldProof(StrictModel):
+    kind: Literal["ABANDONED_FULL_HOLD"] = "ABANDONED_FULL_HOLD"
+    reservation_digest: Digest
+    request_digest: Digest
+    settings_digest: Digest
+    rate_bound_digest: Digest
+    maximum_model_charge_micro_usd: Count
+    consumed_micro_usd: Count
+    automatic_retry_allowed: Literal[False] = False
+
+
+def account_abandoned_hold(ledger, attempt_id, settings, request, proof_path):
+    """Operator abandonment spends the entire hold without asserting delivery or usage.
+
+    Only the reviewed model's worst-case default-tier input/output token ceilings
+    justify the cost bound. This cannot resolve or retry a provider dispatch claim.
+    """
+    responses_payload(settings, request)
+    reservation = next(
+        (r for r in ledger.snapshot().reservations if r.attempt_id == attempt_id), None
+    )
+    if reservation is None or reservation.request_digest != digest(request):
+        raise ValueError("abandonment lacks the exact reserved request")
+    numerator = (
+        1_050_000 * RATE_BOUND["input_micro_usd_per_million"]
+        + settings.max_output_tokens * RATE_BOUND["output_micro_usd_per_million"]
+    )
+    maximum = (numerator + 999_999) // 1_000_000
+    if maximum > reservation.reserved_micro_usd:
+        raise ValueError("full hold cannot cover the reviewed model's worst-case charge")
+    proof = AbandonedHoldProof(
+        reservation_digest=digest(reservation),
+        request_digest=digest(request),
+        settings_digest=digest(settings),
+        rate_bound_digest=digest(RATE_BOUND),
+        maximum_model_charge_micro_usd=maximum,
+        consumed_micro_usd=reservation.reserved_micro_usd,
+    )
+    checksum = publish_private_inventory(
+        AbandonedHoldProof,
+        proof,
+        proof_path,
+        max_bytes=65_536,
+        max_values=128,
+    )
+    ledger.account_upper_bound(
+        CostUpperBound(
+            attempt_id=attempt_id,
+            reservation_digest=digest(reservation),
+            maximum_micro_usd=reservation.reserved_micro_usd,
+            evidence_sha256=checksum,
+            recorded_at=int(time()),
+        )
+    )
+    return proof
 
 
 def account_response_bound(

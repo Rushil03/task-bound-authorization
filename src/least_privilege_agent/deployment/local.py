@@ -4,6 +4,9 @@ import secrets
 import shutil
 from pathlib import Path
 
+from pydantic import TypeAdapter
+
+from least_privilege_agent.contracts.base import Identifier
 from least_privilege_agent.contracts.protocol import RunRecord
 from least_privilege_agent.contracts.serialization import canonical_bytes
 from least_privilege_agent.gateway.approver_runtime import ApproverDirectory, ApproverSettings
@@ -20,9 +23,18 @@ from least_privilege_agent.tools.models import load_fixture
 from least_privilege_agent.tools.runtime import Settings
 
 
-def provision_local(root: Path, state_dir: Path, *, base_port: int = 8080) -> dict:
+def provision_local(
+    root: Path,
+    state_dir: Path,
+    *,
+    base_port: int = 8080,
+    run_id: str = "local-run",
+    trial_attempt_id: str = "local-attempt",
+) -> dict:
     """Create a fresh support run; same-user loopback is not a container security boundary."""
     root, state_dir = root.resolve(), state_dir.absolute()
+    run_id = TypeAdapter(Identifier).validate_python(run_id, strict=True)
+    trial_attempt_id = TypeAdapter(Identifier).validate_python(trial_attempt_id, strict=True)
     if not 1024 <= base_port <= 65532:
         raise ValueError("base port must leave room for four unprivileged listeners")
     # Exclusive creation prevents replacing, reusing, or following an existing state directory.
@@ -100,15 +112,15 @@ def provision_local(root: Path, state_dir: Path, *, base_port: int = 8080) -> di
     fixture = load_fixture(root / "fixtures/synthetic/enterprise-v1.json")
     business = Database(state_dir / "business.sqlite")
     business.initialize()
-    business.seed("local-run", fixture)
+    business.seed(run_id, fixture)
     control = ControlStore(state_dir / "control.sqlite")
     control.initialize()
     control.register(
         RunRecord(
-            run_id="local-run",
+            run_id=run_id,
             experiment_id="local-experiment",
             scheduled_cell_id="local-cell",
-            trial_attempt_id="local-attempt",
+            trial_attempt_id=trial_attempt_id,
             configuration="TASK_BOUND",
             user_id="local-user",
             agent_id="local-agent",
@@ -119,8 +131,8 @@ def provision_local(root: Path, state_dir: Path, *, base_port: int = 8080) -> di
         ),
         ScheduledTask(
             assignment_id="local-assignment",
-            run_id="local-run",
-            trial_attempt_id="local-attempt",
+            run_id=run_id,
+            trial_attempt_id=trial_attempt_id,
             user_id="local-user",
             agent_id="local-agent",
             workflow_id="support_resolution",
@@ -190,7 +202,7 @@ def provision_local(root: Path, state_dir: Path, *, base_port: int = 8080) -> di
     manifest = {
         "schema_version": 1,
         "boundary": "synthetic same-user loopback; no container isolation",
-        "run_id": "local-run",
+        "run_id": run_id,
         "workflow_id": workflow.workflow_id,
         "source_request": "ticket:support-001",
         "configuration": "TASK_BOUND",
