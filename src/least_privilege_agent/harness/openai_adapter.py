@@ -12,7 +12,7 @@ import httpx
 from pydantic import Field
 
 from least_privilege_agent.contracts.actions import ACTION_ADAPTER, Action
-from least_privilege_agent.contracts.base import StrictModel
+from least_privilege_agent.contracts.base import Digest, StrictModel
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 from least_privilege_agent.harness.provider import (
     ProviderMessage,
@@ -40,6 +40,13 @@ class OpenAISettings(StrictModel):
 
 class ToolArguments(StrictModel):
     action: Action
+
+
+class RawResponseReceipt(StrictModel):
+    request_digest: Digest
+    settings_digest: Digest
+    response_sha256: Digest
+    http_status: Annotated[int, Field(ge=100, le=599)]
 
 
 def load_api_key(path: Path) -> str:
@@ -256,6 +263,23 @@ class OpenAIAdapter:
                         os.fsync(stream.fileno())
                     self.last_response_path = path
                     self.last_response_sha256 = hashlib.sha256(raw).hexdigest()
+                    from least_privilege_agent.harness.request_inventory import (
+                        publish_private_inventory,
+                    )
+
+                    receipt = RawResponseReceipt(
+                        request_digest=digest(request),
+                        settings_digest=digest(self.settings),
+                        response_sha256=self.last_response_sha256,
+                        http_status=response.status_code,
+                    )
+                    publish_private_inventory(
+                        RawResponseReceipt,
+                        receipt,
+                        path.with_suffix(".receipt.json"),
+                        max_bytes=65_536,
+                        max_values=128,
+                    )
                     if response.status_code != 200:
                         raise ValueError("provider failure; inspect private evidence")
         except httpx.HTTPError:

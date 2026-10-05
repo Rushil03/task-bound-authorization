@@ -8,7 +8,10 @@ import pytest
 from least_privilege_agent.contracts.actions import ACTION_ADAPTER
 from least_privilege_agent.contracts.serialization import digest
 from least_privilege_agent.harness.openai_adapter import OpenAISettings, decode_response
-from least_privilege_agent.harness.openai_cost_bound import account_response_bound
+from least_privilege_agent.harness.openai_cost_bound import (
+    account_abandoned_hold,
+    account_response_bound,
+)
 from least_privilege_agent.harness.provider import ProviderMessage, ProviderTurnRequest
 from least_privilege_agent.harness.provider_budget import (
     CostSettlement,
@@ -140,3 +143,13 @@ def test_usage_bound_releases_only_proven_ceiling_and_never_claims_actual_billin
             tmp_path / "rejected.json",
             expected_result=decode_response(second, response.read_bytes()),
         )
+    abandoned = account_abandoned_hold(
+        reopened, "unknown-attempt", settings, second, tmp_path / "abandoned.json"
+    )
+    assert abandoned.maximum_model_charge_micro_usd == 527_048
+    assert abandoned.consumed_micro_usd == 1_000_000
+    assert abandoned.automatic_retry_allowed is False
+    snapshot = reopened.snapshot()
+    assert snapshot.unresolved_attempt_ids == ()
+    assert snapshot.accounted_upper_bound_micro_usd == 1_000_510
+    assert snapshot.settlements == () and snapshot.settled_micro_usd == 0
