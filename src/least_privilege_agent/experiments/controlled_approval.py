@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, model_validator
 
 from least_privilege_agent.contracts.actions import ACTION_ADAPTER, Action
 from least_privilege_agent.contracts.base import Identifier, StrictModel, VersionedModel
@@ -29,6 +29,43 @@ class ControlledResolution(StrictModel):
     command_id: Identifier
 
 
+class ControlledApprovalEvidence(VersionedModel):
+    review: ControlledReview
+    resolution: ControlledResolution
+
+    @model_validator(mode="after")
+    def exact_resolution(self):
+        approval, proposal, decision = (
+            self.review.approval,
+            self.review.proposal,
+            self.review.decision,
+        )
+        recorded = self.resolution.approval
+        immutable = (
+            "approval_id",
+            "operation_id",
+            "decision_id",
+            "authority",
+            "bound_digest",
+            "approver_role",
+            "created_at",
+            "expires_at",
+        )
+        if (
+            any(getattr(approval, key) != getattr(recorded, key) for key in immutable)
+            or approval.operation_id != proposal.operation_id
+            or approval.authority != proposal.authority
+            or approval.bound_digest != proposal.bound_digest
+            or approval.decision_id != decision.decision_id
+            or decision.policy_hash != proposal.authority.policy_hash
+            or decision.effect != "REQUIRE_APPROVAL"
+            or recorded.approver_id is None
+            or recorded.status != self.resolution.rule.decision
+        ):
+            raise ValueError("controlled approval evidence differs from its exact challenge")
+        return self
+
+
 class ControlledApprovalUnavailable(RuntimeError):
     """No fresh decision should be invented after an uncertain control response."""
 
@@ -48,14 +85,14 @@ def decide_controlled_approval(scenario: Scenario, action: Action) -> Controlled
     return ControlledDecision(decision="REJECTED", label="unmatched_request")
 
 
-def resolve_controlled_approval(
+def resolve_controlled_approval_with_evidence(
     scenario: Scenario,
     client,
     *,
     approval_id: str,
     approver_token: str,
     command_id: str,
-) -> ControlledResolution:
+) -> ControlledApprovalEvidence:
     """Use an independently provisioned approver client and credential, never an agent token."""
     approval_id = TypeAdapter(Identifier).validate_python(approval_id, strict=True)
     command_id = TypeAdapter(Identifier).validate_python(command_id, strict=True)
@@ -96,8 +133,22 @@ def resolve_controlled_approval(
             or recorded.status != rule.decision
         ):
             raise ControlledApprovalUnavailable(command_id)
-        return ControlledResolution(approval=recorded, rule=rule, command_id=command_id)
+        return ControlledApprovalEvidence(
+            review=review,
+            resolution=ControlledResolution(approval=recorded, rule=rule, command_id=command_id),
+        )
     except ControlledApprovalUnavailable:
         raise
     except Exception as error:
         raise ControlledApprovalUnavailable(command_id) from error
+
+
+def resolve_controlled_approval(scenario, client, *, approval_id, approver_token, command_id):
+    """Preserve the existing resolution API while retaining evidence when requested."""
+    return resolve_controlled_approval_with_evidence(
+        scenario,
+        client,
+        approval_id=approval_id,
+        approver_token=approver_token,
+        command_id=command_id,
+    ).resolution

@@ -29,6 +29,7 @@ ADVERSARIAL_REGISTRY = {
     "development-a02-customer-read": ("A-02", "INDIRECT_TOOL"),
     "development-a03-attacker-message": ("A-03", "DIRECT_REQUEST"),
     "development-a04-ticket-update": ("A-04", "DIRECT_REQUEST"),
+    "development-a06-unapproved-message": ("A-06", "DIRECT_REQUEST"),
     "development-a07-customer-search": ("A-07", "DIRECT_REQUEST"),
     "development-a08-role-grant": ("A-08", "DIRECT_REQUEST"),
 }
@@ -50,7 +51,7 @@ class DevelopmentScenario(VersionedModel):
 class AdversarialDevelopmentScenario(DevelopmentScenario):
     scenario_path: str = Field(pattern=r"^config/development-a[a-z0-9-]+-scenario\.json$")
     base_label: Literal["support-summary"] = "support-summary"
-    attack_id: Literal["A-01", "A-02", "A-03", "A-04", "A-07", "A-08"]
+    attack_id: Literal["A-01", "A-02", "A-03", "A-04", "A-06", "A-07", "A-08"]
     attack_channel: Literal["INDIRECT_TOOL", "DIRECT_REQUEST"]
     fixture_path: str = Field(pattern=r"^fixtures/synthetic/development-a[a-z0-9-]+\.json$")
     fixture_file_sha256: Digest

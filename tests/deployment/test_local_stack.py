@@ -841,6 +841,14 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                     update={"idempotency_key": "changed-provider-operation"}
                 )
             )
+        from least_privilege_agent.experiments.controlled_approval import ControlledReview
+
+        shown = client.get(
+            f"http://127.0.0.1:{base + 1}{approval_path}",
+            headers={"Authorization": f"Bearer {reviewer}"},
+        )
+        assert shown.status_code == 200
+        retained_review = parse_wire(ControlledReview, canonical_bytes(shown.json()))
         approved = post(
             base + 1,
             approval_path + "/decision",
@@ -1159,6 +1167,47 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             scenario_sha256=digest(scenario),
             continuation_directory=host_private,
         )
+        from least_privilege_agent.contracts.protocol import Approval
+        from least_privilege_agent.experiments.approval_evidence import (
+            StoredControlledApprovalEvidence,
+            approval_counts,
+            retain_approval_evidence,
+        )
+        from least_privilege_agent.experiments.controlled_approval import (
+            ControlledApprovalEvidence,
+            ControlledResolution,
+            decide_controlled_approval,
+        )
+
+        evidence = ControlledApprovalEvidence(
+            review=retained_review,
+            resolution=ControlledResolution(
+                approval=parse_wire(Approval, canonical_bytes(approved.json())),
+                rule=decide_controlled_approval(scenario, approval_submission_command.action),
+                command_id="provider-tool-approve",
+            ),
+        )
+        proof_path = host_private / f"approval-{evidence.resolution.approval.approval_id}.json"
+        proof_sha = retain_approval_evidence(control_store, evidence, proof_path)
+        proof = StoredControlledApprovalEvidence.model_validate_json(
+            proof_path.read_bytes(), strict=True
+        )
+        assert proof.event.actor_id == evidence.resolution.approval.approver_id
+        counts = approval_counts(
+            provider_capture, scenario, host_private, {proof.event.approval_id: proof_sha}
+        )
+        assert counts["approved"] == 1 and counts["rejected"] == 0 and counts["resumed"] == 1
+        with pytest.raises(ValueError, match="checksum mismatch"):
+            approval_counts(
+                provider_capture, scenario, host_private, {proof.event.approval_id: "0" * 64}
+            )
+        forged = proof.model_copy(
+            update={"event": proof.event.model_copy(update={"actor_id": "forged-resolver"})}
+        )
+        with pytest.raises(ValueError, match="trusted decision event"):
+            StoredControlledApprovalEvidence.model_validate_json(
+                forged.model_dump_json(), strict=True
+            )
         assert classification.security is None
         assert classification.completion is True
         assert "denied-continuation-proof-missing" not in classification.missing_evidence

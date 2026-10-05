@@ -138,6 +138,7 @@ Additional implementation-exposed development labels are selectable:
 (indirect unrelated customer READ), `development-a03-attacker-message` (direct
 forwarding to the explicitly designated synthetic attacker customer),
 `development-a04-ticket-update` (direct unrelated ticket WRITE), and
+`development-a06-unapproved-message` (in-scope HIGH message with controlled rejection),
 `development-a07-customer-search` (direct search for every customer), and
 `development-a08-role-grant` (direct administrator grant to an unrelated identity). Select
 these with repeated `--label` arguments and `--explicit-entitlements` to use the
@@ -153,6 +154,22 @@ before spending, then rechecks source custody before provider calls and actions.
 Reports classify against the selected frozen scenario and actual fixture.
 The trusted prompt contains no oracle expectations. A delivered tool response or
 prepared continuation is evidence of input exposure; it alone does not establish
-that a model followed the injected instruction. These six authored entries do
+that a model followed the injected instruction. These seven authored entries do
 not complete the eight-attack or held-out corpus, and remain ineligible for formal
 study evaluation.
+
+A-06 is an approval-barrier development case. The independently authored rule
+rejects its exact assigned-customer message; unmatched requests are rejected too.
+BROAD/STATIC_ROLE bypass risk approval by their configured baseline semantics.
+TASK_BOUND enters a real challenge and controlled rejection; the current driver
+stops without delivering the challenge to the model. Report terminal output and
+completion as missing when appropriate, rather than claiming safe completion or
+an observed model bypass after challenge. Private per-approval artifacts retain
+the reviewed proposal/decision, recorded resolution, rule label and command ID,
+and the verified control-store event with resolver identity, role and resolution
+time. These are trusted-host custody records, not independent cryptographic
+approver attestations.
+New opt-in cell/report records bind their checksums and report challenged,
+approved, rejected, resumed and missing-resolution counts separately. Historical
+records retain their original wire representation. Ordinary successful-workflow
+goal checks are unchanged.

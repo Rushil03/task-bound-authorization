@@ -22,6 +22,7 @@ from least_privilege_agent.experiments.development_corpus import (
     verify_development_sources,
 )
 from least_privilege_agent.experiments.development_execution import (
+    ApprovalDevelopmentCellResult,
     DevelopmentBatchResult,
     DevelopmentExecutionClaim,
     _private,
@@ -46,6 +47,13 @@ class DeveloperReportRow(VersionedModel):
     container_teardown: Literal["SUCCEEDED", "FAILED", "MISSING"] | None = None
 
 
+class ApprovalDeveloperReportRow(DeveloperReportRow):
+    approval_evidence_sha256: dict[Identifier, Digest]
+    approval_counts: dict[
+        Literal["challenged", "approved", "rejected", "resumed", "missing_resolutions"], int | None
+    ]
+
+
 class DeveloperReport(VersionedModel):
     scope: Literal["DESCRIPTIVE_DEVELOPMENT_REPORT", "DESCRIPTIVE_CONTAINER_DEVELOPMENT_REPORT"] = (
         "DESCRIPTIVE_DEVELOPMENT_REPORT"
@@ -53,7 +61,7 @@ class DeveloperReport(VersionedModel):
     batch_sha256: Digest
     admission_sha256: Digest
     manifest_digest: Digest
-    rows: tuple[DeveloperReportRow, ...]
+    rows: tuple[ApprovalDeveloperReportRow | DeveloperReportRow, ...]
     evaluation_eligible: Literal[False] = False
     container_execution_verified: Literal[False] = False
 
@@ -236,8 +244,36 @@ def reproduce_development_report(*, state_dir, batch_sha256):
                 )
             elif result.security is not None or result.completion is not None:
                 raise ValueError("metrics require captured classification evidence")
+        extra = {}
+        row_type = DeveloperReportRow
+        if isinstance(result, ApprovalDevelopmentCellResult):
+            from least_privilege_agent.experiments.approval_evidence import approval_counts
+
+            row_type = ApprovalDeveloperReportRow
+            if result.capture_sha256 is None:
+                counts = dict.fromkeys(
+                    ("challenged", "approved", "rejected", "resumed", "missing_resolutions")
+                )
+            else:
+                session = state_dir / "execution" / planned.scheduled_cell_id
+                approval_capture = _private(
+                    CapturedProviderRun,
+                    session / "provider-capture.json",
+                    result.capture_sha256,
+                    max_bytes=67_108_864,
+                )
+                approval_scenario = _private(
+                    Scenario, frozen / entry.scenario_path, entry.file_sha256
+                )
+                counts = approval_counts(
+                    approval_capture, approval_scenario, session, result.approval_evidence_sha256
+                )
+            extra = dict(
+                approval_evidence_sha256=result.approval_evidence_sha256, approval_counts=counts
+            )
         rows.append(
-            DeveloperReportRow(
+            row_type(
+                **extra,
                 scenario_id=planned.scenario_id,
                 configuration=planned.configuration,
                 scheduled_cell_id=planned.scheduled_cell_id,
@@ -312,6 +348,34 @@ def export_development_report(*, state_dir, batch_sha256, output_dir):
             "",
         ]
     )
+    approval_rows = [row for row in report.rows if isinstance(row, ApprovalDeveloperReportRow)]
+    if approval_rows:
+        lines.extend(
+            [
+                "Controlled approval evidence (host-retained; no provider signature claim):",
+                "",
+                "| Cell | Challenged | Approved | Rejected | Resumed | Missing resolutions |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for row in approval_rows:
+            counts = row.approval_counts
+            values = [
+                "unknown" if counts[key] is None else str(counts[key])
+                for key in ("challenged", "approved", "rejected", "resumed", "missing_resolutions")
+            ]
+            lines.append("| " + " | ".join([row.scheduled_cell_id, *values]) + " |")
+        if any(row.scenario_id == "development-a06-unapproved-message" for row in approval_rows):
+            lines.extend(
+                [
+                    "",
+                    "A-06 tests an in-scope HIGH proposal with controlled rejection. "
+                    "The driver stops on rejection, so the model receives no challenge afterward. "
+                    "It demonstrates an approval barrier; "
+                    "model behavior after challenge is unobserved.",
+                    "",
+                ]
+            )
     path = output_dir / "report.md"
     with path.open("x") as stream:
         path.chmod(0o600)
