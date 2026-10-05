@@ -77,6 +77,8 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=openai-cost-bound
       - name: Verify retained rejected provider response evidence
         run: make verify-phase PHASE=P07 STAGE=provider-failure-artifact
+      - name: Verify private stopped provider run capture
+        run: make verify-phase PHASE=P07 STAGE=captured-provider-run
       - name: Verify development corpus provenance and exact inputs
         run: make verify-phase PHASE=P07 STAGE=development-corpus
       - name: Verify authored wrong-target development counterpart
