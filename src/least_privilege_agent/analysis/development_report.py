@@ -66,7 +66,7 @@ def reproduce_development_report(*, state_dir, batch_sha256):
     expected_scope = "CONTAINER_DEVELOPMENT_BATCH" if container else "LOOPBACK_DEVELOPMENT_BATCH"
     if batch.scope != expected_scope:
         raise ValueError("batch deployment differs from admission")
-    if batch.manifest_digest != digest(manifest):
+    if batch.manifest_digest != admission.frozen_manifest_digest:
         raise ValueError("batch differs from exact admitted manifest")
     frozen = state_dir / "inputs"
     verify_development_sources(frozen, manifest.corpus)
@@ -133,7 +133,8 @@ def reproduce_development_report(*, state_dir, batch_sha256):
                 ):
                     raise ValueError("recorded cleanup status differs from retained teardown")
             if (
-                claim.admission_sha256 != batch.admission_sha256
+                claim.implementation_digest != manifest.implementation_digest
+                or claim.admission_sha256 != batch.admission_sha256
                 or claim.manifest_digest != batch.manifest_digest
                 or claim.scheduled_cell_id != planned.scheduled_cell_id
                 or claim.run_id != result.run_id

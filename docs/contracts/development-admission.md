@@ -100,3 +100,18 @@ Validation combines the compact provider-free admission integration with an
 actual paid three-mode support batch and existing real-listener capture checks.
 GitHub CI is currently unavailable because account billing blocks job startup;
 local results are recorded separately from CI acceptance.
+
+New development manifests bind a checksum of the trusted host's actual installed package source,
+Python runtime identity and installed distribution versions. Admission checks it
+before and after preparation; paid execution checks it before credential loading
+and between cells. The driver checks before each provider dispatch, action and
+approval resume. A changed implementation stops later cells with
+`IMPLEMENTATION_CHANGED`; it does not grant retry permission. This detects
+ordinary source/runtime drift, not a malicious host or an atomic filesystem
+snapshot. It does not bind the container interpreter or dependency versions;
+the current container inspector compares application source, while formal P08
+image/runtime freeze remains separate. Keep an admitted checkout immutable during
+execution.
+Historical manifests without this binding remain readable for reports; fresh
+admission/execution requires a newly built manifest. Source hashes do not confer
+independent P06 acceptance or held-out study eligibility.

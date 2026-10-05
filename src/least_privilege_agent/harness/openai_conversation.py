@@ -48,6 +48,7 @@ def run_openai_conversation(
     max_turns=12,
     wall_seconds=600,
     approve: Callable[[str, Action], bool] | None = None,
+    frozen_implementation_digest: Digest | None = None,
 ):
     """Run from an existing unused intent; failures never imply resend permission.
 
@@ -75,7 +76,16 @@ def run_openai_conversation(
             inventory_digest=digest(inventory),
         )
 
+    def verify_source():
+        if frozen_implementation_digest is not None:
+            from least_privilege_agent.harness.implementation_freeze import (
+                verify_implementation,
+            )
+
+            verify_implementation(frozen_implementation_digest)
+
     for _ in range(max_turns):
+        verify_source()
         if monotonic() >= deadline:
             return result("limit")
         outcome, _proof = dispatch_openai_turn(
@@ -93,6 +103,7 @@ def run_openai_conversation(
         if outcome.result.stop_reason != "tool_calls":
             return result(outcome.result.stop_reason)
         for call in outcome.result.assistant_message.tool_calls:
+            verify_source()
             if monotonic() >= deadline:
                 return result("limit")
             command = ToolCommand(
@@ -123,6 +134,7 @@ def run_openai_conversation(
                     return result("blocked")
                 if monotonic() >= deadline:
                     return result("limit")
+                verify_source()
                 observed, reply = resume_approved_provider_tool_call(
                     control,
                     provider_ledger,

@@ -36,6 +36,7 @@ def run_openai_support_demo(
     api_credential_path: Path,
     *,
     container=False,
+    frozen_implementation_digest=None,
     label="support",
     admitted_run=None,
     prepared_state=None,
@@ -47,6 +48,13 @@ def run_openai_support_demo(
 ):
     """Retain private evidence, verify actual goals and stop listeners on every exit."""
     root = root.resolve()
+    from least_privilege_agent.harness.implementation_freeze import (
+        implementation_digest,
+        verify_implementation,
+    )
+
+    frozen_implementation_digest = frozen_implementation_digest or implementation_digest()
+    verify_implementation(frozen_implementation_digest)
     from least_privilege_agent.contracts.scenario import Scenario
     from least_privilege_agent.contracts.serialization import parse_wire
 
@@ -415,6 +423,7 @@ def run_openai_support_demo(
                 run_id,
                 intent.attempt_id,
                 settings=settings,
+                frozen_implementation_digest=frozen_implementation_digest,
                 credential_path=api_credential_path,
                 evidence_directory=host_dir,
                 cost_ledger=costs,

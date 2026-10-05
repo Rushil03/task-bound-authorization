@@ -24,6 +24,10 @@ from least_privilege_agent.experiments.schedule import (
     ScheduleSpec,
     build_schedule,
 )
+from least_privilege_agent.harness.implementation_freeze import (
+    implementation_digest,
+    verify_implementation,
+)
 from least_privilege_agent.harness.openai_adapter import OpenAISettings
 from least_privilege_agent.harness.provider_budget import ProviderBudget, ProviderBudgetLedger
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
@@ -42,6 +46,7 @@ class DevelopmentManifest(VersionedModel):
     workflow_file_sha256: Digest
     risk_file_sha256: Digest
     prompt_digests: dict[Identifier, Digest]
+    implementation_digest: Digest | None = None
     max_turns: int = Field(ge=1, le=12)
     wall_seconds: int = Field(ge=1, le=3600)
 
@@ -120,6 +125,7 @@ def build_development_manifest(root, *, labels, experiment_id, spending_integrat
             _bounded_source(root / "config/risk_policy.yaml")
         ).hexdigest(),
         prompt_digests=prompt_digests(),
+        implementation_digest=implementation_digest(),
         max_turns=8,
         wall_seconds=600,
     )
@@ -162,6 +168,7 @@ def admit_development_runs(
     )
     if manifest.prompt_digests != prompt_digests():
         raise ValueError("admission prompt declarations differ from current executable prompts")
+    verify_implementation(manifest.implementation_digest)
     cost_directory = cost_directory.absolute()
     if not (cost_directory / "provider-costs.sqlite").is_file():
         raise ValueError("admission requires the existing shared project cost ledger")
@@ -249,6 +256,7 @@ def admit_development_runs(
         raise ValueError(
             "shared budget changed during preflight; review admission before execution"
         )
+    verify_implementation(manifest.implementation_digest)
     report = DevelopmentAdmission(
         deployment="CONTAINER" if container else "LOOPBACK",
         manifest_sha256=manifest_sha256,

@@ -44,3 +44,8 @@ cleanup retain their UNSTARTED reasons. Historical teardown evidence without an
 actual resource-removal check remains MISSING, even if Compose returned zero.
 Historical boundary records without the newer inspection flags do not establish
 those checks; explicitly false flags are always rejected.
+
+For newly frozen batches, execution claims must bind the manifest's implementation
+digest. Reporting uses the exact retained manifest bytes/checksum, preserving
+historical manifests whose decoded models now have additional optional fields;
+it never adds a new source freeze to old evidence.
