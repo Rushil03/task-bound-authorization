@@ -64,3 +64,87 @@ make verify-all-offline
 The cumulative command validates the dependency graph, executes each required component once, and then runs the full technical isolation gate. The container probe creates a fresh private temporary state directory, newly generated keys, empty databases, and a unique Compose project. It activates the authored synthetic task through the controller, runs authenticated positive actions and bypass/restart/redaction checks, and tears down containers/volumes even on failure. Each subsequent invocation resets by provisioning new state; no earlier database or token is reused. Fixed subnet collisions fail and must be resolved before rerunning. Only the sanitized report is retained in `artifacts/container/stack-probe.json`; the phase records hash-bind that report and all transitive prerequisite evidence to source dependencies.
 
 P06/full rejects a dirty checkout, unavailable current container evidence, invalid report shape, missing required proof fields, checksum changes, and stale dependency evidence. Its six registered cases reuse the existing configuration, live service, readiness, and locked-runtime checks together with the actual Docker report, rather than creating duplicate Docker suites. Inspect `artifacts/verification/<commit>/P06/*/gate.json` for `stage: full`, `status: PASS`, all six case counts, and prerequisite/artifact hashes. Keep the exact commit, image ID, commands, gate paths/checksums, and independent developer review in the delivery record. The CLEAN-CHECKOUT import case verifies the pinned runtime/dependency imports; the clean-source check and actual deployed report provide the automated technical proof. The Docker probe compares every installed package file to checkout source, verifies installed distribution versions against the lock and Python patch, and requires all six inspected containers to use the recorded image ID. A compatible stale runtime tag cannot pass. Full P06 remains IN_PROGRESS until that developer reproduces this procedure; P07 model calls remain blocked by that acceptance and funded settings.
+
+## Directed provider developer workflow
+
+The support demo's `--container` mode keeps OpenAI credentials, budget/provider
+ledgers and orchestration on the trusted host. Tool actions use the installed
+harness worker inside the actual restricted agent container; controller and
+approver requests use their separately credentialed real listeners through
+trusted service execution. The agent receives only its read-only transport,
+projection and harness configuration mounts. In this mode it joins only
+`agent_data`; it has no provider egress, control network, signing key or database
+mount. Before any provider dispatch, inspection checks actual mounts, user,
+read-only filesystem, capabilities, security options, networks and every
+installed package source hash against the current host package.
+
+Build the current runtime image, then use the same existing private project
+spending ledger and owned 0600 credential file as the loopback demo:
+
+```sh
+docker build --target runtime -t lpa-runtime .
+uv run --locked python -m least_privilege_agent.experiments.openai_support_demo \
+  --root . --cost-directory "$EXISTING_PRIVATE_COST_DIRECTORY" \
+  --credential "$PRIVATE_OPENAI_ENV_FILE" --container
+```
+
+No key belongs in Compose environment, mounts or CI secrets. Each invocation
+provisions fresh run/trial identities and a unique Compose project. Initial and
+final business snapshots remain private. After stopping the run, the driver
+retains the provider capture and developer classification before teardown,
+including unresolved claims on failure. Teardown exit evidence is private;
+a failed teardown prevents successful command completion. Fixed subnet
+collisions require operator resolution before dispatch; concurrency uses separate
+worktrees/namespaces and one spending integrator, not independent budget ledgers.
+
+The automated container probe uses these production control transports and
+boundary inspection with actual services and an authorized tool workflow, without
+provider credentials. That check is required in CI. The local host used for this
+change has no Docker executable; declaration checks and missing-Docker rejection
+are local evidence only. A paid container-backed conversation must actually run
+before it can be accepted; neither a loopback success nor CI's provider-free
+probe satisfies that requirement or the owner's independent P06 rebuild.
+
+## Local Colima runtime selection
+
+For macOS development without Docker Desktop, a dedicated Colima profile can
+run the real Docker topology. This project was exercised with a named
+`least-privilege-agent` profile; it does not change the active Docker context.
+See the [Colima installation/runtime documentation](https://github.com/abiosoft/colima).
+
+```sh
+brew install colima docker docker-compose docker-buildx
+colima start least-privilege-agent --activate=false --ssh-config=false \
+  --cpu 2 --memory 4 --disk 15 --mount "$PWD:w"
+export DOCKER_HOST="unix://$HOME/.colima/least-privilege-agent/docker.sock"
+```
+
+Use a private Docker configuration with `cliPluginsExtraDirs` pointing to the
+Homebrew Docker plugin directory, and select it through `DOCKER_CONFIG`. Preserve
+existing Docker configuration instead of overwriting it. When running the
+container probe, set `TMPDIR` to a private directory under the mounted checkout;
+otherwise its temporary bind-mount sources are outside the VM's shared tree.
+
+The trusted host copies Docker host/context/config selection into explicit
+client arguments before launching a supervised worker. The worker continues to
+receive a sanitized environment; provider credentials are never propagated.
+Boundary inspection uses the same selected daemon as Compose and the worker.
+Do not change the selected daemon while a run is in progress. Stop the dedicated
+VM with `colima stop least-privilege-agent` after all project containers stop.
+
+Live developer workflows are selected with `--label` on
+`least_privilege_agent.experiments.openai_support_demo`; despite its historical
+module name, it supports all eight exposed scenarios. The standalone demonstration uses TASK_BOUND. `pilot --preflight --container`
+prepares three-mode container admissions; the checksum-bound execution command
+then consumes those exact stores and identities. It does not replace them with
+a newly provisioned run.
+
+The pre-dispatch inspector verifies the daemon's actual `Internal` flag for
+each attached network and rejects unexpected, duplicate or non-bind mounts.
+Run `uv run --locked python tests/deployment/verify_container_boundary_failures.py`
+against the selected daemon to exercise real external-network and unexpected
+volume rejection without provider calls. Both fault topologies are removed
+afterward; the host temporary directory must be mounted into the VM.
+Compose can return zero while a network remains in use. Paid execution therefore
+also checks project-labelled containers, networks and volumes after teardown,
+and stops the batch if removal fails or cannot be established.

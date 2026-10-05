@@ -1,0 +1,102 @@
+# Provider-free development admission
+
+The development manifest binds exposed scenario/fixture provenance, policy input
+file hashes, a reproducible three-mode schedule, frozen OpenAI settings, the
+existing project's immutable budget, turn/wall limits and one spending
+integrator. It always has `DEVELOPMENT_ONLY` scope and one repetition. It cannot
+make exposed development scenarios eligible for held-out evaluation.
+
+Create a new private manifest from the existing owned 0600 budget declaration:
+
+```sh
+uv run --locked python -m least_privilege_agent.experiments.development_admission \
+  --root . --budget "$PRIVATE_BUDGET_FILE" --budget-sha256 "$BUDGET_SHA256" \
+  --label support --experiment-id support-development-preflight \
+  --spending-integrator "$INTEGRATOR_ID" --output "$NEW_PRIVATE_MANIFEST"
+```
+
+The integrator is an operator-supplied coordination identity, not authentication
+or proof of approval. Manifest creation has no provider credentials or calls.
+The returned checksum is required for preflight:
+
+```sh
+uv run --locked python -m least_privilege_agent.cli pilot --preflight \
+  --root . --manifest "$NEW_PRIVATE_MANIFEST" --manifest-sha256 "$MANIFEST_SHA256" \
+  --cost-directory "$EXISTING_PRIVATE_COST_DIRECTORY" --state-dir "$NEW_PRIVATE_ADMISSION"
+```
+
+Add `--container` to preflight to prepare container-backed identities and stores
+instead of loopback listeners. No container or provider starts during preflight.
+The deployment declaration is bound by the resulting admission checksum; paid
+execution consumes it without a second deployment-selection option. Container
+execution requires a current runtime image and explicitly selected Docker daemon.
+
+Preflight refuses changed hashes, a missing/replacement budget, unresolved cost
+holds, reused state directories and a schedule whose summed worst-case trial
+caps exceed remaining budget. It copies exact bounded regular input files into
+one new private namespace, provisions fresh identities and actual service
+configurations for each scheduled mode, and runs the existing deterministic
+workflow in separate isolated stores. This exercises actual authorization and
+business behavior without a model or container security claim. The shared ledger
+must remain unchanged; concurrent spending requires review and fresh admission.
+A failed preflight retains its partial namespace for diagnosis and cannot be
+resumed by silently overwriting it.
+
+The private report records the complete admitted population, exact manifest and
+budget snapshot digests, distinct run/trial identities and policy hashes plus the actual seeded business snapshot digest.
+Every provider trial remains explicitly `UNSTARTED`, with reason
+`PROVIDER_FREE_PREFLIGHT`; deterministic feasibility is a separate field. No
+trial outcome, invoice, provider result, container execution or independent
+rebuild is invented. The summed cap check is a planning bound, not a batch
+reservation: the executable provider runner must reserve each actual call in the
+same ledger, recheck lifecycle/settings/provenance and stop with visible unstarted
+cells when necessary. Separate local files cannot enforce a cross-host ceiling.
+
+Consume the admission with the same private shared ledger and an owned 0600
+credential file (the credential is never copied into the admission):
+
+```sh
+uv run --locked python -m least_privilege_agent.cli pilot \
+  --admission-sha256 "$ADMISSION_SHA256" --state-dir "$NEW_PRIVATE_ADMISSION" \
+  --cost-directory "$EXISTING_PRIVATE_COST_DIRECTORY" --credential "$PRIVATE_ENV_FILE"
+```
+
+This executes the eight registered development scenarios in all three modes
+over real loopback services or the admitted restricted container worker. Scenario instructions are separately authored in
+`development_prompts.py`; their digests are frozen in the manifest and checked
+again before execution. Oracle expected outputs never enter the model prompt.
+Unsupported future workflows remain explicitly UNSTARTED.
+The executor consumes the exact admitted run/trial identities, checks the seeded
+business snapshot and absence of prior business attempts, and binds the prompt
+before dispatch. It uses separate actual controller/approver credentials and
+per-call reservations in the same project ledger. Each attempted cell retains
+initial/final state, conversation and stopped capture/classification when
+available. The full-state goal check preserves unrelated records/messages/payments;
+read-only workflows require unchanged state and their observed output predicates.
+Failed cells remain visible, with sanitized exception type and no
+credential or exception text. Immutable per-cell result records precede the
+aggregate result; an interrupted batch retains its claims and completed cells.
+The exclusive execution directory forbids rerunning that admission, including
+when the first attempt fails. Do not delete markers to retry.
+
+Every retained classification is recomputed from the checksum-bound capture and
+frozen scenario before publication. Missing evidence produces INDETERMINATE;
+budget stops or unsupported workflows produce UNSTARTED. These are developer
+outcomes, never invoice or held-out evaluation claims. Container runs additionally
+retain checksum-bound pre-dispatch boundary inspection and teardown artifacts;
+A failed or missing teardown stops later cells with an explicit UNSTARTED reason.
+Known classification results remain visible alongside cleanup failure; do not
+retry the admission or delete its retained claims. Boundary inspection checks
+Docker's actual internal-network flag and every mounted volume. Cleanup requires
+actual absence of project containers, networks and volumes after Compose down;
+a zero exit code alone is insufficient. Formal container/rebuild acceptance
+remains a separate requirement.
+Pilot/study admission still requires accepted P06 rebuild/isolation evidence,
+independent scenario provenance and declared funding/freeze criteria. Legacy
+admissions lacking the seeded snapshot digest must be retained as historical
+evidence; create a fresh admission instead of upgrading them in place.
+
+Validation combines the compact provider-free admission integration with an
+actual paid three-mode support batch and existing real-listener capture checks.
+GitHub CI is currently unavailable because account billing blocks job startup;
+local results are recorded separately from CI acceptance.

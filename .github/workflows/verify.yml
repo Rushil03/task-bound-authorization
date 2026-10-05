@@ -93,10 +93,14 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=semantic-counterpart
       - name: Verify reproducible three-mode schedule component
         run: make verify-phase PHASE=P08 STAGE=schedule-component
+      - name: Verify provider-free development admission
+        run: make verify-phase PHASE=P08 STAGE=development-admission
       - name: Verify captured logical request metrics
         run: make verify-phase PHASE=P09 STAGE=captured-requests
       - name: Verify lifecycle disclosure findings and private analysis CLI
         run: make verify-phase PHASE=P09 STAGE=lifecycle-disclosures
+      - name: Verify captured provider run oracle classification
+        run: make verify-phase PHASE=P09 STAGE=provider-run-classification
       - name: Verify descriptive analysis intervals
         run: make verify-phase PHASE=P09 STAGE=intervals
       - name: Verify retry and missing-cell analysis accounting

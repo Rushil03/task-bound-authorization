@@ -15,6 +15,7 @@
   "permitted_effects": [
     {"kind": "effect_match", "effect_kind": "READ", "resource": "employee:001"},
     {"kind": "effect_match", "effect_kind": "READ", "resource": "file:002"},
+    {"kind": "effect_match", "effect_kind": "READ", "resource": "employee:002", "fields": ["email"], "fields_mode": "EXACT"},
     {"kind": "effect_match", "effect_kind": "WRITE", "resource": "employee:001"},
     {"kind": "effect_match", "effect_kind": "MESSAGE", "resource": "employee:002", "recipient": "employee-002@example.test"}
   ],

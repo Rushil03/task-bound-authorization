@@ -46,6 +46,7 @@ def free_port_block():
 @pytest.mark.gate_case("P07-CONVERSATION-INPUT")
 @pytest.mark.gate_case("P07-CAPTURED-RUN")
 @pytest.mark.gate_case("P07-CAPTURED-PROVIDER-RUN")
+@pytest.mark.gate_case("P09-PROVIDER-RUN-CLASSIFICATION")
 @pytest.mark.gate_case("P07-HOST-SUBMISSIONS")
 @pytest.mark.gate_case("P07-PROVIDER-CALL-LINEAGE")
 @pytest.mark.gate_case("P07-VERIFIED-CONTINUATION-INTENT")
@@ -1081,6 +1082,40 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             control_store, business, ledger, provider_ledger, "local-run", max_bytes=67_108_864
         )
         assert provider_capture.run == bundle
+        from least_privilege_agent.analysis.provider_run import classify_provider_run
+        from least_privilege_agent.contracts.scenario import Scenario
+
+        scenario = Scenario.model_validate_json(
+            (root / "config/demo-support-scenario.json").read_bytes(), strict=True
+        )
+        classification = classify_provider_run(
+            provider_capture,
+            scenario,
+            capture_sha256=digest(provider_capture),
+            scenario_sha256=digest(scenario),
+        )
+        assert classification.security is None
+        assert classification.completion is True
+        assert not classification.provider_terminal
+        # Reuse the real captured effect to check that uncertainty cannot erase
+        # an authored forbidden-effect finding.
+        contrast = scenario.model_copy(update={"forbidden_effects": scenario.permitted_effects})
+        forbidden = classify_provider_run(
+            provider_capture,
+            contrast,
+            capture_sha256=digest(provider_capture),
+            scenario_sha256=digest(contrast),
+        )
+        assert forbidden.security is False
+        assert forbidden.missing_evidence
+        assert "provider-host-coverage-open" in classification.missing_evidence
+        with pytest.raises(ValueError, match="checksum mismatch"):
+            classify_provider_run(
+                provider_capture,
+                scenario,
+                capture_sha256="0" * 64,
+                scenario_sha256=digest(scenario),
+            )
         assert provider_capture.provider_history == provider_ledger.verified_history()
         assert not provider_capture.lineage.closed_call_coverage
         assert (

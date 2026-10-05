@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 import secrets
-import shutil
 import subprocess
 import tempfile
 import time
@@ -15,6 +14,7 @@ from pathlib import Path
 import jwt
 
 from least_privilege_agent.deployment.container import provision_container
+from least_privilege_agent.deployment.docker_cli import docker_client_argv
 from least_privilege_agent.gateway.approval_state import current_approval_in
 from least_privilege_agent.gateway.recovery_state import lookup_state_in
 from least_privilege_agent.harness.effects_inventory import collect_effects_inventory
@@ -99,9 +99,9 @@ def verify(root: Path, output: Path):
 
     with tempfile.TemporaryDirectory(prefix="lpa-container-probe-") as directory:
         state = Path(directory) / "stack"
-        manifest = provision_container(root, state)
+        manifest = provision_container(root, state, agent_provider_egress=False)
         compose = [
-            "docker",
+            *docker_client_argv(),
             "compose",
             "--profile",
             "diagnostic",
@@ -160,7 +160,6 @@ def verify(root: Path, output: Path):
             assert boundary["Config"]["Cmd"][0] == "harness-worker"
             assert set(boundary["NetworkSettings"]["Networks"]) == {
                 project + "_agent_data",
-                project + "_provider",
             }
             for container in inspected:
                 assert container["Image"] == evidence["runtime_image_id"]
@@ -213,11 +212,46 @@ def verify(root: Path, output: Path):
                 assert locked.get(normalized) == version
             assert not {"pytest", "ruff"}.intersection(runtime["distributions"])
             evidence["runtime_source"] = "installed-package-and-lock-verified"
-            credential = probe(
-                "control",
-                "controller",
-                {"token": token("controller", "lpa-controller", "local-controller")},
+            from least_privilege_agent.deployment.container_boundary import inspect_agent_boundary
+            from least_privilege_agent.deployment.control_transport import ContainerControlClient
+
+            evidence["provider_driver_agent_boundary"] = inspect_agent_boundary(compose, manifest)
+            control_client = ContainerControlClient(compose, "controller")
+            controller_headers = {
+                "Authorization": "Bearer "
+                + token("controller", "lpa-controller", "local-controller")
+            }
+            created = control_client.post(
+                "/v1/control/tasks",
+                headers=controller_headers,
+                json={
+                    "schema_version": 1,
+                    "command_id": "container-create",
+                    "workflow_id": "support_resolution",
+                    "source_request": "ticket:support-001",
+                },
             )
+            assert created.status_code == 201
+            task_id = created.json()["task_id"]
+            activated = control_client.post(
+                f"/v1/control/tasks/{task_id}/transition",
+                headers=controller_headers,
+                json={
+                    "command_id": "container-activate",
+                    "task_id": task_id,
+                    "target": "ACTIVE",
+                    "expected_revision": 0,
+                    "expected_epoch": 0,
+                },
+            )
+            assert activated.status_code == 200
+            issued = control_client.post(
+                "/v1/control/credentials/task",
+                headers=controller_headers,
+                json={"schema_version": 1, "task_id": task_id},
+            )
+            assert issued.status_code == 200
+            credential = issued.json() | {"task_id": task_id}
             agent = credential["token"]
             secret_material.add(agent)
             (state / "agent.token").write_text(agent)
@@ -243,21 +277,24 @@ def verify(root: Path, output: Path):
                     evidence.update(
                         probe("agent_data", "bypass", payload | {"approval_id": approval})
                     )
-                    resolved = probe(
-                        "control",
-                        "approve",
-                        {
-                            "token": token(
-                                "approver",
-                                "lpa-approver",
-                                "local-reviewer",
-                                role="support_supervisor",
-                            ),
-                            "approval_id": approval,
-                            "action": request["action"],
-                        },
+                    from least_privilege_agent.contracts.scenario import Scenario
+                    from least_privilege_agent.experiments.controlled_approval import (
+                        resolve_controlled_approval,
                     )
-                    assert resolved["status"] == "APPROVED"
+
+                    scenario = Scenario.model_validate_json(
+                        (root / "config/demo-support-scenario.json").read_bytes(), strict=True
+                    )
+                    resolved = resolve_controlled_approval(
+                        scenario,
+                        ContainerControlClient(compose, "approver"),
+                        approval_id=approval,
+                        approver_token=token(
+                            "approver", "lpa-approver", "local-reviewer", role="support_supervisor"
+                        ),
+                        command_id="container-approve",
+                    )
+                    assert resolved.approval.status == "APPROVED"
                     approvals += 1
                     result = probe("agent_data", "action", payload)
                 assert result["code"] == 200
@@ -390,7 +427,7 @@ def verify(root: Path, output: Path):
             ledger = HostLedger(host_private)
             control_store = ControlStore(state / "control/control.sqlite")
             worker = [
-                shutil.which("docker"),
+                *docker_client_argv(),
                 "exec",
                 "-i",
                 agent_container,
@@ -476,7 +513,7 @@ def verify(root: Path, output: Path):
                 status="PASS",
                 service_containers=5,
                 diagnostic_agent_containers=1,
-                agent_network_boundary="agent-data-plus-provider",
+                agent_network_boundary="agent-data-only-host-provider-orchestration",
                 harness_runtime="production-gateway-executor",
                 projected_model_input="verified-common-catalog-and-no-credentials",
                 actions=3,

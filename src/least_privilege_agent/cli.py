@@ -26,6 +26,12 @@ def main():
         ),
     )
     parser.add_argument("--manifest")
+    parser.add_argument("--manifest-sha256")
+    parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--container", action="store_true")
+    parser.add_argument("--admission-sha256")
+    parser.add_argument("--credential", type=Path)
+    parser.add_argument("--cost-directory", type=Path)
     parser.add_argument("--config")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--state-dir", type=Path)
@@ -39,6 +45,106 @@ def main():
         "--component", choices=("agent", "gateway", "tools", "controller", "approver")
     )
     args = parser.parse_args()
+    if (
+        args.container
+        or args.preflight
+        or args.manifest_sha256
+        or args.cost_directory
+        or args.admission_sha256
+        or args.credential
+    ) and args.command != "pilot":
+        parser.error("development admission options are only supported by pilot")
+    if args.command == "pilot" and args.admission_sha256:
+        if (
+            args.container
+            or args.preflight
+            or args.manifest
+            or args.manifest_sha256
+            or not args.cost_directory
+            or not args.state_dir
+            or not args.credential
+            or args.config
+            or args.component
+            or args.scenario
+            or args.source
+            or args.mode != "TASK_BOUND"
+            or args.base_port != 8080
+        ):
+            parser.error(
+                "development execution requires admission checksum, state, "
+                "shared cost directory and credential"
+            )
+        from .experiments.development_execution import execute_development_admission
+
+        try:
+            report, checksum = execute_development_admission(
+                state_dir=args.state_dir.absolute(),
+                admission_sha256=args.admission_sha256,
+                cost_directory=args.cost_directory.absolute(),
+                credential_path=args.credential.absolute(),
+            )
+        except OSError, ValueError, RuntimeError, sqlite3.Error:
+            parser.exit(
+                1, "development execution unavailable; retain claims and reconcile private state\n"
+            )
+        print(
+            json.dumps(
+                {
+                    "sha256": checksum,
+                    "classified": sum(c.status == "CLASSIFIED" for c in report.cells),
+                    "indeterminate": sum(c.status == "INDETERMINATE" for c in report.cells),
+                    "unstarted": sum(c.status == "UNSTARTED" for c in report.cells),
+                    "evaluation_eligible": False,
+                }
+            )
+        )
+        return
+    if args.command == "pilot" and args.preflight:
+        if (
+            args.credential
+            or not args.manifest
+            or not args.manifest_sha256
+            or not args.cost_directory
+            or not args.state_dir
+            or args.config
+            or args.component
+            or args.scenario
+            or args.source
+            or args.mode != "TASK_BOUND"
+            or args.base_port != 8080
+        ):
+            parser.error(
+                "pilot --preflight requires manifest/checksum, existing cost directory "
+                "and new state directory"
+            )
+        from .experiments.development_admission import admit_development_runs
+
+        try:
+            report, checksum = admit_development_runs(
+                root=args.root.resolve(),
+                manifest_path=Path(args.manifest),
+                manifest_sha256=args.manifest_sha256,
+                cost_directory=args.cost_directory,
+                state_dir=args.state_dir.absolute(),
+                container=args.container,
+            )
+        except OSError, ValueError, RuntimeError, sqlite3.Error:
+            parser.exit(
+                1,
+                "development admission failed; inspect input hashes, shared budget "
+                "and retained state\n",
+            )
+        print(
+            json.dumps(
+                {
+                    "sha256": checksum,
+                    "admitted_cells": len(report.cells),
+                    "provider_calls": 0,
+                    "provider_trials_unstarted": len(report.cells),
+                }
+            )
+        )
+        return
     if args.base_port != 8080 and args.command != "provision-local":
         parser.error("--base-port is only supported by provision-local")
     if args.command in {"harness-action", "harness-worker"}:
