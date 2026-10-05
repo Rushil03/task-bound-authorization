@@ -1,0 +1,75 @@
+"""Inspect an actual restricted agent container before provider dispatch."""
+
+import hashlib
+import json
+import os
+import subprocess
+from pathlib import Path
+
+import least_privilege_agent
+
+
+def inspect_agent_boundary(compose_argv, manifest):
+    def command(argv, *, payload=None):
+        result = subprocess.run(argv, input=payload, capture_output=True, timeout=30, check=False)
+        if result.returncode or len(result.stdout) > 4 * 1024 * 1024:
+            raise RuntimeError("container boundary inspection unavailable")
+        return result.stdout
+
+    identity = command([*compose_argv, "ps", "--quiet", "agent-origin"]).decode().strip()
+    if not identity or "\n" in identity:
+        raise ValueError("one running agent container required")
+    inspected = json.loads(command([compose_argv[0], "inspect", identity]))
+    if len(inspected) != 1:
+        raise ValueError("ambiguous agent inspection")
+    actual = inspected[0]
+    host = actual["HostConfig"]
+    mounts = {item["Destination"]: item for item in actual["Mounts"] if item["Type"] == "bind"}
+    expected = {
+        "/transport/agent.token": Path(manifest["compose_path"]).parent / "agent.token",
+        "/runtime/harness.json": Path(manifest["configs"]["agent-origin"]),
+        "/projection/input.json": Path(manifest["compose_path"]).parent / "projected-input.json",
+    }
+    labels = actual["Config"]["Labels"]
+    project = labels["com.docker.compose.project"]
+    if (
+        set(mounts) != set(expected)
+        or any(item["RW"] for item in mounts.values())
+        or any(
+            Path(mounts[target]["Source"]).resolve() != source.resolve()
+            for target, source in expected.items()
+        )
+        or set(actual["NetworkSettings"]["Networks"])
+        != {project + "_" + role for role in manifest["agent_network_roles"]}
+        or actual["Config"]["User"] != f"{os.getuid()}:{os.getgid()}"
+        or not host["ReadonlyRootfs"]
+        or "ALL" not in host["CapDrop"]
+        or "no-new-privileges:true" not in host["SecurityOpt"]
+        or host["PortBindings"]
+        or actual["Config"]["Cmd"][0] != "harness-worker"
+    ):
+        raise ValueError("actual agent boundary differs from restricted topology")
+    package = Path(least_privilege_agent.__file__).parent
+    expected_sources = {
+        str(p.relative_to(package)): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in package.rglob("*.py")
+    }
+    script = (
+        "import hashlib,json;from pathlib import Path;import least_privilege_agent;"
+        "p=Path(least_privilege_agent.__file__).parent;"
+        "print(json.dumps({str(f.relative_to(p)):hashlib.sha256(f.read_bytes()).hexdigest() "
+        "for f in p.rglob('*.py')}))"
+    )
+    actual_sources = json.loads(
+        command([*compose_argv, "exec", "-T", "agent-origin", "/opt/venv/bin/python", "-c", script])
+    )
+    if actual_sources != expected_sources:
+        raise ValueError("rebuild runtime image from the current package before provider dispatch")
+    return {
+        "container_id": identity,
+        "image_id": actual["Image"],
+        "read_only_mount_targets": sorted(mounts),
+        "package_source_verified": True,
+        "network_roles": manifest["agent_network_roles"],
+        "trusted_control_mounted": False,
+    }

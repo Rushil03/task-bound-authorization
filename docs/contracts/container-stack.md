@@ -64,3 +64,43 @@ make verify-all-offline
 The cumulative command validates the dependency graph, executes each required component once, and then runs the full technical isolation gate. The container probe creates a fresh private temporary state directory, newly generated keys, empty databases, and a unique Compose project. It activates the authored synthetic task through the controller, runs authenticated positive actions and bypass/restart/redaction checks, and tears down containers/volumes even on failure. Each subsequent invocation resets by provisioning new state; no earlier database or token is reused. Fixed subnet collisions fail and must be resolved before rerunning. Only the sanitized report is retained in `artifacts/container/stack-probe.json`; the phase records hash-bind that report and all transitive prerequisite evidence to source dependencies.
 
 P06/full rejects a dirty checkout, unavailable current container evidence, invalid report shape, missing required proof fields, checksum changes, and stale dependency evidence. Its six registered cases reuse the existing configuration, live service, readiness, and locked-runtime checks together with the actual Docker report, rather than creating duplicate Docker suites. Inspect `artifacts/verification/<commit>/P06/*/gate.json` for `stage: full`, `status: PASS`, all six case counts, and prerequisite/artifact hashes. Keep the exact commit, image ID, commands, gate paths/checksums, and independent developer review in the delivery record. The CLEAN-CHECKOUT import case verifies the pinned runtime/dependency imports; the clean-source check and actual deployed report provide the automated technical proof. The Docker probe compares every installed package file to checkout source, verifies installed distribution versions against the lock and Python patch, and requires all six inspected containers to use the recorded image ID. A compatible stale runtime tag cannot pass. Full P06 remains IN_PROGRESS until that developer reproduces this procedure; P07 model calls remain blocked by that acceptance and funded settings.
+
+## Directed provider developer workflow
+
+The support demo's `--container` mode keeps OpenAI credentials, budget/provider
+ledgers and orchestration on the trusted host. Tool actions use the installed
+harness worker inside the actual restricted agent container; controller and
+approver requests use their separately credentialed real listeners through
+trusted service execution. The agent receives only its read-only transport,
+projection and harness configuration mounts. In this mode it joins only
+`agent_data`; it has no provider egress, control network, signing key or database
+mount. Before any provider dispatch, inspection checks actual mounts, user,
+read-only filesystem, capabilities, security options, networks and every
+installed package source hash against the current host package.
+
+Build the current runtime image, then use the same existing private project
+spending ledger and owned 0600 credential file as the loopback demo:
+
+```sh
+docker build --target runtime -t lpa-runtime .
+uv run --locked python -m least_privilege_agent.experiments.openai_support_demo \
+  --root . --cost-directory "$EXISTING_PRIVATE_COST_DIRECTORY" \
+  --credential "$PRIVATE_OPENAI_ENV_FILE" --container
+```
+
+No key belongs in Compose environment, mounts or CI secrets. Each invocation
+provisions fresh run/trial identities and a unique Compose project. Initial and
+final business snapshots remain private. After stopping the run, the driver
+retains the provider capture and developer classification before teardown,
+including unresolved claims on failure. Teardown exit evidence is private;
+a failed teardown prevents successful command completion. Fixed subnet
+collisions require operator resolution before dispatch; concurrency uses separate
+worktrees/namespaces and one spending integrator, not independent budget ledgers.
+
+The automated container probe uses these production control transports and
+boundary inspection with actual services and an authorized tool workflow, without
+provider credentials. That check is required in CI. The local host used for this
+change has no Docker executable; declaration checks and missing-Docker rejection
+are local evidence only. A paid container-backed conversation must actually run
+before it can be accepted; neither a loopback success nor CI's provider-free
+probe satisfies that requirement or the owner's independent P06 rebuild.

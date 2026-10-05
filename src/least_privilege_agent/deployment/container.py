@@ -9,11 +9,18 @@ from least_privilege_agent.contracts.serialization import canonical_bytes, decod
 from least_privilege_agent.deployment.local import provision_local
 
 
-def provision_container(root: Path, state_dir: Path) -> dict:
+def provision_container(
+    root: Path,
+    state_dir: Path,
+    *,
+    run_id="local-run",
+    trial_attempt_id="local-attempt",
+    agent_provider_egress=True,
+) -> dict:
     """Prepare trusted services; the provider-neutral harness has no provider adapter."""
     if os.getuid() == 0:
         raise ValueError("container provisioning requires a non-root operator")
-    manifest = provision_local(root, state_dir)
+    manifest = provision_local(root, state_dir, run_id=run_id, trial_attempt_id=trial_attempt_id)
     state_dir = Path(manifest["configs"]["tools"]).parent
     for name, database in (("business", "business.sqlite"), ("control", "control.sqlite")):
         directory = state_dir / name
@@ -181,7 +188,7 @@ def provision_container(root: Path, state_dir: Path) -> dict:
                 (harness_paths["projected-input.json"], "/projection/input.json"),
             )
         ],
-        "networks": {"agent_data": {}, "provider": {}},
+        "networks": {"agent_data": {}, **({"provider": {}} if agent_provider_egress else {})},
     }
     compose = {
         "services": services,
@@ -206,6 +213,7 @@ def provision_container(root: Path, state_dir: Path) -> dict:
         "boundary": "synthetic services and provider-neutral harness; no provider adapter",
         "configs": container_configs,
         "compose_path": str(compose_path),
+        "agent_network_roles": list(services["agent-origin"]["networks"]),
     }
     for path in manifest["configs"].values():
         Path(path).unlink()
