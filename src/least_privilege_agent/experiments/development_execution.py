@@ -48,6 +48,7 @@ class DevelopmentExecutionClaim(VersionedModel):
     budget_snapshot_digest: Digest
     claimed_at: int
     implementation_digest: Digest | None = None
+    runtime_image_digest: Digest | None = None
 
 
 class DevelopmentCellResult(VersionedModel):
@@ -198,6 +199,8 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             raise ValueError("admitted policy inputs changed")
     container = admission.deployment == "CONTAINER"
     if container:
+        if admission.runtime_image_digest is None:
+            raise ValueError("paid container admission requires a frozen runtime image")
         from least_privilege_agent.deployment.docker_cli import docker_client_argv
 
         docker_client_argv()
@@ -218,6 +221,12 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
     if costs.snapshot().unresolved_attempt_ids:
         raise ValueError("reconcile pending cost holds before execution")
     for planned, admitted in zip(scheduled, admission.cells, strict=True):
+        if container:
+            import json
+
+            topology = json.loads(_bounded_source(state_dir / admitted.run_id / "stack.json"))
+            if topology.get("runtime_image_digest") != admission.runtime_image_digest:
+                raise ValueError("prepared topology differs from admitted runtime image")
         if planned.configuration != admitted.configuration:
             raise ValueError("admitted treatment differs from schedule")
         _validate_unused_run(state_dir, planned, admitted, manifest, container=container)
@@ -264,9 +273,18 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             )
             continue
         stack = state_dir / admitted.run_id
+        if container:
+            import json
+
+            topology = json.loads(_bounded_source(stack / "stack.json"))
+            if topology.get("runtime_image_digest") != admission.runtime_image_digest:
+                stop_reason = "RUNTIME_IMAGE_CHANGED"
+                retain(DevelopmentCellResult(**identity, status="UNSTARTED", reason=stop_reason))
+                continue
         run = _validate_unused_run(state_dir, planned, admitted, manifest, container=container)
         claim = DevelopmentExecutionClaim(
             implementation_digest=manifest.implementation_digest,
+            runtime_image_digest=admission.runtime_image_digest,
             admission_sha256=admission_sha256,
             manifest_digest=digest(manifest),
             **identity,
@@ -294,6 +312,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
                 label=entry.label,
                 container=container,
                 frozen_implementation_digest=manifest.implementation_digest,
+                frozen_runtime_image_digest=admission.runtime_image_digest,
                 admitted_run=run,
                 prepared_state=stack,
                 settings=manifest.settings,
@@ -353,7 +372,9 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
                     value = _private(dict, path, checksum)
                     if filename == "container-boundary.json":
                         if (
-                            value.get("network_roles") != ["agent_data"]
+                            value.get("image_id") != "sha256:" + admission.runtime_image_digest
+                            or value.get("service_images_verified") is not True
+                            or value.get("network_roles") != ["agent_data"]
                             or value.get("trusted_control_mounted") is not False
                             or value.get("package_source_verified") is not True
                             or value.get("network_isolation_verified") is not True

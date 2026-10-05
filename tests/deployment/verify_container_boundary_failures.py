@@ -23,6 +23,7 @@ def verify(root):
         ("external-agent-network", "network isolation"),
         ("unexpected-volume", "mount type"),
         ("retained-network", "cleanup"),
+        ("image-binding-changed", "frozen runtime image"),
     ):
         with tempfile.TemporaryDirectory(prefix="lpa-boundary-fault-") as directory:
             project = "lpa-fault-" + secrets.token_hex(8)
@@ -96,7 +97,13 @@ def verify(root):
                     results.append({"fault": fault, "status": "REJECTED", "provider_calls": 0})
                     continue
                 try:
-                    inspect_agent_boundary(compose, manifest)
+                    inspect_agent_boundary(
+                        compose,
+                        manifest,
+                        expected_runtime_image_digest=(
+                            "0" * 64 if fault == "image-binding-changed" else None
+                        ),
+                    )
                 except ValueError as error:
                     if expected not in str(error):
                         raise

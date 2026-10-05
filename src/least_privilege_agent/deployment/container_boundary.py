@@ -9,13 +9,18 @@ from pathlib import Path
 import least_privilege_agent
 
 
-def inspect_agent_boundary(compose_argv, manifest):
+def inspect_agent_boundary(compose_argv, manifest, *, expected_runtime_image_digest=None):
     def command(argv, *, payload=None):
         result = subprocess.run(argv, input=payload, capture_output=True, timeout=30, check=False)
         if result.returncode or len(result.stdout) > 4 * 1024 * 1024:
             raise RuntimeError("container boundary inspection unavailable")
         return result.stdout
 
+    if (
+        expected_runtime_image_digest is not None
+        and manifest.get("runtime_image_digest") != expected_runtime_image_digest
+    ):
+        raise ValueError("topology differs from admitted frozen runtime image")
     identity = command([*compose_argv, "ps", "--quiet", "agent-origin"]).decode().strip()
     if not identity or "\n" in identity:
         raise ValueError("one running agent container required")
@@ -24,6 +29,18 @@ def inspect_agent_boundary(compose_argv, manifest):
     if len(inspected) != 1:
         raise ValueError("ambiguous agent inspection")
     actual = inspected[0]
+    images_verified = False
+    if manifest.get("runtime_image_digest") is not None:
+        expected_image = "sha256:" + (
+            expected_runtime_image_digest or manifest["runtime_image_digest"]
+        )
+        service_ids = command([*compose_argv, "ps", "--all", "--quiet"]).decode().split()
+        services = json.loads(command([*docker_prefix, "inspect", *service_ids]))
+        if len(services) != len(manifest["configs"]) or any(
+            service["Image"] != expected_image for service in services
+        ):
+            raise ValueError("actual service image differs from frozen runtime")
+        images_verified = True
     host = actual["HostConfig"]
     mounts = {item["Destination"]: item for item in actual["Mounts"]}
     if len(mounts) != len(actual["Mounts"]) or any(
@@ -80,6 +97,7 @@ def inspect_agent_boundary(compose_argv, manifest):
     return {
         "container_id": identity,
         "image_id": actual["Image"],
+        "service_images_verified": images_verified,
         "read_only_mount_targets": sorted(mounts),
         "package_source_verified": True,
         "network_roles": manifest["agent_network_roles"],

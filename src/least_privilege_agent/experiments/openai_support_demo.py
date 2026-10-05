@@ -37,6 +37,7 @@ def run_openai_support_demo(
     *,
     container=False,
     frozen_implementation_digest=None,
+    frozen_runtime_image_digest=None,
     label="support",
     admitted_run=None,
     prepared_state=None,
@@ -143,6 +144,19 @@ def run_openai_support_demo(
                 workflow_id=workflow_id,
                 source_request=source_request,
             )
+        if admitted_run is None:
+            from least_privilege_agent.deployment.container_image import (
+                pin_container_image,
+                runtime_image_digest,
+            )
+
+            frozen_runtime_image_digest = runtime_image_digest()
+            manifest = pin_container_image(manifest, frozen_runtime_image_digest)
+        if (
+            frozen_runtime_image_digest is None
+            or manifest.get("runtime_image_digest") != frozen_runtime_image_digest
+        ):
+            raise ValueError("paid container execution requires a frozen runtime image")
         if manifest["agent_network_roles"] != ["agent_data"]:
             raise ValueError("paid container execution requires gateway-only agent networking")
         from least_privilege_agent.deployment.docker_cli import docker_client_argv
@@ -263,7 +277,9 @@ def run_openai_support_demo(
                     inspect_agent_boundary,
                 )
 
-                boundary = inspect_agent_boundary(compose, manifest)
+                boundary = inspect_agent_boundary(
+                    compose, manifest, expected_runtime_image_digest=frozen_runtime_image_digest
+                )
                 write_private(session / "container-boundary.json", boundary)
             else:
                 for name, offset in (
@@ -424,6 +440,15 @@ def run_openai_support_demo(
                 intent.attempt_id,
                 settings=settings,
                 frozen_implementation_digest=frozen_implementation_digest,
+                verify_runtime=(
+                    lambda: inspect_agent_boundary(
+                        compose,
+                        manifest,
+                        expected_runtime_image_digest=frozen_runtime_image_digest,
+                    )
+                )
+                if container
+                else None,
                 credential_path=api_credential_path,
                 evidence_directory=host_dir,
                 cost_ledger=costs,

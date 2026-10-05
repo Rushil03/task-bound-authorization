@@ -81,6 +81,7 @@ class AdmittedCell(VersionedModel):
 class DevelopmentAdmission(VersionedModel):
     scope: Literal["PROVIDER_FREE_DEVELOPMENT_ADMISSION"] = "PROVIDER_FREE_DEVELOPMENT_ADMISSION"
     deployment: Literal["LOOPBACK", "CONTAINER"] = "LOOPBACK"
+    runtime_image_digest: Digest | None = None
     manifest_sha256: Digest
     frozen_manifest_digest: Digest
     cells: tuple[AdmittedCell, ...]
@@ -155,7 +156,14 @@ def freeze_development_inputs(root, target, manifest):
 
 
 def admit_development_runs(
-    *, root, manifest_path, manifest_sha256, cost_directory, state_dir, container=False
+    *,
+    root,
+    manifest_path,
+    manifest_sha256,
+    cost_directory,
+    state_dir,
+    container=False,
+    freeze_container_image=False,
 ):
     manifest = read_json_artifact(
         DevelopmentManifest,
@@ -169,6 +177,13 @@ def admit_development_runs(
     if manifest.prompt_digests != prompt_digests():
         raise ValueError("admission prompt declarations differ from current executable prompts")
     verify_implementation(manifest.implementation_digest)
+    image_digest = None
+    if freeze_container_image:
+        if not container:
+            raise ValueError("runtime image freeze requires container deployment")
+        from least_privilege_agent.deployment.container_image import runtime_image_digest
+
+        image_digest = runtime_image_digest()
     cost_directory = cost_directory.absolute()
     if not (cost_directory / "provider-costs.sqlite").is_file():
         raise ValueError("admission requires the existing shared project cost ledger")
@@ -199,7 +214,7 @@ def admit_development_runs(
         from least_privilege_agent.deployment.container import provision_container
 
         provision = provision_container if container else provision_local
-        provision(
+        stack_manifest = provision(
             frozen,
             stack,
             run_id=run_id,
@@ -211,6 +226,10 @@ def admit_development_runs(
             scheduled_cell_id=cell.scheduled_cell_id,
             **({"agent_provider_egress": False} if container else {}),
         )
+        if image_digest is not None:
+            from least_privilege_agent.deployment.container_image import pin_container_image
+
+            pin_container_image(stack_manifest, image_digest)
         control = ControlStore(
             stack / ("control/control.sqlite" if container else "control.sqlite")
         )
@@ -259,6 +278,7 @@ def admit_development_runs(
     verify_implementation(manifest.implementation_digest)
     report = DevelopmentAdmission(
         deployment="CONTAINER" if container else "LOOPBACK",
+        runtime_image_digest=image_digest,
         manifest_sha256=manifest_sha256,
         frozen_manifest_digest=digest(manifest),
         cells=tuple(admitted),
