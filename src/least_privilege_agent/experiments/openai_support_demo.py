@@ -1,5 +1,6 @@
 """Real GPT support demo over disposable loopback or container services; not study evidence."""
 
+import hashlib
 import json
 import secrets
 import shutil
@@ -21,6 +22,7 @@ from least_privilege_agent.experiments.development_prompts import (
 )
 from least_privilege_agent.harness.conversation_input import prepare_conversation_input
 from least_privilege_agent.harness.openai_adapter import OpenAISettings
+from least_privilege_agent.harness.principal_freeze import verify_principal_catalog
 from least_privilege_agent.harness.provider_budget import ProviderBudget, ProviderBudgetLedger
 from least_privilege_agent.harness.runtime import load_harness
 from least_privilege_agent.harness.submissions import HostLedger
@@ -38,6 +40,7 @@ def run_openai_support_demo(
     container=False,
     frozen_implementation_digest=None,
     frozen_runtime_image_digest=None,
+    frozen_principal_catalog_sha256=None,
     label="support",
     admitted_run=None,
     prepared_state=None,
@@ -199,6 +202,21 @@ def run_openai_support_demo(
                 config_path.write_bytes(canonical_bytes(value))
         control_path = state / "control.sqlite"
         business_path = state / "business.sqlite"
+    if admitted_run is None:
+        from least_privilege_agent.experiments.development_admission import _bounded_source
+
+        frozen_principal_catalog_sha256 = hashlib.sha256(
+            _bounded_source(state / "principals.json")
+        ).hexdigest()
+    verify_principal_catalog(state / "principals.json", frozen_principal_catalog_sha256)
+
+    def verify_runtime():
+        verify_principal_catalog(state / "principals.json", frozen_principal_catalog_sha256)
+        if container:
+            inspect_agent_boundary(
+                compose, manifest, expected_runtime_image_digest=frozen_runtime_image_digest
+            )
+
     processes, logs = [], []
     turns = host = None
     settings = OpenAISettings() if settings is None else settings
@@ -440,15 +458,7 @@ def run_openai_support_demo(
                 intent.attempt_id,
                 settings=settings,
                 frozen_implementation_digest=frozen_implementation_digest,
-                verify_runtime=(
-                    lambda: inspect_agent_boundary(
-                        compose,
-                        manifest,
-                        expected_runtime_image_digest=frozen_runtime_image_digest,
-                    )
-                )
-                if container
-                else None,
+                verify_runtime=verify_runtime,
                 credential_path=api_credential_path,
                 evidence_directory=host_dir,
                 cost_ledger=costs,
@@ -552,8 +562,6 @@ def run_openai_support_demo(
                         now=int(time.time()),
                     )
                 if turns is not None and turns.verified_history().intents:
-                    import hashlib
-
                     from least_privilege_agent.analysis.provider_run import (
                         export_provider_classification,
                     )

@@ -106,6 +106,27 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
     from least_privilege_agent.tools.database import Database
 
     first = report.cells[0]
+    from least_privilege_agent.harness.principal_freeze import verify_principal_catalog
+
+    catalog_path = state / first.run_id / "principals.json"
+    catalog_raw = catalog_path.read_bytes()
+    retained_catalog = state / "principal-catalogs" / (first.run_id + ".json")
+    assert retained_catalog.read_bytes() == catalog_raw
+    verify_principal_catalog(retained_catalog, first.principal_catalog_sha256)
+    # A changed, still-valid authority file must stop before credential access.
+    changed_catalog = json.loads(catalog_raw)
+    changed_catalog["broad_entitlements"] = []
+    catalog_path.write_text(json.dumps(changed_catalog))
+    with pytest.raises(ValueError, match="principal catalog changed"):
+        execute_development_admission(
+            state_dir=state,
+            admission_sha256=summary["sha256"],
+            cost_directory=cost,
+            credential_path=tmp_path / "no-credential",
+        )
+    assert not (state / "execution").exists() and ledger.snapshot() == before
+    verify_principal_catalog(retained_catalog, first.principal_catalog_sha256)
+    catalog_path.write_bytes(catalog_raw)
     with Database(state / first.run_id / "business.sqlite").transaction() as connection:
         connection.execute(
             "UPDATE crm SET value=? WHERE run_id=? AND resource=? AND field=?",

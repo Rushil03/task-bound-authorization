@@ -30,6 +30,7 @@ from least_privilege_agent.harness.implementation_freeze import (
     verify_implementation,
 )
 from least_privilege_agent.harness.openai_adapter import load_api_key
+from least_privilege_agent.harness.principal_freeze import verify_principal_catalog
 from least_privilege_agent.harness.provider_budget import ProviderBudgetLedger
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
 from least_privilege_agent.identity.store import ControlStore
@@ -49,6 +50,7 @@ class DevelopmentExecutionClaim(VersionedModel):
     claimed_at: int
     implementation_digest: Digest | None = None
     runtime_image_digest: Digest | None = None
+    principal_catalog_sha256: Digest | None = None
 
 
 class DevelopmentCellResult(VersionedModel):
@@ -130,6 +132,11 @@ def _private(model, path, checksum, *, max_bytes=1_048_576):
 
 def _validate_unused_run(state_dir, planned, admitted, manifest, *, container=False):
     stack = state_dir / admitted.run_id
+    verify_principal_catalog(stack / "principals.json", admitted.principal_catalog_sha256)
+    verify_principal_catalog(
+        state_dir / "principal-catalogs" / (admitted.run_id + ".json"),
+        admitted.principal_catalog_sha256,
+    )
     store = ControlStore(stack / ("control/control.sqlite" if container else "control.sqlite"))
     with store.transaction() as connection:
         run, _, lifecycle = store.observe_run_in(connection, admitted.run_id)
@@ -263,6 +270,12 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             stop_reason = "PROJECT_BUDGET_STOP"
         if implementation_digest() != manifest.implementation_digest:
             stop_reason = "IMPLEMENTATION_CHANGED"
+        try:
+            verify_principal_catalog(
+                state_dir / admitted.run_id / "principals.json", admitted.principal_catalog_sha256
+            )
+        except ValueError:
+            stop_reason = "PRINCIPAL_CATALOG_CHANGED"
         if stop_reason or entry.label not in PROMPTS:
             retain(
                 DevelopmentCellResult(
@@ -285,6 +298,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
         claim = DevelopmentExecutionClaim(
             implementation_digest=manifest.implementation_digest,
             runtime_image_digest=admission.runtime_image_digest,
+            principal_catalog_sha256=admitted.principal_catalog_sha256,
             admission_sha256=admission_sha256,
             manifest_digest=digest(manifest),
             **identity,
@@ -313,6 +327,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
                 container=container,
                 frozen_implementation_digest=manifest.implementation_digest,
                 frozen_runtime_image_digest=admission.runtime_image_digest,
+                frozen_principal_catalog_sha256=admitted.principal_catalog_sha256,
                 admitted_run=run,
                 prepared_state=stack,
                 settings=manifest.settings,

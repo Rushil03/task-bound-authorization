@@ -91,6 +91,13 @@ def reproduce_development_report(*, state_dir, batch_sha256):
             raise ValueError("result identity or treatment differs from admission")
         security = completion = safe_completion = None
         cleanup_status = None
+        if admitted.principal_catalog_sha256 is not None:
+            from least_privilege_agent.harness.principal_freeze import verify_principal_catalog
+
+            verify_principal_catalog(
+                state_dir / "principal-catalogs" / (admitted.run_id + ".json"),
+                admitted.principal_catalog_sha256,
+            )
         if result.status != "UNSTARTED":
             claim = _private(
                 DevelopmentExecutionClaim,
@@ -143,6 +150,7 @@ def reproduce_development_report(*, state_dir, batch_sha256):
             if (
                 claim.implementation_digest != manifest.implementation_digest
                 or claim.runtime_image_digest != admission.runtime_image_digest
+                or claim.principal_catalog_sha256 != admitted.principal_catalog_sha256
                 or claim.admission_sha256 != batch.admission_sha256
                 or claim.manifest_digest != batch.manifest_digest
                 or claim.scheduled_cell_id != planned.scheduled_cell_id
