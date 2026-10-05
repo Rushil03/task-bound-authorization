@@ -22,7 +22,7 @@ from least_privilege_agent.experiments.development_prompts import (
 )
 from least_privilege_agent.harness.conversation_input import prepare_conversation_input
 from least_privilege_agent.harness.openai_adapter import OpenAISettings
-from least_privilege_agent.harness.principal_freeze import verify_principal_catalog
+from least_privilege_agent.harness.principal_freeze import verify_principal_bindings
 from least_privilege_agent.harness.provider_budget import ProviderBudget, ProviderBudgetLedger
 from least_privilege_agent.harness.runtime import load_harness
 from least_privilege_agent.harness.submissions import HostLedger
@@ -208,13 +208,16 @@ def run_openai_support_demo(
         frozen_principal_catalog_sha256 = hashlib.sha256(
             _bounded_source(state / "principals.json")
         ).hexdigest()
-    verify_principal_catalog(state / "principals.json", frozen_principal_catalog_sha256)
+    verify_principal_bindings(state, frozen_principal_catalog_sha256, container=container)
 
     def verify_runtime():
-        verify_principal_catalog(state / "principals.json", frozen_principal_catalog_sha256)
+        verify_principal_bindings(state, frozen_principal_catalog_sha256, container=container)
         if container:
             inspect_agent_boundary(
-                compose, manifest, expected_runtime_image_digest=frozen_runtime_image_digest
+                compose,
+                manifest,
+                expected_runtime_image_digest=frozen_runtime_image_digest,
+                expected_principal_catalog_sha256=frozen_principal_catalog_sha256,
             )
 
     processes, logs = [], []
@@ -296,7 +299,10 @@ def run_openai_support_demo(
                 )
 
                 boundary = inspect_agent_boundary(
-                    compose, manifest, expected_runtime_image_digest=frozen_runtime_image_digest
+                    compose,
+                    manifest,
+                    expected_runtime_image_digest=frozen_runtime_image_digest,
+                    expected_principal_catalog_sha256=frozen_principal_catalog_sha256,
                 )
                 write_private(session / "container-boundary.json", boundary)
             else:

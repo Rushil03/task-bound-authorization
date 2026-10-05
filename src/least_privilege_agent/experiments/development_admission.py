@@ -29,7 +29,7 @@ from least_privilege_agent.harness.implementation_freeze import (
     verify_implementation,
 )
 from least_privilege_agent.harness.openai_adapter import OpenAISettings
-from least_privilege_agent.harness.principal_freeze import verify_principal_catalog
+from least_privilege_agent.harness.principal_freeze import verify_principal_bindings
 from least_privilege_agent.harness.provider_budget import ProviderBudget, ProviderBudgetLedger
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
 from least_privilege_agent.identity.store import ControlStore
@@ -262,7 +262,7 @@ def admit_development_runs(
             raise ValueError("deterministic development feasibility did not complete")
         catalog_raw = _bounded_source(stack / "principals.json")
         catalog_sha = hashlib.sha256(catalog_raw).hexdigest()
-        verify_principal_catalog(stack / "principals.json", catalog_sha)
+        verify_principal_bindings(stack, catalog_sha, container=container)
         with (catalogs / (run_id + ".json")).open("xb") as stream:
             (catalogs / (run_id + ".json")).chmod(0o600)
             stream.write(catalog_raw)

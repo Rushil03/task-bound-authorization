@@ -127,6 +127,20 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
     assert not (state / "execution").exists() and ledger.snapshot() == before
     verify_principal_catalog(retained_catalog, first.principal_catalog_sha256)
     catalog_path.write_bytes(catalog_raw)
+    gateway_config = state / first.run_id / "gateway.json"
+    gateway_raw = gateway_config.read_bytes()
+    changed_config = json.loads(gateway_raw)
+    changed_config["principal_catalog_path"] = str(retained_catalog)
+    gateway_config.write_text(json.dumps(changed_config))
+    with pytest.raises(ValueError, match="principal catalog reference"):
+        execute_development_admission(
+            state_dir=state,
+            admission_sha256=summary["sha256"],
+            cost_directory=cost,
+            credential_path=tmp_path / "no-credential",
+        )
+    assert not (state / "execution").exists() and ledger.snapshot() == before
+    gateway_config.write_bytes(gateway_raw)
     with Database(state / first.run_id / "business.sqlite").transaction() as connection:
         connection.execute(
             "UPDATE crm SET value=? WHERE run_id=? AND resource=? AND field=?",

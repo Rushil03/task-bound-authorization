@@ -117,6 +117,14 @@ def reproduce_development_report(*, state_dir, batch_sha256):
                         or boundary.get("trusted_control_mounted") is not False
                         or boundary.get("package_source_verified") is not True
                         or (
+                            admitted.principal_catalog_sha256 is not None
+                            and (
+                                boundary.get("principal_catalog_sha256")
+                                != admitted.principal_catalog_sha256
+                                or boundary.get("principal_catalog_verified") is not True
+                            )
+                        )
+                        or (
                             admission.runtime_image_digest is not None
                             and (
                                 boundary.get("image_id")

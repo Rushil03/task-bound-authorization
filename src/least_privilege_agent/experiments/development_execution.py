@@ -30,7 +30,10 @@ from least_privilege_agent.harness.implementation_freeze import (
     verify_implementation,
 )
 from least_privilege_agent.harness.openai_adapter import load_api_key
-from least_privilege_agent.harness.principal_freeze import verify_principal_catalog
+from least_privilege_agent.harness.principal_freeze import (
+    verify_principal_bindings,
+    verify_principal_catalog,
+)
 from least_privilege_agent.harness.provider_budget import ProviderBudgetLedger
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
 from least_privilege_agent.identity.store import ControlStore
@@ -132,7 +135,7 @@ def _private(model, path, checksum, *, max_bytes=1_048_576):
 
 def _validate_unused_run(state_dir, planned, admitted, manifest, *, container=False):
     stack = state_dir / admitted.run_id
-    verify_principal_catalog(stack / "principals.json", admitted.principal_catalog_sha256)
+    verify_principal_bindings(stack, admitted.principal_catalog_sha256, container=container)
     verify_principal_catalog(
         state_dir / "principal-catalogs" / (admitted.run_id + ".json"),
         admitted.principal_catalog_sha256,
@@ -271,8 +274,8 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
         if implementation_digest() != manifest.implementation_digest:
             stop_reason = "IMPLEMENTATION_CHANGED"
         try:
-            verify_principal_catalog(
-                state_dir / admitted.run_id / "principals.json", admitted.principal_catalog_sha256
+            verify_principal_bindings(
+                state_dir / admitted.run_id, admitted.principal_catalog_sha256, container=container
             )
         except ValueError:
             stop_reason = "PRINCIPAL_CATALOG_CHANGED"
