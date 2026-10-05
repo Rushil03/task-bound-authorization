@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P08-PARTIAL-SCHEDULE-COMPONENT:
+    selectors:
+    - tests/experiments/test_partial_schedule.py
+    expected_nodes:
+    - tests/experiments/test_partial_schedule.py::test_affordable_complete_blocks_reproduce_without_shrinking_target
   P08-DEVELOPMENT-ADMISSION:
     selectors:
     - tests/experiments/test_development_admission.py
@@ -3411,6 +3416,22 @@ phases:
       commands: []
       required_artifacts: []
   P08:
+    partial-schedule-component:
+      implemented: true
+      requires:
+      - P08:schedule-component
+      - P08:outcome-accounting-component
+      - P07:provider-cost-reservations
+      cases:
+      - P08-PARTIAL-SCHEDULE-COMPONENT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/experiments/partial_schedule.py
+        - tests/experiments/test_partial_schedule.py
+      required_artifacts: []
     development-admission:
       implemented: true
       requires:
