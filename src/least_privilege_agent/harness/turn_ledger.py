@@ -353,9 +353,16 @@ class ProviderTurnLedger:
                 raise ValueError("provider outcome lacks a durable dispatch claim")
             return history
 
-    def load_active_conversation(self, control, run_id):
+    def load_active_conversation(self, control, run_id, *, supervisor_locked=False):
         """Bind persisted turns to the exact prepared input and current run snapshot."""
-        preflight = load_active_prepared_conversation(control, run_id)
+        if supervisor_locked:
+            from least_privilege_agent.harness.conversation_input import (
+                load_active_prepared_conversation_locked,
+            )
+
+            preflight = load_active_prepared_conversation_locked(control, run_id)
+        else:
+            preflight = load_active_prepared_conversation(control, run_id)
         verified = self.verified_history()
         registered_run = preflight.prepared.registered_run
         if any(
@@ -441,27 +448,54 @@ class ProviderTurnLedger:
         *,
         attempt_id,
         recorded_at,
+        business=None,
     ):
-        """Construct and persist the next turn from retained host replies only."""
+        """Persist a continuation; admission denials require a fresh locked gateway cut."""
+        from least_privilege_agent.contracts.protocol import ActionResponse
+        from least_privilege_agent.harness.command_inventory import collect_host_run_commands_locked
+        from least_privilege_agent.harness.continuation_snapshot import (
+            load_continuation_snapshot,
+            verify_snapshot_time,
+        )
         from least_privilege_agent.harness.provider_results import (
             continuation_from_host_results,
             verify_provider_continuation,
         )
+        from least_privilege_agent.harness.submissions import supervisor_lock
 
-        active = self.load_active_conversation(control, run_id)
-        continuation = continuation_from_host_results(active, inventory, host_ledger)
-        verification = verify_provider_continuation(active, continuation, inventory, host_ledger)
-        intent = ProviderTurnIntent(
-            attempt_id=attempt_id,
-            request=continuation,
-            request_digest=digest(continuation),
-            prepared_input_digest=digest(active.preflight.prepared),
-            prepared_input=None,
-            recorded_at=recorded_at,
-            continuation_verification=verification,
-        )
-        self._append_intent(intent)
-        return intent, verification
+        with supervisor_lock(control):
+            active = self.load_active_conversation(control, run_id, supervisor_locked=True)
+            continuation = continuation_from_host_results(active, inventory, host_ledger)
+            prior = max(active.history.intents, key=lambda i: i.request.turn_index)
+            messages = continuation.messages[len(prior.request.messages) + 1 :]
+            denied = any(
+                ActionResponse.model_validate_json(m.content, strict=True).status == "denied"
+                for m in messages
+            )
+            if denied:
+                if business is None:
+                    raise ValueError("denied continuation requires a current gateway snapshot")
+                current = collect_host_run_commands_locked(control, business, host_ledger, run_id)
+                if current != inventory:
+                    raise ValueError("denied continuation gateway snapshot is stale")
+                verify_snapshot_time(
+                    load_continuation_snapshot(host_ledger.directory, digest(inventory)),
+                    recorded_at,
+                )
+            verification = verify_provider_continuation(
+                active, continuation, inventory, host_ledger
+            )
+            intent = ProviderTurnIntent(
+                attempt_id=attempt_id,
+                request=continuation,
+                request_digest=digest(continuation),
+                prepared_input_digest=digest(active.preflight.prepared),
+                prepared_input=None,
+                recorded_at=recorded_at,
+                continuation_verification=verification,
+            )
+            self._append_intent(intent)
+            return intent, verification
 
     def _append_intent(self, intent: ProviderTurnIntent):
         intent = parse_wire(ProviderTurnIntent, canonical_bytes(intent))

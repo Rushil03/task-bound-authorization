@@ -100,9 +100,20 @@ def _collect_command_inventory(ledger: HostLedger, effects: RunEffectsInventory,
         for o in observations
         if o.status == "OBSERVED"
     }
-    return reconcile_command_records(
+    commands = reconcile_command_records(
         submissions, observations, replies, effects, sealed_cut=sealed_cut
     )
+    if (
+        sealed_cut
+        and not effects.run_stopped
+        and any(reply.body.status == "denied" for reply in replies.values())
+    ):
+        from least_privilege_agent.harness.continuation_snapshot import (
+            publish_continuation_snapshot,
+        )
+
+        publish_continuation_snapshot(ledger, commands, effects)
+    return commands
 
 
 def reconcile_command_records(submissions, observations, replies, effects, *, sealed_cut):
@@ -187,11 +198,16 @@ def reconcile_command_records(submissions, observations, replies, effects, *, se
 
 def collect_host_run_commands(control, business, ledger, run_id):
     """Hold the same supervisor lock across gateway/business and host snapshots."""
+    with supervisor_lock(control):
+        return collect_host_run_commands_locked(control, business, ledger, run_id)
+
+
+def collect_host_run_commands_locked(control, business, ledger, run_id):
+    """Collect and retain a custody cut while the caller holds the supervisor lock."""
     from least_privilege_agent.harness.effects_inventory import collect_effects_inventory
 
-    with supervisor_lock(control):
-        effects = collect_effects_inventory(control, business, run_id)
-        return _collect_command_inventory(ledger, effects, sealed_cut=True)
+    effects = collect_effects_inventory(control, business, run_id)
+    return _collect_command_inventory(ledger, effects, sealed_cut=True)
 
 
 def collect_command_inventory(ledger: HostLedger, effects: RunEffectsInventory):

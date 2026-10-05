@@ -649,6 +649,7 @@ def run_openai_support_demo(
                         scenario_path=scenario_path,
                         scenario_sha256=hashlib.sha256(scenario_path.read_bytes()).hexdigest(),
                         output=session / "classification.json",
+                        continuation_directory=host_dir,
                         max_bytes=67_108_864,
                         max_values=1_000_000,
                     )

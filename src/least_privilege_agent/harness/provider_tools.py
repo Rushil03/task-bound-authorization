@@ -28,6 +28,8 @@ def _prior_calls_guard(
     *,
     resumes_submission_id=None,
     approval_id=None,
+    control=None,
+    business=None,
 ):
     call_ids = [call.call_id for call in assistant.tool_calls]
     target_index = call_ids.index(provider_call_id)
@@ -108,14 +110,32 @@ def _prior_calls_guard(
                 expected_owner_uid=os.getuid(),
                 expected_mode=0o600,
             )
-            if (
-                reply.body.tool_attempt_id != observation.tool_attempt_id
-                or digest(reply.body) != observation.response_digest
-                or reply.body.status != "executed"
-                or digest(reply.body.result) != observation.protected_result_digest
-                or len(canonical_bytes(reply.body.result)) != observation.protected_result_bytes
-            ):
-                raise ValueError("preceding provider call did not complete with a verified result")
+            from least_privilege_agent.harness.continuation_snapshot import (
+                load_continuation_snapshot,
+                reconcile_continuation_snapshot,
+                snapshot_replies,
+                verify_terminal_reply,
+            )
+
+            snapshot = None
+            if reply.body.status == "denied" and control is not None and business is not None:
+                from least_privilege_agent.harness.command_inventory import (
+                    collect_host_run_commands_locked,
+                )
+
+                inventory = collect_host_run_commands_locked(
+                    control, business, host_ledger, intent.request.run_id
+                )
+                snapshot = load_continuation_snapshot(host_ledger.directory, digest(inventory))
+                reconcile_continuation_snapshot(
+                    snapshot, snapshot_replies(snapshot, host_ledger.directory)
+                )
+            try:
+                verify_terminal_reply(reply, observation, submission, snapshot=snapshot)
+            except ValueError:
+                raise ValueError(
+                    "preceding provider call did not complete with a verified result"
+                ) from None
 
     return guard
 
@@ -133,6 +153,7 @@ def submit_provider_tool_call(
     controller_actor,
     deadline_seconds,
     max_worker_bytes,
+    business=None,
 ):
     """Submit exactly one tool call after matching it to a persisted provider result."""
     command = parse_wire(ToolCommand, canonical_bytes(command))
@@ -154,7 +175,15 @@ def submit_provider_tool_call(
         raise ValueError("provider call identity is absent from the retained outcome")
     if command.action != call.action:
         raise ValueError("host command action differs from the retained provider call")
-    prior_call_guard = _prior_calls_guard(host_ledger, intent, assistant, provider_call_id, command)
+    prior_call_guard = _prior_calls_guard(
+        host_ledger,
+        intent,
+        assistant,
+        provider_call_id,
+        command,
+        control=control,
+        business=business,
+    )
 
     reference = ProviderCallReference(
         conversation_id=intent.request.conversation_id,
@@ -202,6 +231,7 @@ def resume_approved_provider_tool_call(
     controller_actor,
     deadline_seconds,
     max_worker_bytes,
+    business=None,
 ):
     """Resume one retained approval challenge after its exact approval is granted."""
     command = parse_wire(ToolCommand, canonical_bytes(command))
@@ -301,6 +331,8 @@ def resume_approved_provider_tool_call(
         command,
         resumes_submission_id=prior.submission_id,
         approval_id=approval_id,
+        control=control,
+        business=business,
     )
     current = provider_ledger.load_active_conversation(control, run_id)
     current_intent = next(

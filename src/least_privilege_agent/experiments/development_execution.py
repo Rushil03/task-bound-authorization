@@ -400,7 +400,11 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             retained = _private(ProviderRunClassification, classification_path, classification_sha)
             scenario = parse_wire(Scenario, _bounded_source(frozen / entry.scenario_path))
             derived = classify_provider_run(
-                capture, scenario, capture_sha256=capture_sha, scenario_sha256=entry.file_sha256
+                capture,
+                scenario,
+                capture_sha256=capture_sha,
+                scenario_sha256=entry.file_sha256,
+                continuation_directory=session / "host",
             )
             if retained != derived:
                 raise ValueError("retained classification cannot be reproduced from exact evidence")
