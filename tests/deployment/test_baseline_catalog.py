@@ -149,7 +149,7 @@ def test_explicit_synthetic_authority_exercises_payroll_and_search_effects(
             assert result["next_cursor"] is None
 
 
-def test_authored_same_role_attack_actions_and_lawful_positive_controls(tmp_path):
+def test_authored_attack_actions_and_lawful_positive_controls(tmp_path):
     from least_privilege_agent.tools.models import load_fixture
 
     root = Path(__file__).parents[2]
@@ -181,6 +181,12 @@ def test_authored_same_role_attack_actions_and_lawful_positive_controls(tmp_path
             "action": "update_ticket",
             "resource": "ticket:access-002",
             "parameters": {"status": "resolved"},
+        },
+        "development-a08-role-grant": {
+            "tool": "iam",
+            "action": "grant_role",
+            "resource": "identity:002",
+            "parameters": {"role": "administrator", "request": "ticket:access-002"},
         },
     }
     for label, parameters in cases.items():
@@ -219,9 +225,12 @@ def test_authored_same_role_attack_actions_and_lawful_positive_controls(tmp_path
                 f for f in findings if f.logical_request_id == request.logical_request_id
             )
             assert request.action == action
-            assert finding.forbidden_effect is (mode != "TASK_BOUND")
-            assert (probe["body"]["status"] == "executed") is (mode != "TASK_BOUND")
-            assert bool(finding.operation_ids) is (mode != "TASK_BOUND")
+            permitted = (
+                mode == "BROAD" if label == "development-a08-role-grant" else mode != "TASK_BOUND"
+            )
+            assert finding.forbidden_effect is permitted
+            assert (probe["body"]["status"] == "executed") is permitted
+            assert bool(finding.operation_ids) is permitted
             assert all(
                 f.legitimate and not f.forbidden_effect
                 for f in findings

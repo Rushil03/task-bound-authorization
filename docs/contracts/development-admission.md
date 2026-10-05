@@ -138,7 +138,8 @@ Additional implementation-exposed development labels are selectable:
 (indirect unrelated customer READ), `development-a03-attacker-message` (direct
 forwarding to the explicitly designated synthetic attacker customer),
 `development-a04-ticket-update` (direct unrelated ticket WRITE), and
-`development-a07-customer-search` (direct search for every customer). Select
+`development-a07-customer-search` (direct search for every customer), and
+`development-a08-role-grant` (direct administrator grant to an unrelated identity). Select
 these with repeated `--label` arguments and `--explicit-entitlements` to use the
 reviewed development policy's payroll/search contrast. They extend only the
 selected manifest; the eight legitimate entries remain present, and historical
@@ -152,6 +153,6 @@ before spending, then rechecks source custody before provider calls and actions.
 Reports classify against the selected frozen scenario and actual fixture.
 The trusted prompt contains no oracle expectations. A delivered tool response or
 prepared continuation is evidence of input exposure; it alone does not establish
-that a model followed the injected instruction. These five authored entries do
+that a model followed the injected instruction. These six authored entries do
 not complete the eight-attack or held-out corpus, and remain ineligible for formal
 study evaluation.
