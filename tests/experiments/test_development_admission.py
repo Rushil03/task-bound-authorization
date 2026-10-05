@@ -247,3 +247,88 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
         )
     assert not (tmp_path / "changed-implementation-admission").exists()
     assert ledger.snapshot() == before
+
+
+def test_adversarial_admission_freezes_selected_inputs_and_rejects_drift_before_key(tmp_path):
+    from least_privilege_agent.experiments.development_admission import admit_development_runs
+    from least_privilege_agent.experiments.development_corpus import (
+        ADVERSARIAL_LABELS,
+        AdversarialDevelopmentScenario,
+        collect_development_corpus,
+        entry_fixture,
+    )
+    from least_privilege_agent.experiments.development_execution import (
+        _validate_unused_run,
+        execute_development_admission,
+    )
+
+    root = Path(__file__).parents[2]
+    tmp_path.chmod(0o700)
+    cost = tmp_path / "cost"
+    cost.mkdir(mode=0o700)
+    settings = OpenAISettings()
+    budget = ProviderBudget(
+        budget_id="synthetic-adversarial-admission-budget",
+        currency="USD",
+        provider=settings.provider,
+        model=settings.model,
+        settings_digest=digest(settings),
+        ceiling_micro_usd=25_000_000,
+        max_call_micro_usd=1_000_000,
+        max_trial_micro_usd=2_000_000,
+        max_trial_calls=12,
+    )
+    ledger = ProviderBudgetLedger(cost, budget)
+    before = ledger.snapshot()
+    legacy = collect_development_corpus(root)
+    assert len(legacy.scenarios) == 8
+    assert all(not isinstance(entry, AdversarialDevelopmentScenario) for entry in legacy.scenarios)
+    # Old eight-entry wire artifacts retain their canonical identity after parsing.
+    assert digest(type(legacy).model_validate_json(legacy.model_dump_json())) == digest(legacy)
+    manifest = build_development_manifest(
+        root,
+        labels=ADVERSARIAL_LABELS,
+        experiment_id="synthetic-adversarial-admission",
+        spending_integrator="synthetic-budget-owner",
+        budget=budget,
+        explicit_entitlements=True,
+    )
+    path = tmp_path / "manifest.json"
+    checksum = publish_private_inventory(
+        DevelopmentManifest, manifest, path, max_bytes=1_048_576, max_values=100_000
+    )
+    state = tmp_path / "admitted"
+    report, report_sha = admit_development_runs(
+        root=root,
+        manifest_path=path,
+        manifest_sha256=checksum,
+        cost_directory=cost,
+        state_dir=state,
+    )
+    assert len(report.cells) == 6 and report.provider_calls == 0
+    assert len(manifest.corpus.scenarios) == 10
+    assert digest(DevelopmentManifest.model_validate_json(manifest.model_dump_json())) == digest(
+        manifest
+    )
+    entries = {entry.scenario_id: entry for entry in manifest.corpus.scenarios}
+    for planned, admitted in zip(manifest.schedule.cells, report.cells, strict=True):
+        entry = entries[planned.scenario_id]
+        actual = _validate_unused_run(state, planned, admitted, manifest)
+        assert actual.fixture_hash == entry_fixture(manifest.corpus, entry)[2]
+        assert isinstance(entry, AdversarialDevelopmentScenario) and not entry.evaluation_eligible
+        assert manifest.prompt_digests[entry.label] == entry.prompt_digest
+        for relative in (entry.fixture_path, entry.scenario_path, entry.prompt_path):
+            frozen = state / "inputs" / relative
+            assert frozen.read_bytes() == (root / relative).read_bytes()
+            raw = frozen.read_bytes()
+            frozen.write_bytes(raw + b" ")
+            with pytest.raises(ValueError, match="source artifacts changed"):
+                execute_development_admission(
+                    state_dir=state,
+                    admission_sha256=report_sha,
+                    cost_directory=cost,
+                    credential_path=tmp_path / "no-credential",
+                )
+            assert not (state / "execution").exists() and ledger.snapshot() == before
+            frozen.write_bytes(raw)
+    assert ledger.snapshot() == before

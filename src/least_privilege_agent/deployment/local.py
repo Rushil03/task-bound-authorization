@@ -36,6 +36,7 @@ def provision_local(
     source_request: str = "ticket:support-001",
     experiment_id: str = "local-experiment",
     scheduled_cell_id: str = "local-cell",
+    fixture_file: Path | None = None,
     entitlement_policy_path: Path | None = None,
 ) -> dict:
     """Create a fresh development run; loopback is not a container boundary."""
@@ -123,7 +124,7 @@ def provision_local(
             )
         ),
     )
-    fixture = load_fixture(root / "fixtures/synthetic/enterprise-v1.json")
+    fixture = load_fixture(fixture_file or root / "fixtures/synthetic/enterprise-v1.json")
     business = Database(state_dir / "business.sqlite")
     business.initialize()
     business.seed(run_id, fixture)

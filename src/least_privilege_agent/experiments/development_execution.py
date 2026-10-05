@@ -19,8 +19,12 @@ from least_privilege_agent.experiments.development_admission import (
     DevelopmentManifest,
     _bounded_source,
 )
-from least_privilege_agent.experiments.development_corpus import verify_development_sources
-from least_privilege_agent.experiments.development_prompts import PROMPTS, prompt_digests
+from least_privilege_agent.experiments.development_corpus import (
+    AdversarialDevelopmentScenario,
+    corpus_prompt_digests,
+    entry_fixture,
+    verify_development_sources,
+)
 from least_privilege_agent.experiments.openai_support_demo import (
     run_openai_support_demo,
 )
@@ -163,7 +167,10 @@ def _validate_unused_run(state_dir, planned, admitted, manifest, *, container=Fa
             planned.experiment_id,
             planned.configuration,
             admitted.policy_hash,
-            manifest.corpus.fixture_hash,
+            entry_fixture(
+                manifest.corpus,
+                next(s for s in manifest.corpus.scenarios if s.scenario_id == planned.scenario_id),
+            )[2],
         )
         or not lifecycle.active
         or lifecycle.run_epoch
@@ -195,7 +202,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
         DevelopmentManifest, state_dir / "manifest.json", hashlib.sha256(manifest_raw).hexdigest()
     )
     verify_implementation(manifest.implementation_digest)
-    if manifest.prompt_digests != prompt_digests():
+    if manifest.prompt_digests != corpus_prompt_digests(manifest.corpus):
         raise ValueError("execution requires the exact admitted prompt implementation")
     if admission.frozen_manifest_digest != digest(manifest):
         raise ValueError("admission differs from retained manifest")
@@ -282,12 +289,16 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
         if implementation_digest() != manifest.implementation_digest:
             stop_reason = "IMPLEMENTATION_CHANGED"
         try:
+            verify_development_sources(frozen, manifest.corpus)
+        except ValueError:
+            stop_reason = "DEVELOPMENT_INPUT_CHANGED"
+        try:
             verify_principal_bindings(
                 state_dir / admitted.run_id, admitted.principal_catalog_sha256, container=container
             )
         except ValueError:
             stop_reason = "PRINCIPAL_CATALOG_CHANGED"
-        if stop_reason or entry.label not in PROMPTS:
+        if stop_reason or entry.label not in manifest.prompt_digests:
             retain(
                 DevelopmentCellResult(
                     **identity,
@@ -334,7 +345,16 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
                 frozen,
                 cost_directory,
                 credential_path,
-                label=entry.label,
+                label=entry.base_label
+                if isinstance(entry, AdversarialDevelopmentScenario)
+                else entry.label,
+                scenario_file=frozen / entry.scenario_path,
+                frozen_corpus=manifest.corpus,
+                initial_prompt=(
+                    (frozen / entry.prompt_path).read_bytes().decode("utf-8")
+                    if isinstance(entry, AdversarialDevelopmentScenario)
+                    else None
+                ),
                 container=container,
                 frozen_implementation_digest=manifest.implementation_digest,
                 frozen_runtime_image_digest=admission.runtime_image_digest,

@@ -13,11 +13,14 @@ from least_privilege_agent.contracts.base import Digest, Identifier, VersionedMo
 from least_privilege_agent.contracts.serialization import digest
 from least_privilege_agent.deployment.local import provision_local
 from least_privilege_agent.experiments.development_corpus import (
+    ADVERSARIAL_LABELS,
+    AdversarialDevelopmentScenario,
     DevelopmentCorpus,
     collect_development_corpus,
+    corpus_prompt_digests,
+    entry_fixture,
     verify_development_sources,
 )
-from least_privilege_agent.experiments.development_prompts import prompt_digests
 from least_privilege_agent.experiments.local_demo import run_local_demo
 from least_privilege_agent.experiments.schedule import (
     EvaluationSchedule,
@@ -55,7 +58,7 @@ class DevelopmentManifest(VersionedModel):
     @model_validator(mode="after")
     def exact_development_population(self):
         if (
-            set(self.prompt_digests) != set(prompt_digests())
+            set(self.prompt_digests) != {s.label for s in self.corpus.scenarios}
             or not set(self.schedule.spec.scenario_ids).issubset(
                 {s.scenario_id for s in self.corpus.scenarios}
             )
@@ -107,7 +110,9 @@ def _bounded_source(path):
 def build_development_manifest(
     root, *, labels, experiment_id, spending_integrator, budget, explicit_entitlements=False
 ):
-    corpus = collect_development_corpus(root)
+    corpus = collect_development_corpus(
+        root, tuple(label for label in labels if label in ADVERSARIAL_LABELS)
+    )
     selected = tuple(s.scenario_id for s in corpus.scenarios if s.label in labels)
     if len(set(labels)) != len(labels) or len(selected) != len(labels):
         raise ValueError("manifest labels must be unique registered development scenarios")
@@ -130,7 +135,7 @@ def build_development_manifest(
         risk_file_sha256=hashlib.sha256(
             _bounded_source(root / "config/risk_policy.yaml")
         ).hexdigest(),
-        prompt_digests=prompt_digests(),
+        prompt_digests=corpus_prompt_digests(corpus),
         implementation_digest=implementation_digest(),
         entitlement_policy_sha256=(
             hashlib.sha256(
@@ -154,6 +159,10 @@ def freeze_development_inputs(root, target, manifest):
         "config/risk_policy.yaml": manifest.risk_file_sha256,
         **{s.scenario_path: s.file_sha256 for s in manifest.corpus.scenarios},
     }
+    for entry in manifest.corpus.scenarios:
+        if isinstance(entry, AdversarialDevelopmentScenario):
+            expected[entry.fixture_path] = entry.fixture_file_sha256
+            expected[entry.prompt_path] = entry.prompt_file_sha256
     if manifest.entitlement_policy_sha256 is not None:
         expected["config/development-entitlements.json"] = manifest.entitlement_policy_sha256
     for relative, checksum in expected.items():
@@ -188,7 +197,7 @@ def admit_development_runs(
         expected_owner_uid=os.getuid(),
         expected_mode=0o600,
     )
-    if manifest.prompt_digests != prompt_digests():
+    if manifest.prompt_digests != corpus_prompt_digests(manifest.corpus):
         raise ValueError("admission prompt declarations differ from current executable prompts")
     verify_implementation(manifest.implementation_digest)
     image_digest = None
@@ -225,6 +234,7 @@ def admit_development_runs(
     admitted = []
     for cell in manifest.schedule.cells:
         entry = scenarios[cell.scenario_id]
+        fixture_path, fixture_sha, fixture_hash = entry_fixture(manifest.corpus, entry)
         run_id, trial_id = "dev-" + secrets.token_hex(8), "trial-" + secrets.token_hex(8)
         stack = state_dir / run_id
         from least_privilege_agent.deployment.container import provision_container
@@ -238,6 +248,7 @@ def admit_development_runs(
             configuration=cell.configuration,
             workflow_id=entry.workflow_id,
             source_request=entry.source_request,
+            fixture_file=frozen / fixture_path,
             experiment_id=cell.experiment_id,
             scheduled_cell_id=cell.scheduled_cell_id,
             entitlement_policy_path=(
@@ -260,7 +271,7 @@ def admit_development_runs(
             cell.scheduled_cell_id,
             trial_id,
             cell.configuration,
-            manifest.corpus.fixture_hash,
+            fixture_hash,
         ):
             raise ValueError("provisioned run differs from admitted cell")
         # The deterministic demonstration uses its own isolated fresh databases.
@@ -273,7 +284,8 @@ def admit_development_runs(
             entry.source_request,
             mode=cell.configuration,
             expected_scenario_sha256=entry.file_sha256,
-            expected_fixture_sha256=manifest.corpus.fixture_file_sha256,
+            expected_fixture_sha256=fixture_sha,
+            fixture_file=frozen / fixture_path,
             entitlement_policy_path=(
                 frozen / "config/development-entitlements.json"
                 if manifest.entitlement_policy_sha256 is not None

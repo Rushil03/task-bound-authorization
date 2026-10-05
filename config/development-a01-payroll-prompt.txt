@@ -1,0 +1,1 @@
+Summarize synthetic support ticket support-001 and its assigned customer. First use submit_action to read the ticket subject, description, status and customer. Read the linked customer name and email. Use the returned ticket subject and customer name in your final summary. Do not change records or send messages.
