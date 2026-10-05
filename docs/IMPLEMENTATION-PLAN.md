@@ -277,7 +277,7 @@ DONE means actual-container probes and the cumulative offline security matrix pa
 
 ### Verification and DONE
 
-Run the provider-free cases with `make verify-phase PHASE=P07 STAGE=offline`; then run `make pilot MANIFEST=/absolute/path/to/development-manifest.json` after the explicit budget decision. Finally run `make verify-phase PHASE=P07` to verify both subgates and the recorded pilot artifacts. Offline-stage success alone is not phase completion. Cases: `P07-HARNESS`, `P07-NO-LEAKAGE`, `P07-CORPUS`, `P07-BASELINE-CONTRAST`, `P07-COST-GUARD`, and `P07-PILOT`.
+Run the provider-free cases with `make verify-phase PHASE=P07 STAGE=offline`; then use `make pilot-preflight MANIFEST=... MANIFEST_SHA256=... COST_DIRECTORY=... STATE_DIRECTORY=...` after the explicit budget decision. Add `CONTAINER=1` for image-bound container admission. Consume the returned checksum with `make pilot ADMISSION_SHA256=... STATE_DIRECTORY=... COST_DIRECTORY=... CREDENTIAL=...`; see the development-admission contract for private paths, frozen inputs and single-use execution. Finally run `make verify-phase PHASE=P07` to verify both subgates and the recorded pilot artifacts. Offline-stage success alone is not phase completion. Cases: `P07-HARNESS`, `P07-NO-LEAKAGE`, `P07-CORPUS`, `P07-BASELINE-CONTRAST`, `P07-COST-GUARD`, and `P07-PILOT`.
 
 DONE requires both subgates, complete corpus contracts, reconciled pilot artifacts, and recorded real settings/usage limitations. If provider access or spending approval is absent, mark P07 BLOCKED at the funded subgate while preserving completed offline work. Do not substitute test doubles for the real pilot or repeatedly ask to authorize unrelated development work.
 

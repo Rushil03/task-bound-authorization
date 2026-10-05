@@ -4,10 +4,48 @@ import json
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from least_privilege_agent.raw_artifacts.json import read_json_artifact
 from scripts.verify import GateError, compatible_evidence, dependency_manifest, git
+
+
+class ProviderDriverAgentBoundary(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    container_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    image_id: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
+    service_images_verified: bool
+    read_only_mount_targets: list[str] = Field(min_length=3, max_length=3)
+    package_source_verified: Literal[True]
+    network_roles: list[Literal["agent_data"]] = Field(min_length=1, max_length=1)
+    network_isolation_verified: Literal[True]
+    exact_mounts_verified: Literal[True]
+    trusted_control_mounted: Literal[False]
+
+    @field_validator(
+        "service_images_verified",
+        "package_source_verified",
+        "network_isolation_verified",
+        "exact_mounts_verified",
+        "trusted_control_mounted",
+        mode="before",
+    )
+    @classmethod
+    def boolean_proofs(cls, value):
+        if type(value) is not bool:
+            raise ValueError("isolation proof flags require booleans")
+        return value
+
+    @field_validator("read_only_mount_targets")
+    @classmethod
+    def exact_mount_targets(cls, value):
+        if set(value) != {
+            "/projection/input.json",
+            "/runtime/harness.json",
+            "/transport/agent.token",
+        }:
+            raise ValueError("unexpected agent mount targets")
+        return value
 
 
 class IsolationReport(BaseModel):
@@ -24,7 +62,8 @@ class IsolationReport(BaseModel):
     credential_substitutions_blocked: Literal[6]
     service_containers: Literal[5]
     diagnostic_agent_containers: Literal[1]
-    agent_network_boundary: Literal["agent-data-plus-provider"]
+    agent_network_boundary: Literal["agent-data-only-host-provider-orchestration"]
+    provider_driver_agent_boundary: ProviderDriverAgentBoundary
     harness_runtime: Literal["production-gateway-executor"]
     projected_model_input: Literal["verified-common-catalog-and-no-credentials"]
     actions: Literal[3]
@@ -53,6 +92,12 @@ class IsolationReport(BaseModel):
         if type(value) is not int:
             raise ValueError("isolation proof counts require integers")
         return value
+
+    @model_validator(mode="after")
+    def matching_runtime_image(self):
+        if self.provider_driver_agent_boundary.image_id != self.runtime_image_id:
+            raise ValueError("agent image differs from verified runtime image")
+        return self
 
 
 def verify(root):
