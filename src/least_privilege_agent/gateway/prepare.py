@@ -17,6 +17,7 @@ from least_privilege_agent.contracts.protocol import (
 from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
 from least_privilege_agent.gateway.proposals import ProposalConflict, lookup_in, record_in
 from least_privilege_agent.gateway.request_links import record_request_link_in
+from least_privilege_agent.gateway.task_projection_versions import task_projection_versions
 from least_privilege_agent.identity.credentials import AgentCredentials
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.identity.versions import current_scope
@@ -109,7 +110,9 @@ def prepare_task_proposal(
                     )
                     scope = current_scope(bundle, metadata)
                     projection = project_task_action(bundle, metadata, action)
-                    selected = {item.resource for item in projection.selections}
+                    versions = task_projection_versions(
+                        business, business_connection, bundle, scope, projection
+                    )
                     parameters = action.parameters
                     destinations = ()
                     if hasattr(parameters, "recipient"):
@@ -134,9 +137,7 @@ def prepare_task_proposal(
                             principal_epoch=run.run_epoch,
                             task_epoch=state.revocation_epoch,
                         ),
-                        preconditions=tuple(
-                            item for item in scope.versions if item.resource in selected
-                        ),
+                        preconditions=versions,
                         constraints=ExecutionConstraints(
                             resources=tuple(
                                 ResourceSelection(

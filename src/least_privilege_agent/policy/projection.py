@@ -9,6 +9,7 @@ from least_privilege_agent.contracts.protocol import ActionKey
 from least_privilege_agent.contracts.serialization import canonical_bytes, parse_wire
 from least_privilege_agent.identity.compile import CompiledTask
 from least_privilege_agent.identity.versions import ScopeChanged, current_scope
+from least_privilege_agent.identity.workflows import TASK_SEARCHES
 from least_privilege_agent.tools.models import DEFAULT_FIELDS
 
 
@@ -59,13 +60,16 @@ def project_task_action(
         current_scope(compiled, current)
         key = ActionKey(tool=action.tool, action=action.action)
         binding = next(item for item in compiled.provenance.action_bindings if item.action == key)
-        if action.resource != binding.resource:
+        search = TASK_SEARCHES.get((key.tool, key.action))
+        if action.resource != (search[1] if search else binding.resource):
             raise ProjectionDenied("action target differs from frozen binding")
         by_id = {record.resource: record for record in current.records}
         fields = defaultdict(lambda: {"read": set(), "write": set()})
         name = action.action
-        if name.startswith("read_"):
+        if name.startswith("read_") or search is not None:
             record = by_id[binding.resource]
+            if search is not None and record.kind != search[0]:
+                raise ProjectionDenied("search result kind differs from frozen binding")
             requested = action.parameters.fields or DEFAULT_FIELDS[record.kind]
             if not set(requested) <= set(binding.returned_fields):
                 raise ProjectionDenied("read fields exceed frozen projection")
@@ -115,7 +119,11 @@ def project_task_action(
             raise ProjectionDenied("action has no authored task projection")
         for grant in binding.integrity_reads:
             fields[grant.resource]["read"].update(grant.fields)
-        selections = []
+        selections = (
+            [ClassifiedSelection(resource=action.resource, read_fields=(), write_fields=())]
+            if search
+            else []
+        )
         sensitivities = []
         for resource, selected in fields.items():
             record = by_id.get(resource)
@@ -138,7 +146,7 @@ def project_task_action(
             )
         return ActionProjection(
             action=key,
-            target=binding.resource,
+            target=action.resource,
             selections=tuple(selections),
             affected_sensitivities=tuple(sensitivities),
         )

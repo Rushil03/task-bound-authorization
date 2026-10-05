@@ -2,7 +2,7 @@
 schema_version: 1
 policies:
   - workflow_id: support_resolution
-    version: 1
+    version: 2
     allowed_start_roles: [support]
     approver_role: support_supervisor
     ttl_seconds: 600
@@ -17,6 +17,9 @@ policies:
         target: source
         writable_fields: [status, resolution_note]
       - action: {tool: crm, action: read_customer}
+        target: customer
+        returned_fields: [name, email]
+      - action: {tool: crm, action: search_customers}
         target: customer
         returned_fields: [name, email]
       - action: {tool: messaging, action: send_external}

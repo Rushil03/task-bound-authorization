@@ -30,7 +30,7 @@ def scenario(tmp_path):
         (
             "support_resolution",
             "ticket:support-001",
-            ("LOW", "MEDIUM", "LOW", "HIGH"),
+            ("LOW", "MEDIUM", "LOW", "LOW", "HIGH"),
         ),
         (
             "employee_onboarding",

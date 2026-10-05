@@ -28,7 +28,7 @@ def parsed(data):
 def test_authored_catalog_has_four_explicit_bounded_workflows():
     catalog = load_workflow_catalog(Path(__file__).parents[2] / "config/workflows.yaml")
     assert len(catalog.policies) == 4
-    assert sum(len(policy.actions) for policy in catalog.policies) == 17
+    assert sum(len(policy.actions) for policy in catalog.policies) == 18
     assert len(catalog.catalog_hash) == 64
     access = catalog.policy("it_access_request")
     assert access.recipient == "none" and access.derive_requested_role

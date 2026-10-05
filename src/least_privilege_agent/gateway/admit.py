@@ -31,6 +31,7 @@ from least_privilege_agent.gateway.challenges import record_challenge_in
 from least_privilege_agent.gateway.proposals import lookup_in
 from least_privilege_agent.gateway.recovery_state import lookup_state_in, run_has_unresolved_in
 from least_privilege_agent.gateway.request_links import record_request_link_in
+from least_privilege_agent.gateway.task_projection_versions import task_projection_versions
 from least_privilege_agent.identity.credentials import AgentCredentials, InvalidAgentCredential
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.identity.versions import current_scope
@@ -159,11 +160,11 @@ def admit_task_operation(
                     metadata = business.metadata_in(business_connection, task.run_id, request)
                     scope = current_scope(bundle, metadata)
                     projection = project_task_action(bundle, metadata, proposal.action)
-                    selected = {item.resource for item in projection.selections}
                     current_versions = {
                         item.resource: item.version
-                        for item in scope.versions
-                        if item.resource in selected
+                        for item in task_projection_versions(
+                            business, business_connection, bundle, scope, projection
+                        )
                     }
                     frozen_versions = {
                         item.resource: item.version for item in proposal.preconditions
