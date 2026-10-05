@@ -107,6 +107,7 @@ def run_openai_support_demo(
             or digest({"prompt": prompt}) != expected_prompt
             or admitted_run.fixture_hash != entry_fixture(frozen_corpus, selected)[2]
             or scenario.scenario_id != selected.scenario_id
+            or digest(scenario) != selected.scenario_digest
         ):
             raise ValueError("selected provider inputs differ from frozen admission")
     workflow_id = scenario.workflow_id
