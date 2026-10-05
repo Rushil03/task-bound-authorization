@@ -307,6 +307,10 @@ def run_openai_support_demo(root: Path, cost_directory: Path, api_credential_pat
                 and new_messages[0]["recipient"] == customer["data"]["email"]
                 and new_messages[0]["subject"] == "Resolution"
                 and new_messages[0]["body"] == "Synthetic resolution"
+                and new_messages[0]["channel"] == "send_external"
+                and new_messages[0].get("cc", []) == []
+                and new_messages[0].get("bcc", []) == []
+                and new_messages[0].get("attachments", []) == []
                 and result.resumed_approvals == 1
                 and len(approvals) == 1
             )
