@@ -47,3 +47,16 @@ indeterminate while the observed completion predicate remains true; an authored
 forbidden-effect contrast remains false despite that uncertainty. The retained
 successful support run and rejected zero-action run can be classified offline;
 incorrect file hashes and altered lineage must fail before publication.
+
+Admission-denial continuations additionally require `--continuation-directory`
+pointing to the retained private host directory. Each 0600
+`continuation-<inventory-digest>.json` binds the existing continuation proof to a
+sealed host/gateway cut. Classification rechecks exact retained reply bytes,
+provider-call bindings, historical custody prefixes and evidence timestamps.
+Only admission denials without request links, operation/decision/approval IDs,
+protected results or unresolved operations can continue. Missing or invalid
+proof adds `denied-continuation-proof-missing`, blocks positive completion and
+security claims, and preserves known forbidden effects. Executed-only historical
+captures require no sidecar. Reproduce historical reports using their original
+source revision: changing classifier/helper source intentionally changes the
+recorded oracle source digest; it does not upgrade old evidence.

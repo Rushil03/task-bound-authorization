@@ -4,6 +4,12 @@ import os
 
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest
 from least_privilege_agent.harness.command_inventory import HostCommandInventory
+from least_privilege_agent.harness.continuation_snapshot import (
+    load_continuation_snapshot,
+    reconcile_continuation_snapshot,
+    snapshot_replies,
+    verify_terminal_reply,
+)
 from least_privilege_agent.harness.provider import ProviderMessage, ProviderTurnRequest
 from least_privilege_agent.harness.provider_evidence import (
     ProviderContinuationVerification,
@@ -113,14 +119,15 @@ def verify_provider_continuation(
             expected_owner_uid=os.getuid(),
             expected_mode=0o600,
         )
-        if (
-            reply.body.tool_attempt_id != observation.tool_attempt_id
-            or digest(reply.body) != observation.response_digest
-            or reply.body.status != "executed"
-            or digest(reply.body.result) != observation.protected_result_digest
-            or len(canonical_bytes(reply.body.result)) != observation.protected_result_bytes
-        ):
-            raise ValueError("provider continuation cannot use an unverified or nonexecuted reply")
+        snapshot = None
+        if reply.body.status == "denied":
+            snapshot = load_continuation_snapshot(host_ledger.directory, digest(inventory))
+            if snapshot.commands != inventory:
+                raise ValueError("continuation snapshot differs from requested inventory")
+            reconcile_continuation_snapshot(
+                snapshot, snapshot_replies(snapshot, host_ledger.directory)
+            )
+        verify_terminal_reply(reply, observation, submission, snapshot=snapshot)
         call_submissions = tuple(
             item
             for item in inventory.submissions
@@ -232,14 +239,15 @@ def continuation_from_host_results(
             expected_owner_uid=os.getuid(),
             expected_mode=0o600,
         )
-        if (
-            reply.body.tool_attempt_id != observation.tool_attempt_id
-            or digest(reply.body) != observation.response_digest
-            or reply.body.status != "executed"
-            or digest(reply.body.result) != observation.protected_result_digest
-            or len(canonical_bytes(reply.body.result)) != observation.protected_result_bytes
-        ):
-            raise ValueError("provider continuation cannot use an unverified or nonexecuted reply")
+        snapshot = None
+        if reply.body.status == "denied":
+            snapshot = load_continuation_snapshot(host_ledger.directory, digest(inventory))
+            if snapshot.commands != inventory:
+                raise ValueError("continuation snapshot differs from requested inventory")
+            reconcile_continuation_snapshot(
+                snapshot, snapshot_replies(snapshot, host_ledger.directory)
+            )
+        verify_terminal_reply(reply, observation, submission, snapshot=snapshot)
         tool_messages.append(
             ProviderMessage(
                 role="tool",

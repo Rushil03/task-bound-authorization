@@ -54,8 +54,8 @@ def run_openai_conversation(
     """Run from an existing unused intent; failures never imply resend permission.
 
     Approval requires an explicit trusted-host callback and exact current gateway
-    approval validation. Non-executed replies stop the loop rather than fabricating
-    model-visible results. Completion here means model termination, not task success.
+    approval validation. Only verified terminal admission denials may continue without
+    execution. Completion here means model termination, not task success.
     The wall limit is checked between bounded provider/worker calls.
     """
     if type(max_turns) is not int or not 1 <= max_turns <= cost_ledger.budget.max_trial_calls:
@@ -119,6 +119,7 @@ def run_openai_conversation(
                 controller_actor=controller_actor,
                 deadline_seconds=worker_deadline_seconds,
                 max_worker_bytes=max_worker_bytes,
+                business=business,
             )
             observed, reply = submit_provider_tool_call(
                 control,
@@ -155,9 +156,30 @@ def run_openai_conversation(
                     return result("blocked")
                 if reply.body.status == "executed":
                     resumed += 1
-            if reply.body.status != "executed":
+            if reply.body.status == "denied":
+                from least_privilege_agent.harness.continuation_snapshot import (
+                    load_continuation_snapshot,
+                    reconcile_continuation_snapshot,
+                    snapshot_replies,
+                    verify_terminal_reply,
+                )
+
+                inventory = collect_host_run_commands(control, business, host_ledger, run_id)
+                snapshot = load_continuation_snapshot(host_ledger.directory, digest(inventory))
+                reconcile_continuation_snapshot(
+                    snapshot, snapshot_replies(snapshot, host_ledger.directory)
+                )
+                submission = next(
+                    s for s in inventory.submissions if s.submission_id == observed.submission_id
+                )
+                try:
+                    verify_terminal_reply(reply, observed, submission, snapshot=snapshot)
+                except ValueError:
+                    return result("blocked")
+            elif reply.body.status == "executed":
+                executed += 1
+            else:
                 return result("blocked")
-            executed += 1
         if turns == max_turns or monotonic() >= deadline:
             return result("limit")
         inventory = collect_host_run_commands(control, business, host_ledger, run_id)
@@ -168,6 +190,7 @@ def run_openai_conversation(
             host_ledger,
             attempt_id="driver-turn-" + uuid4().hex,
             recorded_at=int(time()),
+            business=business,
         )
         attempt = intent.attempt_id
     return result("limit")

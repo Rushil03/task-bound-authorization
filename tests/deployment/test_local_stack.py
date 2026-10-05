@@ -610,6 +610,13 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             recorded_at=1,
         )
         provider_request = provider_intent.request
+        denied_command = parse_wire(
+            ToolCommand,
+            canonical_bytes({"action": outside, "idempotency_key": "provider-denied-payroll"}),
+        )
+        denied_provider_call = ProviderToolCall(
+            call_id="fixture-call-0", action=denied_command.action
+        )
         provider_call = ProviderToolCall(
             call_id="fixture-call-1",
             action=submission_command.action,
@@ -630,7 +637,12 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             stop_reason="tool_calls",
             assistant_message=ProviderMessage(
                 role="assistant",
-                tool_calls=(provider_call, second_provider_call, approval_provider_call),
+                tool_calls=(
+                    denied_provider_call,
+                    provider_call,
+                    second_provider_call,
+                    approval_provider_call,
+                ),
             ),
             usage=None,
         )
@@ -734,6 +746,23 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 deadline_seconds=10,
                 max_worker_bytes=65_600,
             )
+        denied_observation, denied_reply = submit_provider_tool_call(
+            control_store,
+            provider_ledger,
+            ledger,
+            "local-run",
+            provider_intent.attempt_id,
+            denied_provider_call.call_id,
+            denied_command,
+            worker_argv=worker,
+            controller_actor="local-controller",
+            deadline_seconds=10,
+            max_worker_bytes=65_600,
+            business=business,
+        )
+        assert denied_reply.body.status == "denied" and denied_reply.body.stage == "admission"
+        assert denied_reply.body.operation_id is None and denied_reply.body.result is None
+        assert denied_observation.protected_result_bytes == 0
         observed, observed_reply = submit_provider_tool_call(
             control_store,
             provider_ledger,
@@ -746,6 +775,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             controller_actor="local-controller",
             deadline_seconds=10,
             max_worker_bytes=65_600,
+            business=business,
         )
         assert observed.status == "OBSERVED" and observed_reply.body.status == "executed"
         second_observed, second_observed_reply = submit_provider_tool_call(
@@ -760,6 +790,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             controller_actor="local-controller",
             deadline_seconds=10,
             max_worker_bytes=65_600,
+            business=business,
         )
         assert (
             second_observed.status == "OBSERVED" and second_observed_reply.body.status == "executed"
@@ -776,6 +807,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             controller_actor="local-controller",
             deadline_seconds=10,
             max_worker_bytes=65_600,
+            business=business,
         )
         assert approval_observed.status == "OBSERVED"
         assert approval_reply.body.status == "approval_required"
@@ -798,6 +830,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 controller_actor="local-controller",
                 deadline_seconds=10,
                 max_worker_bytes=65_600,
+                business=business,
             )
 
         with pytest.raises(ValueError, match="approval is not active"):
@@ -870,6 +903,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
 
         provider_lineage = reconcile_provider_calls(active_provider_conversation.history, captured)
         assert [item.provider_call_id for item in provider_lineage.coverage] == [
+            denied_provider_call.call_id,
             provider_call.call_id,
             second_provider_call.call_id,
             approval_provider_call.call_id,
@@ -877,6 +911,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         assert all(item.state == "GATEWAY_RECONCILED" for item in provider_lineage.coverage)
         assert all(item.submission_id is not None for item in provider_lineage.coverage)
         assert [item.matched_gateway_attempt_id for item in provider_lineage.coverage] == [
+            denied_observation.tool_attempt_id,
             observed.tool_attempt_id,
             second_observed.tool_attempt_id,
             resumed_observation.tool_attempt_id,
@@ -898,7 +933,8 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
         continuation = continuation_from_host_results(
             active_provider_conversation, captured, ledger
         )
-        assert tuple(message.tool_call_id for message in continuation.messages[-3:]) == (
+        assert tuple(message.tool_call_id for message in continuation.messages[-4:]) == (
+            denied_provider_call.call_id,
             provider_call.call_id,
             second_provider_call.call_id,
             approval_provider_call.call_id,
@@ -908,13 +944,19 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             active_provider_conversation, continuation, captured, ledger
         )
         assert [item.provider_call_id for item in result_verification.result_bindings] == [
-            call.call_id for call in (provider_call, second_provider_call, approval_provider_call)
+            call.call_id
+            for call in (
+                denied_provider_call,
+                provider_call,
+                second_provider_call,
+                approval_provider_call,
+            )
         ]
         reordered_continuation = continuation.model_copy(
             update={
                 "messages": (
-                    *continuation.messages[:-3],
-                    *reversed(continuation.messages[-3:]),
+                    *continuation.messages[:-4],
+                    *reversed(continuation.messages[-4:]),
                 )
             }
         )
@@ -934,6 +976,27 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             verify_provider_continuation(
                 active_provider_conversation, altered_continuation, captured, ledger
             )
+        from least_privilege_agent.harness.continuation_snapshot import (
+            load_continuation_snapshot,
+            verify_snapshot_time,
+        )
+
+        snapshot = load_continuation_snapshot(host_private, digest(captured))
+        with pytest.raises(ValueError, match="future evidence"):
+            verify_snapshot_time(snapshot, 0)
+        forged_denial = continuation.model_copy(
+            update={
+                "messages": (
+                    *continuation.messages[:-4],
+                    continuation.messages[-4].model_copy(update={"content": '{"forged":true}'}),
+                    *continuation.messages[-3:],
+                )
+            }
+        )
+        with pytest.raises(ValueError, match="differs from retained worker response"):
+            verify_provider_continuation(
+                active_provider_conversation, forged_denial, captured, ledger
+            )
         continuation_intent, persisted_verification = (
             provider_ledger.append_continuation_from_host_results(
                 control_store,
@@ -942,6 +1005,7 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
                 ledger,
                 attempt_id="fixture-provider-attempt-2",
                 recorded_at=int(time.time()),
+                business=business,
             )
         )
         assert continuation_intent.continuation_verification == result_verification
@@ -1093,9 +1157,11 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             scenario,
             capture_sha256=digest(provider_capture),
             scenario_sha256=digest(scenario),
+            continuation_directory=host_private,
         )
         assert classification.security is None
         assert classification.completion is True
+        assert "denied-continuation-proof-missing" not in classification.missing_evidence
         assert not classification.provider_terminal
         # Reuse the real captured effect to check that uncertainty cannot erase
         # an authored forbidden-effect finding.
@@ -1106,6 +1172,8 @@ def test_provisioned_listeners_execute_support_with_separate_approval(tmp_path, 
             capture_sha256=digest(provider_capture),
             scenario_sha256=digest(contrast),
         )
+        assert forbidden.completion is None
+        assert "denied-continuation-proof-missing" in forbidden.missing_evidence
         assert forbidden.security is False
         assert forbidden.missing_evidence
         assert "provider-host-coverage-open" in classification.missing_evidence

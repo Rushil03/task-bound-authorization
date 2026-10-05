@@ -222,6 +222,7 @@ def reproduce_development_report(*, state_dir, batch_sha256):
                     scenario,
                     capture_sha256=result.capture_sha256,
                     scenario_sha256=entry.file_sha256,
+                    continuation_directory=session / "host",
                 )
                 if derived != retained or (derived.security, derived.completion) != (
                     result.security,

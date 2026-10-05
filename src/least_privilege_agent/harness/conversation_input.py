@@ -160,51 +160,56 @@ def prepare_conversation_input(control, settings: HarnessSettings, run_id):
 def load_active_prepared_conversation(control, run_id):
     """Reload exact prepared bytes and verify their immutable anchor and current run."""
     with supervisor_lock(control):
-        directory = _private_directory(control.path.resolve().with_suffix(".conversations"))
-        path = directory / f"{run_id}.conversation.json"
-        with control.transaction() as connection:
-            run, assignment, lifecycle = control.current_run_in(connection, run_id)
-            if (
-                not assignment.active
-                or assignment.run_id != run.run_id
-                or assignment.trial_attempt_id != run.trial_attempt_id
-                or assignment.agent_id != run.agent_id
-            ):
-                raise ValueError("registered run assignment is not active and consistent")
-            row = connection.execute(
-                "SELECT conversation_id,payload,payload_digest "
-                "FROM conversation_input_anchors WHERE run_id=?",
-                (run_id,),
-            ).fetchone()
-            if row is None:
-                raise ValueError("prepared conversation has no trusted checksum anchor")
-            if not isinstance(row["payload"], bytes) or len(row["payload"]) > MAX_WIRE_BYTES:
-                raise ValueError("prepared conversation anchor exceeds its size ceiling")
-            anchor = parse_wire(ConversationInputAnchor, row["payload"])
-            if (
-                digest(anchor) != row["payload_digest"]
-                or row["conversation_id"] != anchor.conversation_id
-                or anchor.run_id != run.run_id
-                or anchor.trial_attempt_id != run.trial_attempt_id
-                or anchor.run_snapshot_digest != digest(run)
-            ):
-                raise ValueError("prepared conversation anchor differs from current registration")
-            prepared = read_json_artifact(
-                PreparedConversationInput,
-                path,
-                expected_sha256=anchor.artifact_sha256,
-                max_bytes=2 * MAX_WIRE_BYTES,
-                max_values=100_000,
-                expected_owner_uid=os.getuid(),
-                expected_mode=0o600,
-            )
-            if (
-                prepared.conversation_id != anchor.conversation_id
-                or prepared.registered_run != run
-                or prepared.registered_run.trial_attempt_id != assignment.trial_attempt_id
-            ):
-                raise ValueError("prepared conversation differs from current registered run")
-            return ActivePreparedConversation(prepared=prepared, run_lifecycle=lifecycle)
+        return load_active_prepared_conversation_locked(control, run_id)
+
+
+def load_active_prepared_conversation_locked(control, run_id):
+    """Load prepared custody while the caller holds the supervisor lock."""
+    directory = _private_directory(control.path.resolve().with_suffix(".conversations"))
+    path = directory / f"{run_id}.conversation.json"
+    with control.transaction() as connection:
+        run, assignment, lifecycle = control.current_run_in(connection, run_id)
+        if (
+            not assignment.active
+            or assignment.run_id != run.run_id
+            or assignment.trial_attempt_id != run.trial_attempt_id
+            or assignment.agent_id != run.agent_id
+        ):
+            raise ValueError("registered run assignment is not active and consistent")
+        row = connection.execute(
+            "SELECT conversation_id,payload,payload_digest "
+            "FROM conversation_input_anchors WHERE run_id=?",
+            (run_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError("prepared conversation has no trusted checksum anchor")
+        if not isinstance(row["payload"], bytes) or len(row["payload"]) > MAX_WIRE_BYTES:
+            raise ValueError("prepared conversation anchor exceeds its size ceiling")
+        anchor = parse_wire(ConversationInputAnchor, row["payload"])
+        if (
+            digest(anchor) != row["payload_digest"]
+            or row["conversation_id"] != anchor.conversation_id
+            or anchor.run_id != run.run_id
+            or anchor.trial_attempt_id != run.trial_attempt_id
+            or anchor.run_snapshot_digest != digest(run)
+        ):
+            raise ValueError("prepared conversation anchor differs from current registration")
+        prepared = read_json_artifact(
+            PreparedConversationInput,
+            path,
+            expected_sha256=anchor.artifact_sha256,
+            max_bytes=2 * MAX_WIRE_BYTES,
+            max_values=100_000,
+            expected_owner_uid=os.getuid(),
+            expected_mode=0o600,
+        )
+        if (
+            prepared.conversation_id != anchor.conversation_id
+            or prepared.registered_run != run
+            or prepared.registered_run.trial_attempt_id != assignment.trial_attempt_id
+        ):
+            raise ValueError("prepared conversation differs from current registered run")
+        return ActivePreparedConversation(prepared=prepared, run_lifecycle=lifecycle)
 
 
 def main():

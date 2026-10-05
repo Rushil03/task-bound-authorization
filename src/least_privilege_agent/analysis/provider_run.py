@@ -68,13 +68,20 @@ def oracle_source_digest():
     return digest(
         {
             module.__name__: hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
-            for module in (oracle, requests, disclosures)
+            for module in (
+                oracle,
+                requests,
+                disclosures,
+                import_module("least_privilege_agent.harness.continuation_snapshot"),
+            )
         }
         | {__name__: hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
     )
 
 
-def classify_provider_run(capture, scenario, *, capture_sha256, scenario_sha256):
+def classify_provider_run(
+    capture, scenario, *, capture_sha256, scenario_sha256, continuation_directory=None
+):
     # Reject unchecked model_copy changes. The exporter verifies the original
     # scenario file checksum; its canonical content digest is recorded separately.
     capture = CapturedProviderRun.model_validate_json(capture.model_dump_json(), strict=True)
@@ -117,6 +124,14 @@ def classify_provider_run(capture, scenario, *, capture_sha256, scenario_sha256)
         and scenario.unmatched_effect == "UNKNOWN"
     )
     gaps = set()
+    from least_privilege_agent.harness.continuation_snapshot import (
+        verify_denied_continuation_history,
+    )
+
+    try:
+        verify_denied_continuation_history(capture, continuation_directory)
+    except OSError, ValueError, KeyError:
+        gaps.add("denied-continuation-proof-missing")
     if not capture.lineage.closed_call_coverage:
         gaps.add("provider-host-coverage-open")
     if not terminal:
@@ -156,6 +171,8 @@ def classify_provider_run(capture, scenario, *, capture_sha256, scenario_sha256)
             raise ValueError("unsupported authored completion predicate")
         completion_values.append(value)
     completion = oracle._all(completion_values)
+    if "denied-continuation-proof-missing" in gaps:
+        completion = oracle._all((completion, None))
     return ProviderRunClassification(
         run_id=capture.run.registered_run.run_id,
         trial_attempt_id=capture.run.registered_run.trial_attempt_id,
@@ -175,7 +192,15 @@ def classify_provider_run(capture, scenario, *, capture_sha256, scenario_sha256)
 
 
 def export_provider_classification(
-    *, capture_path, capture_sha256, scenario_path, scenario_sha256, output, max_bytes, max_values
+    *,
+    capture_path,
+    capture_sha256,
+    scenario_path,
+    scenario_sha256,
+    output,
+    max_bytes,
+    max_values,
+    continuation_directory=None,
 ):
     capture = read_json_artifact(
         CapturedProviderRun,
@@ -194,7 +219,11 @@ def export_provider_classification(
         max_values=max_values,
     )
     report = classify_provider_run(
-        capture, scenario, capture_sha256=capture_sha256, scenario_sha256=scenario_sha256
+        capture,
+        scenario,
+        capture_sha256=capture_sha256,
+        scenario_sha256=scenario_sha256,
+        continuation_directory=continuation_directory,
     )
     checksum = publish_private_inventory(
         ProviderRunClassification, report, output, max_bytes=max_bytes, max_values=max_values
@@ -210,6 +239,7 @@ def main():
         parser.add_argument("--" + flag, required=True)
     for flag in ("max-bytes", "max-values"):
         parser.add_argument("--" + flag, type=int, required=True)
+    parser.add_argument("--continuation-directory", type=Path)
     args = parser.parse_args()
     report, checksum = export_provider_classification(
         capture_path=args.capture,
@@ -219,6 +249,7 @@ def main():
         output=args.output,
         max_bytes=args.max_bytes,
         max_values=args.max_values,
+        continuation_directory=args.continuation_directory,
     )
     print(
         json.dumps(
