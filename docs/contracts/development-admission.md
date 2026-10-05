@@ -55,14 +55,19 @@ uv run --locked python -m least_privilege_agent.cli pilot \
   --cost-directory "$EXISTING_PRIVATE_COST_DIRECTORY" --credential "$PRIVATE_ENV_FILE"
 ```
 
-This currently executes the support scenario in all three modes over real
-loopback services. Other scheduled scenarios remain explicitly UNSTARTED.
+This executes the eight registered development scenarios in all three modes
+over real loopback services. Scenario instructions are separately authored in
+`development_prompts.py`; their digests are frozen in the manifest and checked
+again before execution. Oracle expected outputs never enter the model prompt.
+Unsupported future workflows remain explicitly UNSTARTED.
 The executor consumes the exact admitted run/trial identities, checks the seeded
 business snapshot and absence of prior business attempts, and binds the prompt
 before dispatch. It uses separate actual controller/approver credentials and
 per-call reservations in the same project ledger. Each attempted cell retains
 initial/final state, conversation and stopped capture/classification when
-available. Failed cells remain visible, with sanitized exception type and no
+available. The full-state goal check preserves unrelated records/messages/payments;
+read-only workflows require unchanged state and their observed output predicates.
+Failed cells remain visible, with sanitized exception type and no
 credential or exception text. Immutable per-cell result records precede the
 aggregate result; an interrupted batch retains its claims and completed cells.
 The exclusive execution directory forbids rerunning that admission, including

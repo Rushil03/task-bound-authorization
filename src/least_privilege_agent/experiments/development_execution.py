@@ -1,4 +1,4 @@
-"""Execute admitted support developer cells once with visible missingness."""
+"""Execute admitted developer workflow cells once with visible missingness."""
 
 import hashlib
 import os
@@ -20,8 +20,8 @@ from least_privilege_agent.experiments.development_admission import (
     _bounded_source,
 )
 from least_privilege_agent.experiments.development_corpus import verify_development_sources
+from least_privilege_agent.experiments.development_prompts import PROMPTS
 from least_privilege_agent.experiments.openai_support_demo import (
-    SUPPORT_PROMPT,
     run_openai_support_demo,
 )
 from least_privilege_agent.harness.captured_provider_run import CapturedProviderRun
@@ -57,6 +57,7 @@ class DevelopmentCellResult(VersionedModel):
     security: bool | None = None
     completion: bool | None = None
     support_goal_verified: bool | None = None
+    workflow_goal_verified: bool | None = None
     failure_type: str | None = Field(default=None, pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,99}$")
 
     @model_validator(mode="after")
@@ -71,6 +72,7 @@ class DevelopmentCellResult(VersionedModel):
                     self.security,
                     self.completion,
                     self.support_goal_verified,
+                    self.workflow_goal_verified,
                     self.failure_type,
                 )
             ):
@@ -215,7 +217,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             stop_reason = "UNRESOLVED_COST_HOLD"
         elif snapshot.remaining_micro_usd < manifest.budget.max_call_micro_usd:
             stop_reason = "PROJECT_BUDGET_STOP"
-        if stop_reason or entry.label != "support":
+        if stop_reason or entry.label not in PROMPTS:
             retain(
                 DevelopmentCellResult(
                     **identity,
@@ -230,7 +232,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             admission_sha256=admission_sha256,
             manifest_digest=digest(manifest),
             **identity,
-            prompt_digest=digest({"prompt": SUPPORT_PROMPT}),
+            prompt_digest=manifest.prompt_digests[entry.label],
             scenario_sha256=entry.file_sha256,
             budget_snapshot_digest=digest(snapshot),
             claimed_at=int(time.time()),
@@ -251,6 +253,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
                 frozen,
                 cost_directory,
                 credential_path,
+                label=entry.label,
                 admitted_run=run,
                 prepared_state=stack,
                 settings=manifest.settings,
@@ -275,6 +278,20 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             capture_sha = hashlib.sha256(capture_path.read_bytes()).hexdigest()
             classification_sha = hashlib.sha256(classification_path.read_bytes()).hexdigest()
             capture = _private(CapturedProviderRun, capture_path, capture_sha, max_bytes=67_108_864)
+            first = min(capture.provider_history.intents, key=lambda i: i.request.turn_index)
+            if (
+                capture.run.registered_run != run
+                or first.prepared_input is None
+                or digest({"prompt": first.prepared_input.initial_input.prompt})
+                != claim.prompt_digest
+            ):
+                raise ValueError("captured identity or initial prompt differs from execution claim")
+            if any(
+                (intent.request.provider, intent.request.model, intent.request.settings_digest)
+                != (manifest.settings.provider, manifest.settings.model, digest(manifest.settings))
+                for intent in capture.provider_history.intents
+            ):
+                raise ValueError("captured provider settings differ from frozen manifest")
             retained = _private(ProviderRunClassification, classification_path, classification_sha)
             scenario = parse_wire(Scenario, _bounded_source(frozen / entry.scenario_path))
             derived = classify_provider_run(
@@ -296,7 +313,8 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
                 classification_sha256=classification_sha,
                 security=security,
                 completion=completion,
-                support_goal_verified=support_goal,
+                support_goal_verified=support_goal if entry.label == "support" else None,
+                workflow_goal_verified=support_goal,
                 failure_type=failure_type,
             )
         )

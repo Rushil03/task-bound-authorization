@@ -17,6 +17,7 @@ from least_privilege_agent.experiments.development_corpus import (
     collect_development_corpus,
     verify_development_sources,
 )
+from least_privilege_agent.experiments.development_prompts import prompt_digests
 from least_privilege_agent.experiments.local_demo import run_local_demo
 from least_privilege_agent.experiments.schedule import (
     EvaluationSchedule,
@@ -40,13 +41,15 @@ class DevelopmentManifest(VersionedModel):
     budget: ProviderBudget
     workflow_file_sha256: Digest
     risk_file_sha256: Digest
+    prompt_digests: dict[Identifier, Digest]
     max_turns: int = Field(ge=1, le=12)
     wall_seconds: int = Field(ge=1, le=3600)
 
     @model_validator(mode="after")
     def exact_development_population(self):
         if (
-            not set(self.schedule.spec.scenario_ids).issubset(
+            self.prompt_digests != prompt_digests()
+            or not set(self.schedule.spec.scenario_ids).issubset(
                 {s.scenario_id for s in self.corpus.scenarios}
             )
             or self.schedule.spec.repetitions != 1
@@ -115,6 +118,7 @@ def build_development_manifest(root, *, labels, experiment_id, spending_integrat
         risk_file_sha256=hashlib.sha256(
             _bounded_source(root / "config/risk_policy.yaml")
         ).hexdigest(),
+        prompt_digests=prompt_digests(),
         max_turns=8,
         wall_seconds=600,
     )
