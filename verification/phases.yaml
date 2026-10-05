@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-PROVIDER-FAILURE-ARTIFACT:
+    selectors:
+    - tests/harness/test_provider_failure_artifact.py
+    expected_nodes:
+    - tests/harness/test_provider_failure_artifact.py::test_failure_artifact_requires_exact_claim_and_reproducibly_unsupported_private_response
   P07-OPENAI-COST-BOUND:
     selectors:
     - tests/harness/test_openai_cost_bound.py
@@ -2942,6 +2947,23 @@ phases:
         - tests/gateway/test_gateway_runtime.py
       required_artifacts: []
   P07:
+    provider-failure-artifact:
+      implemented: true
+      requires:
+      - P07:openai-cost-bound
+      - P07:provider-turn-ledger
+      cases:
+      - P07-PROVIDER-FAILURE-ARTIFACT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/harness/provider_failure_artifact.py
+        - src/least_privilege_agent/harness/openai_adapter.py
+        - src/least_privilege_agent/harness/openai_controller.py
+        - tests/harness/test_provider_failure_artifact.py
+      required_artifacts: []
     openai-cost-bound:
       implemented: true
       requires:

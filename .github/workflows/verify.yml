@@ -75,6 +75,8 @@ jobs:
         run: make verify-phase PHASE=P07 STAGE=provider-tool-dispatch
       - name: Verify conservative OpenAI cost accounting
         run: make verify-phase PHASE=P07 STAGE=openai-cost-bound
+      - name: Verify retained rejected provider response evidence
+        run: make verify-phase PHASE=P07 STAGE=provider-failure-artifact
       - name: Verify development corpus provenance and exact inputs
         run: make verify-phase PHASE=P07 STAGE=development-corpus
       - name: Verify authored wrong-target development counterpart
