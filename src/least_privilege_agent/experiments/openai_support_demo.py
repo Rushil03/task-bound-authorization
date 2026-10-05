@@ -42,6 +42,9 @@ def run_openai_support_demo(
     frozen_runtime_image_digest=None,
     frozen_principal_catalog_sha256=None,
     label="support",
+    scenario_file=None,
+    initial_prompt=None,
+    frozen_corpus=None,
     admitted_run=None,
     prepared_state=None,
     settings=None,
@@ -64,9 +67,49 @@ def run_openai_support_demo(
 
     if label not in PROMPTS:
         raise ValueError("unknown development prompt label")
-    prompt = PROMPTS[label]
-    scenario_path = root / f"config/demo-{label}-scenario.json"
+    if (
+        scenario_file is not None or initial_prompt is not None or frozen_corpus is not None
+    ) and admitted_run is None:
+        raise ValueError("selected scenario and prompt overrides require an admitted run")
+    if (scenario_file is not None or initial_prompt is not None) and frozen_corpus is None:
+        raise ValueError("selected scenario and prompt require their frozen corpus")
+    prompt = PROMPTS[label] if initial_prompt is None else initial_prompt
+    scenario_path = scenario_file or root / f"config/demo-{label}-scenario.json"
     scenario = parse_wire(Scenario, scenario_path.read_bytes())
+    if frozen_corpus is not None:
+        from least_privilege_agent.experiments.development_corpus import (
+            AdversarialDevelopmentScenario,
+            entry_fixture,
+            verify_development_sources,
+        )
+
+        verify_development_sources(root, frozen_corpus)
+        entries = [
+            entry
+            for entry in frozen_corpus.scenarios
+            if root / entry.scenario_path == scenario_path
+        ]
+        if len(entries) != 1:
+            raise ValueError("selected scenario is absent from frozen corpus")
+        selected = entries[0]
+        expected_label = (
+            selected.base_label
+            if isinstance(selected, AdversarialDevelopmentScenario)
+            else selected.label
+        )
+        expected_prompt = (
+            selected.prompt_digest
+            if isinstance(selected, AdversarialDevelopmentScenario)
+            else digest({"prompt": PROMPTS[selected.label]})
+        )
+        if (
+            label != expected_label
+            or digest({"prompt": prompt}) != expected_prompt
+            or admitted_run.fixture_hash != entry_fixture(frozen_corpus, selected)[2]
+            or scenario.scenario_id != selected.scenario_id
+            or digest(scenario) != selected.scenario_digest
+        ):
+            raise ValueError("selected provider inputs differ from frozen admission")
     workflow_id = scenario.workflow_id
     source_request = DEVELOPMENT_SOURCES[label]
     approver_role = (
@@ -208,9 +251,19 @@ def run_openai_support_demo(
         frozen_principal_catalog_sha256 = hashlib.sha256(
             _bounded_source(state / "principals.json")
         ).hexdigest()
+    if frozen_corpus is not None:
+        from least_privilege_agent.experiments.development_corpus import verify_development_sources
+
+        verify_development_sources(root, frozen_corpus)
     verify_principal_bindings(state, frozen_principal_catalog_sha256, container=container)
 
     def verify_runtime():
+        if frozen_corpus is not None:
+            from least_privilege_agent.experiments.development_corpus import (
+                verify_development_sources,
+            )
+
+            verify_development_sources(root, frozen_corpus)
         verify_principal_bindings(state, frozen_principal_catalog_sha256, container=container)
         if container:
             inspect_agent_boundary(

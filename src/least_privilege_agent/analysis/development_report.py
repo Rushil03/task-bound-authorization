@@ -17,7 +17,10 @@ from least_privilege_agent.experiments.development_admission import (
     DevelopmentAdmission,
     DevelopmentManifest,
 )
-from least_privilege_agent.experiments.development_corpus import verify_development_sources
+from least_privilege_agent.experiments.development_corpus import (
+    entry_fixture,
+    verify_development_sources,
+)
 from least_privilege_agent.experiments.development_execution import (
     DevelopmentBatchResult,
     DevelopmentExecutionClaim,
@@ -199,7 +202,7 @@ def reproduce_development_report(*, state_dir, batch_sha256):
                     or run.policy_hash != admitted.policy_hash
                     or run.scheduled_cell_id != planned.scheduled_cell_id
                     or run.experiment_id != planned.experiment_id
-                    or run.fixture_hash != manifest.corpus.fixture_hash
+                    or run.fixture_hash != entry_fixture(manifest.corpus, entry)[2]
                     or first.prepared_input is None
                     or digest({"prompt": first.prepared_input.initial_input.prompt})
                     != claim.prompt_digest
