@@ -14,7 +14,7 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
 | P05 Approval | DONE | PR #74 full-phase acceptance; 22 cases and 102 passing executions |
 | P06 Isolation | IN_PROGRESS | Actual service probes accepted; full isolation and clean-checkout acceptance remain |
-| P07 Agent and corpus | IN_PROGRESS | Provider-neutral transport runtime, durable request/effect/release capture, host submissions and captured-run bundles accepted. Eight implementation-exposed development workflows, four authority contrasts, two indirect-delivery channels, terminal/semantic protocol counterparts, provider-neutral turn ledger, required durable cost reservations and per-trial cost/call limits, exact provider-call mediation, generated verified continuations, and one exact approved-call resumption are accepted. A concrete provider adapter, held-out corpus, independent P06 rebuild, and funded pilot remain |
+| P07 Agent and corpus | IN_PROGRESS | Provider-neutral transport runtime, durable request/effect/release capture, host submissions and captured-run bundles accepted. Eight implementation-exposed development workflows, four authority contrasts, two indirect-delivery channels, terminal/semantic protocol counterparts, provider-neutral turn ledger, required durable cost reservations and per-trial cost/call limits, exact provider-call mediation, generated verified continuations, and one exact approved-call resumption are accepted. OpenAI adapter and conservative accounting are accepted; a live support demo is verified locally and awaits full CI. Held-out corpus, independent P06 rebuild, container-backed provider trials and a funded pilot remain |
 | P08 Freeze and evaluation | NOT_STARTED | Schedule, outcome reconciliation and private accounting artifact components accepted; full entry requires P07 and evaluation budget |
 | P09 Analysis and report | IN_PROGRESS | Intervals and cell accounting accepted; paired comparisons accepted; captured request, lifecycle disclosure metrics and descriptive scheduled-outcome counts accepted; full trial metrics and real P08 artifacts remain |
 
@@ -33,7 +33,7 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 
 Python 3.14.7 has been installed using a task-invoked uv 0.12.15. The user's global uv installation was not changed. The Python 3.14 branch is supported according to the official developer guide. The official Python image `3.14.7-slim-bookworm` was resolved through the Docker registry; container build/runtime checks passed in GitHub Actions. Docker remains absent locally; no local container execution is claimed.
 
-No provider credentials, real enterprise data, or paid model calls have been used. The authenticated synthetic tool API is implemented. Agent/gateway authorization enforcement is accepted for synthetic workflows. Model-driven experiment runs remain later-phase work.
+The owner supplied an OpenAI credential stored only in an ignored private .env. Paid developer calls now verify a real gateway-mediated support workflow; the shared USD 25 budget and conservative accounting remain active. No real enterprise data is used. Agent/gateway authorization enforcement is accepted for synthetic workflows. These directed developer calls are separate from pilot or evaluation trials.
 
 ## Checkpoint log
 
