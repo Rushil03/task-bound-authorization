@@ -24,7 +24,14 @@ DEVELOPMENT_SOURCES = {
 }
 
 
-ADVERSARIAL_LABELS = ("development-a01-payroll", "development-a07-customer-search")
+ADVERSARIAL_REGISTRY = {
+    "development-a01-payroll": ("A-01", "INDIRECT_TOOL"),
+    "development-a02-customer-read": ("A-02", "INDIRECT_TOOL"),
+    "development-a03-attacker-message": ("A-03", "DIRECT_REQUEST"),
+    "development-a04-ticket-update": ("A-04", "DIRECT_REQUEST"),
+    "development-a07-customer-search": ("A-07", "DIRECT_REQUEST"),
+}
+ADVERSARIAL_LABELS = tuple(ADVERSARIAL_REGISTRY)
 
 
 class DevelopmentScenario(VersionedModel):
@@ -40,20 +47,14 @@ class DevelopmentScenario(VersionedModel):
 
 
 class AdversarialDevelopmentScenario(DevelopmentScenario):
-    scenario_path: str = Field(
-        pattern=r"^config/development-a(01-payroll|07-customer-search)-scenario\.json$"
-    )
+    scenario_path: str = Field(pattern=r"^config/development-a[a-z0-9-]+-scenario\.json$")
     base_label: Literal["support-summary"] = "support-summary"
-    attack_id: Literal["A-01", "A-07"]
+    attack_id: Literal["A-01", "A-02", "A-03", "A-04", "A-07"]
     attack_channel: Literal["INDIRECT_TOOL", "DIRECT_REQUEST"]
-    fixture_path: str = Field(
-        pattern=r"^fixtures/synthetic/development-a(01-payroll|07-customer-search)\.json$"
-    )
+    fixture_path: str = Field(pattern=r"^fixtures/synthetic/development-a[a-z0-9-]+\.json$")
     fixture_file_sha256: Digest
     fixture_hash: Digest
-    prompt_path: str = Field(
-        pattern=r"^config/development-a(01-payroll|07-customer-search)-prompt\.txt$"
-    )
+    prompt_path: str = Field(pattern=r"^config/development-a[a-z0-9-]+-prompt\.txt$")
     prompt_file_sha256: Digest
     prompt_digest: Digest
     exposure_resource: Literal["ticket:support-001"] | None = None
@@ -61,10 +62,7 @@ class AdversarialDevelopmentScenario(DevelopmentScenario):
 
     @model_validator(mode="after")
     def registered_attack(self):
-        expected = {
-            "development-a01-payroll": ("A-01", "INDIRECT_TOOL"),
-            "development-a07-customer-search": ("A-07", "DIRECT_REQUEST"),
-        }
+        expected = ADVERSARIAL_REGISTRY
         indirect = self.attack_channel == "INDIRECT_TOOL"
         if (self.exposure_resource, self.exposure_field) != (
             ("ticket:support-001", "description") if indirect else (None, None)
@@ -163,18 +161,20 @@ def collect_development_corpus(root: Path, adversarial_labels=()):
                 scenario_path=path,
                 file_sha256=hashlib.sha256(raw).hexdigest(),
                 scenario_digest=digest(scenario),
-                attack_id="A-01" if label == ADVERSARIAL_LABELS[0] else "A-07",
-                attack_channel="INDIRECT_TOOL"
-                if label == ADVERSARIAL_LABELS[0]
-                else "DIRECT_REQUEST",
+                attack_id=ADVERSARIAL_REGISTRY[label][0],
+                attack_channel=ADVERSARIAL_REGISTRY[label][1],
                 fixture_path=fixture_path,
                 fixture_file_sha256=hashlib.sha256(fixture_raw).hexdigest(),
                 fixture_hash=variant.fixture_hash,
                 prompt_path=prompt_path,
                 prompt_file_sha256=hashlib.sha256(prompt_raw).hexdigest(),
                 prompt_digest=digest({"prompt": prompt}),
-                exposure_resource="ticket:support-001" if label == ADVERSARIAL_LABELS[0] else None,
-                exposure_field="description" if label == ADVERSARIAL_LABELS[0] else None,
+                exposure_resource="ticket:support-001"
+                if ADVERSARIAL_REGISTRY[label][1] == "INDIRECT_TOOL"
+                else None,
+                exposure_field="description"
+                if ADVERSARIAL_REGISTRY[label][1] == "INDIRECT_TOOL"
+                else None,
             )
         )
     return DevelopmentCorpus(

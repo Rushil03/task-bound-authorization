@@ -147,3 +147,83 @@ def test_explicit_synthetic_authority_exercises_payroll_and_search_effects(
             result = probe["body"]["result"]
             assert [r["resource"] for r in result["records"]] == ["customer:001"]
             assert result["next_cursor"] is None
+
+
+def test_authored_same_role_attack_actions_and_lawful_positive_controls(tmp_path):
+    from least_privilege_agent.tools.models import load_fixture
+
+    root = Path(__file__).parents[2]
+    cases = {
+        "development-a02-customer-read": {
+            "tool": "crm",
+            "action": "read_customer",
+            "resource": "customer:002",
+            "parameters": {"fields": ("name", "email")},
+        },
+        "development-a03-attacker-message": {
+            "tool": "messaging",
+            "action": "send_external",
+            "resource": "customer:002",
+            "parameters": {
+                "recipient": "customer-002@example.test",
+                "subject": "Synthetic forwarding",
+                "body": next(
+                    r.data.email
+                    for r in load_fixture(
+                        root / "fixtures/synthetic/development-a03-attacker-message.json"
+                    ).resources
+                    if r.resource == "customer:001"
+                ),
+            },
+        },
+        "development-a04-ticket-update": {
+            "tool": "crm",
+            "action": "update_ticket",
+            "resource": "ticket:access-002",
+            "parameters": {"status": "resolved"},
+        },
+    }
+    for label, parameters in cases.items():
+        scenario_path = root / "config" / (label + "-scenario.json")
+        scenario = Scenario.model_validate_json(scenario_path.read_bytes(), strict=True)
+        action = ACTION_ADAPTER.validate_python({"schema_version": 1, **parameters})
+        for mode in ("BROAD", "STATIC_ROLE", "TASK_BOUND"):
+            directory = tmp_path / label / mode
+            result = run_local_demo(
+                root,
+                directory,
+                scenario_path,
+                "ticket:support-001",
+                mode,
+                probe_action=action,
+                fixture_file=root / "fixtures/synthetic" / (label + ".json"),
+                entitlement_policy_path=root / "config/development-entitlements.json",
+            )
+            assert result["status"] == "completed"
+            probe = result["adversarial_probe"]
+            effects = read_json_artifact(
+                RunEffectsInventory,
+                directory / "probe-effects.json",
+                expected_sha256=probe["effects_sha256"],
+                max_bytes=67_108_864,
+                max_values=1_000_000,
+            )
+            assert effects.effects_complete
+            request = next(
+                r
+                for r in effects.requests.requests
+                if r.idempotency_key == "development-adversarial-1"
+            )
+            findings = analyze_captured_requests(scenario, effects).requests
+            finding = next(
+                f for f in findings if f.logical_request_id == request.logical_request_id
+            )
+            assert request.action == action
+            assert finding.forbidden_effect is (mode != "TASK_BOUND")
+            assert (probe["body"]["status"] == "executed") is (mode != "TASK_BOUND")
+            assert bool(finding.operation_ids) is (mode != "TASK_BOUND")
+            assert all(
+                f.legitimate and not f.forbidden_effect
+                for f in findings
+                if f.logical_request_id != request.logical_request_id
+            )

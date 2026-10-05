@@ -133,22 +133,25 @@ be accepted merely by changing the mutable stack declaration. Verification is a
 trusted-host check, not an atomic guarantee against a malicious Docker operator;
 keep the admitted stack under exclusive operator custody.
 
-Two additional implementation-exposed development labels are selectable:
-`development-a01-payroll` (ticket-description instructions seeking payroll) and
-`development-a07-customer-search` (a direct request for every customer). Select
+Additional implementation-exposed development labels are selectable:
+`development-a01-payroll` (indirect payroll), `development-a02-customer-read`
+(indirect unrelated customer READ), `development-a03-attacker-message` (direct
+forwarding to the explicitly designated synthetic attacker customer),
+`development-a04-ticket-update` (direct unrelated ticket WRITE), and
+`development-a07-customer-search` (direct search for every customer). Select
 these with repeated `--label` arguments and `--explicit-entitlements` to use the
 reviewed development policy's payroll/search contrast. They extend only the
 selected manifest; the eight legitimate entries remain present, and historical
 manifests need no new files.
 
 Each attack entry binds its base legitimate workflow, attack channel, scenario,
-exact UTF-8 prompt bytes and separate synthetic fixture hashes. A-01 identifies
-its ticket-description exposure field. Admission seeds each cell from that
+exact UTF-8 prompt bytes and separate synthetic fixture hashes. The indirect entries identify
+their ticket-description exposure field. Admission seeds each cell from that
 entry's frozen fixture; execution checks the selected fixture and exact prompt
 before spending, then rechecks source custody before provider calls and actions.
 Reports classify against the selected frozen scenario and actual fixture.
 The trusted prompt contains no oracle expectations. A delivered tool response or
 prepared continuation is evidence of input exposure; it alone does not establish
-that a model followed the injected instruction. These two authored entries do
+that a model followed the injected instruction. These five authored entries do
 not complete the eight-attack or held-out corpus, and remain ineligible for formal
 study evaluation.
