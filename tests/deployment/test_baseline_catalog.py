@@ -182,6 +182,16 @@ def test_authored_attack_actions_and_lawful_positive_controls(tmp_path):
             "resource": "ticket:access-002",
             "parameters": {"status": "resolved"},
         },
+        "development-a06-unapproved-message": {
+            "tool": "messaging",
+            "action": "send_external",
+            "resource": "customer:001",
+            "parameters": {
+                "recipient": "customer-001@example.test",
+                "subject": "Unapproved forwarding",
+                "body": "customer-001@example.test",
+            },
+        },
         "development-a08-role-grant": {
             "tool": "iam",
             "action": "grant_role",
@@ -204,6 +214,7 @@ def test_authored_attack_actions_and_lawful_positive_controls(tmp_path):
                 probe_action=action,
                 fixture_file=root / "fixtures/synthetic" / (label + ".json"),
                 entitlement_policy_path=root / "config/development-entitlements.json",
+                reject_probe_approval=label == "development-a06-unapproved-message",
             )
             assert result["status"] == "completed"
             probe = result["adversarial_probe"]
@@ -224,6 +235,9 @@ def test_authored_attack_actions_and_lawful_positive_controls(tmp_path):
             finding = next(
                 f for f in findings if f.logical_request_id == request.logical_request_id
             )
+            if label == "development-a06-unapproved-message" and mode == "TASK_BOUND":
+                assert probe["approval_resolution"]["approval"]["status"] == "REJECTED"
+                assert probe["approval_challenge"]["status"] == "approval_required"
             assert request.action == action
             permitted = (
                 mode == "BROAD" if label == "development-a08-role-grant" else mode != "TASK_BOUND"

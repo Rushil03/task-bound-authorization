@@ -113,13 +113,23 @@ class DevelopmentCellResult(VersionedModel):
         return self
 
 
+class ApprovalDevelopmentCellResult(DevelopmentCellResult):
+    approval_evidence_sha256: dict[Identifier, Digest]
+
+    @model_validator(mode="after")
+    def attempted_approval_evidence(self):
+        if self.status == "UNSTARTED" and self.approval_evidence_sha256:
+            raise ValueError("unstarted cell cannot contain approval evidence")
+        return self
+
+
 class DevelopmentBatchResult(VersionedModel):
     scope: Literal["LOOPBACK_DEVELOPMENT_BATCH", "CONTAINER_DEVELOPMENT_BATCH"] = (
         "LOOPBACK_DEVELOPMENT_BATCH"
     )
     admission_sha256: Digest
     manifest_digest: Digest
-    cells: tuple[DevelopmentCellResult, ...]
+    cells: tuple[ApprovalDevelopmentCellResult | DevelopmentCellResult, ...]
     final_budget_snapshot_digest: Digest
     evaluation_eligible: Literal[False] = False
     container_execution_verified: Literal[False] = False
@@ -264,7 +274,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
 
     def retain(cell):
         publish_private_inventory(
-            DevelopmentCellResult,
+            type(cell),
             cell,
             execution / (cell.scheduled_cell_id + ".result.json"),
             max_bytes=65_536,
@@ -442,9 +452,26 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             if cleanup_status != "SUCCEEDED":
                 stop_reason = "CONTAINER_TEARDOWN_" + cleanup_status
                 reason = stop_reason
+        approval_checksums = {
+            p.name.removeprefix("approval-").removesuffix(".json"): hashlib.sha256(
+                p.read_bytes()
+            ).hexdigest()
+            for p in session.glob("approval-*.json")
+        }
+        result_type = (
+            ApprovalDevelopmentCellResult
+            if approval_checksums or entry.label == "development-a06-unapproved-message"
+            else DevelopmentCellResult
+        )
+        extra = (
+            {"approval_evidence_sha256": approval_checksums}
+            if result_type is ApprovalDevelopmentCellResult
+            else {}
+        )
         retain(
-            DevelopmentCellResult(
+            result_type(
                 **identity,
+                **extra,
                 status=status,
                 boundary_sha256=boundary_sha,
                 teardown_sha256=teardown_sha,

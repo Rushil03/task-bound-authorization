@@ -459,7 +459,7 @@ def run_openai_support_demo(
                 recorded_at=int(time.time()),
             )
             from least_privilege_agent.experiments.controlled_approval import (
-                resolve_controlled_approval,
+                resolve_controlled_approval_with_evidence,
             )
             from least_privilege_agent.harness.openai_conversation import run_openai_conversation
             from least_privilege_agent.identity.lifecycle import TaskTransition
@@ -495,13 +495,21 @@ def run_openai_support_demo(
                         follow_redirects=False,
                     )
                 ) as review_client:
-                    resolution = resolve_controlled_approval(
+                    approval_evidence = resolve_controlled_approval_with_evidence(
                         scenario,
                         review_client,
                         approval_id=approval_id,
                         approver_token=reviewer,
                         command_id="live-approve-" + secrets.token_hex(8),
                     )
+                from least_privilege_agent.experiments.approval_evidence import (
+                    retain_approval_evidence,
+                )
+
+                retain_approval_evidence(
+                    control, approval_evidence, session / f"approval-{approval_id}.json"
+                )
+                resolution = approval_evidence.resolution
                 approvals.append(resolution)
                 return resolution.approval.status == "APPROVED"
 
