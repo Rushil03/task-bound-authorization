@@ -252,7 +252,6 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
 def test_adversarial_admission_freezes_selected_inputs_and_rejects_drift_before_key(tmp_path):
     from least_privilege_agent.experiments.development_admission import admit_development_runs
     from least_privilege_agent.experiments.development_corpus import (
-        ADVERSARIAL_LABELS,
         AdversarialDevelopmentScenario,
         collect_development_corpus,
         entry_fixture,
@@ -287,7 +286,7 @@ def test_adversarial_admission_freezes_selected_inputs_and_rejects_drift_before_
     assert digest(type(legacy).model_validate_json(legacy.model_dump_json())) == digest(legacy)
     manifest = build_development_manifest(
         root,
-        labels=ADVERSARIAL_LABELS,
+        labels=("development-a01-payroll", "development-a07-customer-search"),
         experiment_id="synthetic-adversarial-admission",
         spending_integrator="synthetic-budget-owner",
         budget=budget,
