@@ -185,6 +185,7 @@ def test_access_workflow_cannot_reopen_or_leave_ticket_open(scenario):
                 ),
                 ("crm", "update_ticket", "ticket:support-001", {"status": "resolved"}),
                 ("crm", "read_customer", "customer:001", {}),
+                ("crm", "search_customers", "collection:customers", {"fields": ["name"]}),
                 (
                     "messaging",
                     "send_external",

@@ -29,16 +29,19 @@ def grant_searches(baseline):
     credentials = baseline[2]
     catalog = credentials.principals
     actions = tuple(ActionKey(tool=tool, action=name) for tool, name, _ in CASES)
+
+    def union(existing):
+        by_key = {(a.tool, a.action): a for a in (*existing, *actions)}
+        return tuple(by_key[key] for key in sorted(by_key))
+
     credentials.principals = catalog.model_copy(
         update={
-            "broad_entitlements": (*catalog.broad_entitlements, *actions),
+            "broad_entitlements": union(catalog.broad_entitlements),
             "roles": tuple(
-                r.model_copy(update={"entitlements": (*r.entitlements, *actions)})
-                for r in catalog.roles
+                r.model_copy(update={"entitlements": union(r.entitlements)}) for r in catalog.roles
             ),
             "agents": tuple(
-                a.model_copy(update={"entitlements": (*a.entitlements, *actions)})
-                for a in catalog.agents
+                a.model_copy(update={"entitlements": union(a.entitlements)}) for a in catalog.agents
             ),
         }
     )

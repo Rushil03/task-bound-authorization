@@ -261,6 +261,32 @@ def verify(root: Path, output: Path):
             ]
             business = Database(state / "business/business.sqlite")
             initial = business.snapshot("local-run")
+            searched = probe(
+                "agent_data",
+                "action",
+                {
+                    "token": agent,
+                    "key": "container-scoped-customer-search",
+                    "action": {
+                        "tool": "crm",
+                        "action": "search_customers",
+                        "resource": "collection:customers",
+                        "parameters": {"fields": ["name"], "limit": 1},
+                    },
+                },
+            )
+            assert searched["code"] == 200, searched
+            result = searched["body"]["result"]
+            assert [r["resource"] for r in result["records"]] == ["customer:001"]
+            assert result["next_cursor"] is None
+            receipt = Engine(business, cursor_key=(state / "cursor.key").read_bytes()).receipt(
+                "local-run", searched["body"]["operation_id"]
+            )
+            assert receipt.outcome == "COMMITTED"
+            assert len(receipt.effects) == 1
+            assert (
+                receipt.effects[0].kind == "READ" and receipt.effects[0].resource == "customer:001"
+            )
             approvals = 0
             for index, request in enumerate(actions):
                 payload = {
@@ -516,7 +542,8 @@ def verify(root: Path, output: Path):
                 agent_network_boundary="agent-data-only-host-provider-orchestration",
                 harness_runtime="production-gateway-executor",
                 projected_model_input="verified-common-catalog-and-no-credentials",
-                actions=3,
+                actions=4,
+                task_customer_search="assigned-only-effects-and-output",
                 approvals=approvals,
                 final_state="verified",
                 duplicate_effects=0,

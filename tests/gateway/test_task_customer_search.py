@@ -8,6 +8,9 @@ from least_privilege_agent.tools.engine import Engine
 from tests.gateway.test_action_http import client, post
 from tests.gateway.test_admit import admit
 from tests.gateway.test_admit import authority as authority
+from tests.gateway.test_baseline_action import client as baseline_client
+from tests.gateway.test_baseline_admit import baseline_for
+from tests.gateway.test_baseline_admit import token_for as baseline_token
 from tests.gateway.test_task_action import token_for
 from tests.identity.test_compile import setup as setup
 
@@ -74,3 +77,39 @@ def test_search_admission_rechecks_marker_and_selected_customer_versions(authori
         admit(authority, token, proposal)
     with business.connect() as connection:
         assert connection.execute("SELECT count(*) FROM operations").fetchone()[0] == 0
+
+
+def test_baseline_cursor_and_small_output_cap_stop_before_task_read(authority, setup, tmp_path):
+    directory = tmp_path / "baseline-control"
+    directory.mkdir()
+    baseline = baseline_for(setup, directory, "BROAD")
+    page = post(
+        baseline_client(baseline), baseline_token(baseline), key="baseline-page", body=search()
+    )
+    assert page.status_code == 200, page.json()
+    cursor = page.json()["result"]["next_cursor"]
+    assert cursor
+    failed = post(
+        client(authority),
+        token_for(authority),
+        key="transplanted-cursor",
+        body=search(cursor=cursor),
+    )
+    engine = Engine(authority[1], cursor_key=b"c" * 32, clock=lambda: 101)
+    receipt = engine.receipt("run-1", failed.json()["operation_id"])
+    assert receipt.outcome == "FAILED_NO_EFFECT" and receipt.reason == "invalid_cursor"
+    assert receipt.effects == ()
+    control, business, credentials = authority[:3]
+    proposal = prepare_task_proposal(
+        control,
+        business,
+        credentials,
+        token_for(authority),
+        "small-search",
+        "small-search-op",
+        search(),
+        max_result_bytes=1,
+    ).proposal
+    admitted = admit(authority, token_for(authority), proposal)
+    receipt = engine.execute(admitted.record.intent)
+    assert receipt.outcome == "FAILED_NO_EFFECT" and receipt.effects == ()

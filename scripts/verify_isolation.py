@@ -66,7 +66,8 @@ class IsolationReport(BaseModel):
     provider_driver_agent_boundary: ProviderDriverAgentBoundary
     harness_runtime: Literal["production-gateway-executor"]
     projected_model_input: Literal["verified-common-catalog-and-no-credentials"]
-    actions: Literal[3]
+    actions: Literal[4]
+    task_customer_search: Literal["assigned-only-effects-and-output"]
     approvals: Literal[1]
     final_state: Literal["verified"]
     duplicate_effects: Literal[0]
