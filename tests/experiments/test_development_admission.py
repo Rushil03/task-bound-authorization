@@ -170,3 +170,23 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
         declaration = json.loads((container_state / actual.run_id / "stack.json").read_text())
         assert declaration["agent_network_roles"] == ["agent_data"]
     assert ledger.snapshot() == before
+
+    # A checksum-valid manifest with a changed implementation cannot admit spending.
+    from least_privilege_agent.harness.implementation_freeze import implementation_digest
+
+    assert manifest.implementation_digest == implementation_digest()
+    changed = manifest.model_copy(update={"implementation_digest": "0" * 64})
+    changed_path = tmp_path / "changed-implementation.json"
+    changed_sha = publish_private_inventory(
+        DevelopmentManifest, changed, changed_path, max_bytes=1_048_576, max_values=100_000
+    )
+    with pytest.raises(ValueError, match="implementation differs"):
+        admit_development_runs(
+            root=root,
+            manifest_path=changed_path,
+            manifest_sha256=changed_sha,
+            cost_directory=cost,
+            state_dir=tmp_path / "changed-implementation-admission",
+        )
+    assert not (tmp_path / "changed-implementation-admission").exists()
+    assert ledger.snapshot() == before

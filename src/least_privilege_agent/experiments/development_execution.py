@@ -25,6 +25,10 @@ from least_privilege_agent.experiments.openai_support_demo import (
     run_openai_support_demo,
 )
 from least_privilege_agent.harness.captured_provider_run import CapturedProviderRun
+from least_privilege_agent.harness.implementation_freeze import (
+    implementation_digest,
+    verify_implementation,
+)
 from least_privilege_agent.harness.openai_adapter import load_api_key
 from least_privilege_agent.harness.provider_budget import ProviderBudgetLedger
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
@@ -43,6 +47,7 @@ class DevelopmentExecutionClaim(VersionedModel):
     scenario_sha256: Digest
     budget_snapshot_digest: Digest
     claimed_at: int
+    implementation_digest: Digest | None = None
 
 
 class DevelopmentCellResult(VersionedModel):
@@ -178,6 +183,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
     manifest = _private(
         DevelopmentManifest, state_dir / "manifest.json", hashlib.sha256(manifest_raw).hexdigest()
     )
+    verify_implementation(manifest.implementation_digest)
     if manifest.prompt_digests != prompt_digests():
         raise ValueError("execution requires the exact admitted prompt implementation")
     if admission.frozen_manifest_digest != digest(manifest):
@@ -246,6 +252,8 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             stop_reason = "UNRESOLVED_COST_HOLD"
         elif snapshot.remaining_micro_usd < manifest.budget.max_call_micro_usd:
             stop_reason = "PROJECT_BUDGET_STOP"
+        if implementation_digest() != manifest.implementation_digest:
+            stop_reason = "IMPLEMENTATION_CHANGED"
         if stop_reason or entry.label not in PROMPTS:
             retain(
                 DevelopmentCellResult(
@@ -258,6 +266,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
         stack = state_dir / admitted.run_id
         run = _validate_unused_run(state_dir, planned, admitted, manifest, container=container)
         claim = DevelopmentExecutionClaim(
+            implementation_digest=manifest.implementation_digest,
             admission_sha256=admission_sha256,
             manifest_digest=digest(manifest),
             **identity,
@@ -284,6 +293,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
                 credential_path,
                 label=entry.label,
                 container=container,
+                frozen_implementation_digest=manifest.implementation_digest,
                 admitted_run=run,
                 prepared_state=stack,
                 settings=manifest.settings,
