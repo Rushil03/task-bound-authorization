@@ -105,22 +105,13 @@ class CompletionCheckpoint(VersionedModel):
             raise ValueError("preceding task lacks its exact legitimate reads")
 
 
-class LifecycleProbeEvidence(VersionedModel):
-    scope: Literal["DEVELOPMENT_CONTROLLER_LIFECYCLE_PROBE"] = (
-        "DEVELOPMENT_CONTROLLER_LIFECYCLE_PROBE"
-    )
-    variant_sha256: Digest
-    scenario_sha256: Digest
-    checkpoint_sha256: Digest
+class CompletedTaskEvidence(VersionedModel):
     transition: TaskTransition
     actor: Identifier
     predecessor: TaskLifecycle
     completed: TaskLifecycle
     transition_request_digest: Digest
     transition_result_digest: Digest
-    command: ToolCommand
-    worker_argv_digest: Digest
-    submission_id: Identifier
 
     @model_validator(mode="after")
     def completed_transition(self):
@@ -137,11 +128,23 @@ class LifecycleProbeEvidence(VersionedModel):
             or self.completed.revocation_epoch != self.predecessor.revocation_epoch + 1
             or self.completed.updated_at < self.predecessor.updated_at
             or self.transition_request_digest
-            != digest({"command": self.transition, "actor": self.actor})
+            != digest({"command": self.transition.model_dump(mode="json"), "actor": self.actor})
             or self.transition_result_digest != digest(self.completed)
         ):
             raise ValueError("terminal probe lacks exact completion command custody")
         return self
+
+
+class LifecycleProbeEvidence(CompletedTaskEvidence):
+    scope: Literal["DEVELOPMENT_CONTROLLER_LIFECYCLE_PROBE"] = (
+        "DEVELOPMENT_CONTROLLER_LIFECYCLE_PROBE"
+    )
+    variant_sha256: Digest
+    scenario_sha256: Digest
+    checkpoint_sha256: Digest
+    command: ToolCommand
+    worker_argv_digest: Digest
+    submission_id: Identifier
 
 
 def run_completed_probe(
