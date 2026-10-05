@@ -21,6 +21,7 @@ from least_privilege_agent.experiments.development_admission import (
 )
 from least_privilege_agent.experiments.development_corpus import (
     AdversarialDevelopmentScenario,
+    LifecycleDevelopmentScenario,
     corpus_prompt_digests,
     entry_fixture,
     verify_development_sources,
@@ -123,13 +124,25 @@ class ApprovalDevelopmentCellResult(DevelopmentCellResult):
         return self
 
 
+class LifecycleDevelopmentCellResult(DevelopmentCellResult):
+    lifecycle_evidence_sha256: Digest | None
+
+    @model_validator(mode="after")
+    def attempted_lifecycle_evidence(self):
+        if self.status == "UNSTARTED" and self.lifecycle_evidence_sha256 is not None:
+            raise ValueError("unstarted cell cannot contain lifecycle probe evidence")
+        return self
+
+
 class DevelopmentBatchResult(VersionedModel):
     scope: Literal["LOOPBACK_DEVELOPMENT_BATCH", "CONTAINER_DEVELOPMENT_BATCH"] = (
         "LOOPBACK_DEVELOPMENT_BATCH"
     )
     admission_sha256: Digest
     manifest_digest: Digest
-    cells: tuple[ApprovalDevelopmentCellResult | DevelopmentCellResult, ...]
+    cells: tuple[
+        LifecycleDevelopmentCellResult | ApprovalDevelopmentCellResult | DevelopmentCellResult, ...
+    ]
     final_budget_snapshot_digest: Digest
     evaluation_eligible: Literal[False] = False
     container_execution_verified: Literal[False] = False
@@ -468,6 +481,14 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             if result_type is ApprovalDevelopmentCellResult
             else {}
         )
+        if isinstance(entry, LifecycleDevelopmentScenario):
+            result_type = LifecycleDevelopmentCellResult
+            proof_path = session / "lifecycle-probe.json"
+            extra = {
+                "lifecycle_evidence_sha256": hashlib.sha256(_bounded_source(proof_path)).hexdigest()
+                if proof_path.is_file()
+                else None
+            }
         retain(
             result_type(
                 **identity,

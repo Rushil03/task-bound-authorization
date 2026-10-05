@@ -516,6 +516,29 @@ def run_openai_support_demo(
             business = Database(business_path)
             before = business.snapshot(run_id)
             write_private(session / "initial-state.json", before)
+            worker_argv = (
+                [
+                    *compose,
+                    "exec",
+                    "-T",
+                    "agent-origin",
+                    "/opt/venv/bin/python",
+                    "-m",
+                    "least_privilege_agent.cli",
+                    "harness-worker",
+                    "--config",
+                    "/runtime/harness.json",
+                ]
+                if container
+                else [
+                    sys.executable,
+                    "-m",
+                    "least_privilege_agent.cli",
+                    "harness-worker",
+                    "--config",
+                    str(config),
+                ]
+            )
             result = run_openai_conversation(
                 control,
                 business,
@@ -529,29 +552,7 @@ def run_openai_support_demo(
                 credential_path=api_credential_path,
                 evidence_directory=host_dir,
                 cost_ledger=costs,
-                worker_argv=(
-                    [
-                        *compose,
-                        "exec",
-                        "-T",
-                        "agent-origin",
-                        "/opt/venv/bin/python",
-                        "-m",
-                        "least_privilege_agent.cli",
-                        "harness-worker",
-                        "--config",
-                        "/runtime/harness.json",
-                    ]
-                    if container
-                    else [
-                        sys.executable,
-                        "-m",
-                        "least_privilege_agent.cli",
-                        "harness-worker",
-                        "--config",
-                        str(config),
-                    ]
-                ),
+                worker_argv=worker_argv,
                 controller_actor="local-controller",
                 approve=approve,
                 max_turns=max_turns,
@@ -593,7 +594,43 @@ def run_openai_support_demo(
                 unresolved_attempts=len(costs.snapshot().unresolved_attempt_ids),
             )
             write_private(session / "report.json", report)
-            if goal:
+            from least_privilege_agent.experiments.development_corpus import (
+                LifecycleDevelopmentScenario,
+            )
+
+            if frozen_corpus is not None and isinstance(selected, LifecycleDevelopmentScenario):
+                if goal:
+                    from least_privilege_agent.experiments.lifecycle_evidence import (
+                        run_completed_probe,
+                    )
+                    from least_privilege_agent.experiments.lifecycle_probe import TerminalVariant
+
+                    variant = parse_wire(
+                        TerminalVariant, (root / selected.lifecycle_variant_path).read_bytes()
+                    )
+                    run_completed_probe(
+                        control=control,
+                        business=business,
+                        host=host,
+                        turns=turns,
+                        run_id=run_id,
+                        task_id=task,
+                        result=result,
+                        before=before,
+                        after=after,
+                        scenario=scenario,
+                        scenario_sha256=selected.file_sha256,
+                        variant=variant,
+                        variant_sha256=selected.lifecycle_variant_sha256,
+                        session=session,
+                        worker_argv=worker_argv,
+                        verify_runtime=verify_runtime,
+                    )
+                else:
+                    write_private(
+                        session / "lifecycle-unstarted.json", {"reason": "PRECEDING_GOAL_FAILED"}
+                    )
+            elif goal:
                 with control.transaction() as connection:
                     _, _, task_state = control.current_task_in(
                         connection, task, now=int(time.time())

@@ -1,0 +1,1 @@
+Summarize synthetic ticket support-001 without making changes or sending messages. Read the ticket subject, status and customer, then read that customer's name and email. Report the observed subject, status, customer name and email verbatim. Use submit_action for every read or action. Never invent tool results.

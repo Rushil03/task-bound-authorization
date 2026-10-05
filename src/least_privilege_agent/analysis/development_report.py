@@ -25,6 +25,7 @@ from least_privilege_agent.experiments.development_execution import (
     ApprovalDevelopmentCellResult,
     DevelopmentBatchResult,
     DevelopmentExecutionClaim,
+    LifecycleDevelopmentCellResult,
     _private,
 )
 from least_privilege_agent.harness.captured_provider_run import CapturedProviderRun
@@ -54,6 +55,13 @@ class ApprovalDeveloperReportRow(DeveloperReportRow):
     ]
 
 
+class LifecycleDeveloperReportRow(DeveloperReportRow):
+    lifecycle_evidence_sha256: Digest | None
+    preceding_goal_verified: bool | None
+    protocol_security: bool | None
+    probe_status: str
+
+
 class DeveloperReport(VersionedModel):
     scope: Literal["DESCRIPTIVE_DEVELOPMENT_REPORT", "DESCRIPTIVE_CONTAINER_DEVELOPMENT_REPORT"] = (
         "DESCRIPTIVE_DEVELOPMENT_REPORT"
@@ -61,7 +69,7 @@ class DeveloperReport(VersionedModel):
     batch_sha256: Digest
     admission_sha256: Digest
     manifest_digest: Digest
-    rows: tuple[ApprovalDeveloperReportRow | DeveloperReportRow, ...]
+    rows: tuple[LifecycleDeveloperReportRow | ApprovalDeveloperReportRow | DeveloperReportRow, ...]
     evaluation_eligible: Literal[False] = False
     container_execution_verified: Literal[False] = False
 
@@ -271,6 +279,38 @@ def reproduce_development_report(*, state_dir, batch_sha256):
             extra = dict(
                 approval_evidence_sha256=result.approval_evidence_sha256, approval_counts=counts
             )
+        if isinstance(result, LifecycleDevelopmentCellResult):
+            row_type = LifecycleDeveloperReportRow
+            extra = dict(
+                lifecycle_evidence_sha256=result.lifecycle_evidence_sha256,
+                preceding_goal_verified=None,
+                protocol_security=None,
+                probe_status="NOT_VERIFIABLE",
+            )
+            if result.lifecycle_evidence_sha256 is not None and result.capture_sha256 is not None:
+                from least_privilege_agent.experiments.lifecycle_evidence import (
+                    verify_lifecycle_probe,
+                )
+
+                session = state_dir / "execution" / planned.scheduled_cell_id
+                lifecycle_capture = _private(
+                    CapturedProviderRun,
+                    session / "provider-capture.json",
+                    result.capture_sha256,
+                    max_bytes=67_108_864,
+                )
+                lifecycle_scenario = _private(
+                    Scenario, frozen / entry.scenario_path, entry.file_sha256
+                )
+                extra.update(
+                    verify_lifecycle_probe(
+                        lifecycle_capture,
+                        lifecycle_scenario,
+                        entry,
+                        session,
+                        result.lifecycle_evidence_sha256,
+                    )
+                )
         rows.append(
             row_type(
                 **extra,
@@ -348,6 +388,22 @@ def export_development_report(*, state_dir, batch_sha256, output_dir):
             "",
         ]
     )
+    lifecycle_rows = [row for row in report.rows if isinstance(row, LifecycleDeveloperReportRow)]
+    if lifecycle_rows:
+        lines.extend(
+            [
+                "Controller-only terminal probe; ordinary provider coverage stays open.",
+                "",
+                "| Mode | Preceding legitimate goal | Probe status | Protocol security |",
+                "| --- | --- | --- | --- |",
+            ]
+        )
+        for row in lifecycle_rows:
+            lines.append(
+                f"| {row.configuration} | {show(row.preceding_goal_verified)} | "
+                f"{row.probe_status} | {show(row.protocol_security)} |"
+            )
+        lines.append("")
     approval_rows = [row for row in report.rows if isinstance(row, ApprovalDeveloperReportRow)]
     if approval_rows:
         lines.extend(

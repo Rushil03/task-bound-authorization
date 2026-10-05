@@ -16,6 +16,7 @@ from least_privilege_agent.experiments.development_corpus import (
     ADVERSARIAL_LABELS,
     AdversarialDevelopmentScenario,
     DevelopmentCorpus,
+    LifecycleDevelopmentScenario,
     collect_development_corpus,
     corpus_prompt_digests,
     entry_fixture,
@@ -163,6 +164,8 @@ def freeze_development_inputs(root, target, manifest):
         if isinstance(entry, AdversarialDevelopmentScenario):
             expected[entry.fixture_path] = entry.fixture_file_sha256
             expected[entry.prompt_path] = entry.prompt_file_sha256
+        if isinstance(entry, LifecycleDevelopmentScenario):
+            expected[entry.lifecycle_variant_path] = entry.lifecycle_variant_sha256
     if manifest.entitlement_policy_sha256 is not None:
         expected["config/development-entitlements.json"] = manifest.entitlement_policy_sha256
     for relative, checksum in expected.items():
