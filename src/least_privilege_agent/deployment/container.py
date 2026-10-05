@@ -16,11 +16,26 @@ def provision_container(
     run_id="local-run",
     trial_attempt_id="local-attempt",
     agent_provider_egress=True,
+    configuration="TASK_BOUND",
+    workflow_id="support_resolution",
+    source_request="ticket:support-001",
+    experiment_id="local-experiment",
+    scheduled_cell_id="local-cell",
 ) -> dict:
     """Prepare trusted services; the provider-neutral harness has no provider adapter."""
     if os.getuid() == 0:
         raise ValueError("container provisioning requires a non-root operator")
-    manifest = provision_local(root, state_dir, run_id=run_id, trial_attempt_id=trial_attempt_id)
+    manifest = provision_local(
+        root,
+        state_dir,
+        run_id=run_id,
+        trial_attempt_id=trial_attempt_id,
+        configuration=configuration,
+        workflow_id=workflow_id,
+        source_request=source_request,
+        experiment_id=experiment_id,
+        scheduled_cell_id=scheduled_cell_id,
+    )
     state_dir = Path(manifest["configs"]["tools"]).parent
     for name, database in (("business", "business.sqlite"), ("control", "control.sqlite")):
         directory = state_dir / name

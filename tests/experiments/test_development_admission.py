@@ -1,0 +1,101 @@
+"""Provider-free admission over real synthetic fixture and authorization execution."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from least_privilege_agent.contracts.serialization import digest
+from least_privilege_agent.experiments.development_admission import (
+    DevelopmentAdmission,
+    DevelopmentManifest,
+    build_development_manifest,
+)
+from least_privilege_agent.harness.openai_adapter import OpenAISettings
+from least_privilege_agent.harness.provider_budget import ProviderBudget, ProviderBudgetLedger
+from least_privilege_agent.harness.request_inventory import publish_private_inventory
+from least_privilege_agent.raw_artifacts.json import read_json_artifact
+
+
+@pytest.mark.gate_case("P08-DEVELOPMENT-ADMISSION")
+def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials(tmp_path):
+    root = Path(__file__).parents[2]
+    tmp_path.chmod(0o700)
+    cost = tmp_path / "cost"
+    cost.mkdir(mode=0o700)
+    settings = OpenAISettings()
+    # A declared test budget has no provider credential and cannot cause a call.
+    budget = ProviderBudget(
+        budget_id="synthetic-development-admission-budget",
+        currency="USD",
+        provider=settings.provider,
+        model=settings.model,
+        settings_digest=digest(settings),
+        ceiling_micro_usd=25_000_000,
+        max_call_micro_usd=1_000_000,
+        max_trial_micro_usd=2_000_000,
+        max_trial_calls=12,
+    )
+    ledger = ProviderBudgetLedger(cost, budget)
+    before = ledger.snapshot()
+    manifest = build_development_manifest(
+        root,
+        labels=["support"],
+        experiment_id="synthetic-admission-experiment",
+        spending_integrator="synthetic-budget-owner",
+        budget=budget,
+    )
+    path = tmp_path / "manifest.json"
+    checksum = publish_private_inventory(
+        DevelopmentManifest, manifest, path, max_bytes=1_048_576, max_values=100_000
+    )
+    state = tmp_path / "admitted"
+    command = [
+        sys.executable,
+        "-m",
+        "least_privilege_agent.cli",
+        "pilot",
+        "--preflight",
+        "--root",
+        str(root),
+        "--manifest",
+        str(path),
+        "--manifest-sha256",
+        checksum,
+        "--cost-directory",
+        str(cost),
+        "--state-dir",
+        str(state),
+    ]
+    rejected = subprocess.run(
+        ["0" * 64 if value == checksum else value for value in command],
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    assert rejected.returncode and not state.exists()
+    completed = subprocess.run(command, capture_output=True, timeout=30, check=True)
+    summary = json.loads(completed.stdout)
+    report = read_json_artifact(
+        DevelopmentAdmission,
+        state / "admission.json",
+        expected_sha256=summary["sha256"],
+        max_bytes=1_048_576,
+        max_values=100_000,
+        expected_mode=0o600,
+    )
+    assert report.manifest_sha256 == checksum and report.frozen_manifest_digest == digest(manifest)
+    assert {cell.configuration for cell in report.cells} == {"BROAD", "STATIC_ROLE", "TASK_BOUND"}
+    assert len({cell.run_id for cell in report.cells}) == 3
+    assert len({cell.trial_attempt_id for cell in report.cells}) == 3
+    assert all(cell.provider_trial_status == "UNSTARTED" for cell in report.cells)
+    assert report.provider_calls == 0 and not report.evaluation_eligible
+    assert ledger.snapshot() == before
+    repeated = subprocess.run(command, capture_output=True, timeout=30, check=False)
+    assert repeated.returncode and ledger.snapshot() == before
+    with pytest.raises(ValueError):
+        DevelopmentManifest.model_validate_json(
+            manifest.model_copy(update={"max_turns": 13}).model_dump_json(), strict=True
+        )

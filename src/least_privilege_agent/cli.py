@@ -26,6 +26,9 @@ def main():
         ),
     )
     parser.add_argument("--manifest")
+    parser.add_argument("--manifest-sha256")
+    parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--cost-directory", type=Path)
     parser.add_argument("--config")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--state-dir", type=Path)
@@ -39,6 +42,52 @@ def main():
         "--component", choices=("agent", "gateway", "tools", "controller", "approver")
     )
     args = parser.parse_args()
+    if (args.preflight or args.manifest_sha256 or args.cost_directory) and args.command != "pilot":
+        parser.error("development admission options are only supported by pilot --preflight")
+    if args.command == "pilot" and args.preflight:
+        if (
+            not args.manifest
+            or not args.manifest_sha256
+            or not args.cost_directory
+            or not args.state_dir
+            or args.config
+            or args.component
+            or args.scenario
+            or args.source
+            or args.mode != "TASK_BOUND"
+            or args.base_port != 8080
+        ):
+            parser.error(
+                "pilot --preflight requires manifest/checksum, existing cost directory "
+                "and new state directory"
+            )
+        from .experiments.development_admission import admit_development_runs
+
+        try:
+            report, checksum = admit_development_runs(
+                root=args.root.resolve(),
+                manifest_path=Path(args.manifest),
+                manifest_sha256=args.manifest_sha256,
+                cost_directory=args.cost_directory,
+                state_dir=args.state_dir.absolute(),
+            )
+        except OSError, ValueError, RuntimeError, sqlite3.Error:
+            parser.exit(
+                1,
+                "development admission failed; inspect input hashes, shared budget "
+                "and retained state\n",
+            )
+        print(
+            json.dumps(
+                {
+                    "sha256": checksum,
+                    "admitted_cells": len(report.cells),
+                    "provider_calls": 0,
+                    "provider_trials_unstarted": len(report.cells),
+                }
+            )
+        )
+        return
     if args.base_port != 8080 and args.command != "provision-local":
         parser.error("--base-port is only supported by provision-local")
     if args.command in {"harness-action", "harness-worker"}:

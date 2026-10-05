@@ -6,8 +6,8 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
-from least_privilege_agent.contracts.base import Identifier
-from least_privilege_agent.contracts.protocol import RunRecord
+from least_privilege_agent.contracts.base import Identifier, ResourceID
+from least_privilege_agent.contracts.protocol import Mode, RunRecord
 from least_privilege_agent.contracts.serialization import canonical_bytes
 from least_privilege_agent.gateway.approver_runtime import ApproverDirectory, ApproverSettings
 from least_privilege_agent.gateway.runtime import GatewaySettings
@@ -30,11 +30,21 @@ def provision_local(
     base_port: int = 8080,
     run_id: str = "local-run",
     trial_attempt_id: str = "local-attempt",
+    configuration: Mode = "TASK_BOUND",
+    workflow_id: str = "support_resolution",
+    source_request: str = "ticket:support-001",
+    experiment_id: str = "local-experiment",
+    scheduled_cell_id: str = "local-cell",
 ) -> dict:
-    """Create a fresh support run; same-user loopback is not a container security boundary."""
+    """Create a fresh development run; loopback is not a container boundary."""
     root, state_dir = root.resolve(), state_dir.absolute()
     run_id = TypeAdapter(Identifier).validate_python(run_id, strict=True)
     trial_attempt_id = TypeAdapter(Identifier).validate_python(trial_attempt_id, strict=True)
+    configuration = TypeAdapter(Mode).validate_python(configuration, strict=True)
+    workflow_id = TypeAdapter(Identifier).validate_python(workflow_id, strict=True)
+    source_request = TypeAdapter(ResourceID).validate_python(source_request, strict=True)
+    experiment_id = TypeAdapter(Identifier).validate_python(experiment_id, strict=True)
+    scheduled_cell_id = TypeAdapter(Identifier).validate_python(scheduled_cell_id, strict=True)
     if not 1024 <= base_port <= 65532:
         raise ValueError("base port must leave room for four unprivileged listeners")
     # Exclusive creation prevents replacing, reusing, or following an existing state directory.
@@ -70,7 +80,7 @@ def provision_local(
     workflows = load_workflow_catalog(state_dir / "workflows.yaml")
     risk = load_risk_policy(state_dir / "risk_policy.yaml")
     policy = snapshot_policy(workflows, risk, operation_timeout_seconds=20)
-    workflow = workflows.policy("support_resolution")
+    workflow = workflows.policy(workflow_id)
     actions = tuple(rule.action for rule in workflow.actions)
     principal_path = write(
         "principals.json",
@@ -78,7 +88,7 @@ def provision_local(
             users=(
                 {
                     "user_id": "local-user",
-                    "role": "support",
+                    "role": workflow.allowed_start_roles[0],
                     "department": "synthetic",
                     "active": True,
                 },
@@ -91,7 +101,7 @@ def provision_local(
                     "entitlements": actions,
                 },
             ),
-            roles=({"role_id": "support", "entitlements": actions},),
+            roles=({"role_id": workflow.allowed_start_roles[0], "entitlements": actions},),
             broad_entitlements=actions,
         ),
     )
@@ -118,10 +128,10 @@ def provision_local(
     control.register(
         RunRecord(
             run_id=run_id,
-            experiment_id="local-experiment",
-            scheduled_cell_id="local-cell",
+            experiment_id=experiment_id,
+            scheduled_cell_id=scheduled_cell_id,
             trial_attempt_id=trial_attempt_id,
-            configuration="TASK_BOUND",
+            configuration=configuration,
             user_id="local-user",
             agent_id="local-agent",
             policy_hash=policy.policy_hash,
@@ -135,8 +145,8 @@ def provision_local(
             trial_attempt_id=trial_attempt_id,
             user_id="local-user",
             agent_id="local-agent",
-            workflow_id="support_resolution",
-            source_request="ticket:support-001",
+            workflow_id=workflow_id,
+            source_request=source_request,
             active=True,
         ),
     )
@@ -175,7 +185,7 @@ def provision_local(
             tool_gateway_key_path=key_paths["gateway"],
             tool_subject="local-gateway",
             tool_gateway_key_id="local-gateway-key",
-            configuration="TASK_BOUND",
+            configuration=configuration,
             per_operation_result_bytes=1000,
             port=base_port,
         ),
@@ -204,8 +214,8 @@ def provision_local(
         "boundary": "synthetic same-user loopback; no container isolation",
         "run_id": run_id,
         "workflow_id": workflow.workflow_id,
-        "source_request": "ticket:support-001",
-        "configuration": "TASK_BOUND",
+        "source_request": source_request,
+        "configuration": configuration,
         "policy_hash": policy.policy_hash,
         "fixture_hash": fixture.fixture_hash,
         "configs": paths,
