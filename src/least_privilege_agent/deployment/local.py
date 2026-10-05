@@ -9,6 +9,7 @@ from pydantic import TypeAdapter
 from least_privilege_agent.contracts.base import Identifier, ResourceID
 from least_privilege_agent.contracts.protocol import Mode, RunRecord
 from least_privilege_agent.contracts.serialization import canonical_bytes
+from least_privilege_agent.deployment.principal_grants import configured_entitlements
 from least_privilege_agent.gateway.approver_runtime import ApproverDirectory, ApproverSettings
 from least_privilege_agent.gateway.runtime import GatewaySettings
 from least_privilege_agent.identity.catalog import PrincipalCatalog
@@ -81,7 +82,7 @@ def provision_local(
     risk = load_risk_policy(state_dir / "risk_policy.yaml")
     policy = snapshot_policy(workflows, risk, operation_timeout_seconds=20)
     workflow = workflows.policy(workflow_id)
-    actions = tuple(rule.action for rule in workflow.actions)
+    actions, service_actions = configured_entitlements(workflows, workflow.allowed_start_roles[0])
     principal_path = write(
         "principals.json",
         PrincipalCatalog(
@@ -102,7 +103,7 @@ def provision_local(
                 },
             ),
             roles=({"role_id": workflow.allowed_start_roles[0], "entitlements": actions},),
-            broad_entitlements=actions,
+            broad_entitlements=service_actions,
         ),
     )
     directory_path = write(

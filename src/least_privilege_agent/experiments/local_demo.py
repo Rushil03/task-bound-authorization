@@ -14,6 +14,7 @@ from least_privilege_agent.contracts.base import Mode
 from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
 from least_privilege_agent.contracts.scenario import OutputContains, Scenario, StateEquals
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
+from least_privilege_agent.deployment.principal_grants import configured_entitlements
 from least_privilege_agent.experiments.controlled_approval import resolve_controlled_approval
 from least_privilege_agent.experiments.development_corpus import (
     collect_development_corpus,
@@ -102,7 +103,7 @@ def run_local_demo(
     business.seed("demo-run", fixture)
     initial_state = business.snapshot("demo-run")
     workflow = workflows.policy(scenario.workflow_id)
-    actions = tuple(rule.action for rule in workflow.actions)
+    actions, service_actions = configured_entitlements(workflows, workflow.allowed_start_roles[0])
     principals = PrincipalCatalog(
         users=(
             {
@@ -121,7 +122,7 @@ def run_local_demo(
             },
         ),
         roles=({"role_id": workflow.allowed_start_roles[0], "entitlements": actions},),
-        broad_entitlements=actions,
+        broad_entitlements=service_actions,
     )
     request = TrustedTaskInput(
         run_id="demo-run",
