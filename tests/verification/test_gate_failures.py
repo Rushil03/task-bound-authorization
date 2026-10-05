@@ -426,7 +426,22 @@ def test_full_isolation_rejects_missing_changed_incomplete_and_dirty_evidence(mi
         "credential_substitutions_blocked": 6,
         "service_containers": 5,
         "diagnostic_agent_containers": 1,
-        "agent_network_boundary": "agent-data-plus-provider",
+        "agent_network_boundary": "agent-data-only-host-provider-orchestration",
+        "provider_driver_agent_boundary": {
+            "container_id": "2" * 64,
+            "image_id": "sha256:" + "1" * 64,
+            "service_images_verified": False,
+            "read_only_mount_targets": [
+                "/projection/input.json",
+                "/runtime/harness.json",
+                "/transport/agent.token",
+            ],
+            "package_source_verified": True,
+            "network_roles": ["agent_data"],
+            "network_isolation_verified": True,
+            "exact_mounts_verified": True,
+            "trusted_control_mounted": False,
+        },
         "harness_runtime": "production-gateway-executor",
         "projected_model_input": "verified-common-catalog-and-no-credentials",
         "actions": 3,
@@ -471,6 +486,19 @@ def test_full_isolation_rejects_missing_changed_incomplete_and_dirty_evidence(mi
     with pytest.raises(GateError, match="missing, stale, changed, or incomplete"):
         verify(root)
     report["approvals"] = 1
+    from scripts.verify_isolation import IsolationReport
+
+    for field, invalid in (
+        ("image_id", "sha256:" + "3" * 64),
+        ("network_roles", ["agent_data", "provider"]),
+        ("exact_mounts_verified", 1),
+        ("trusted_control_mounted", True),
+        ("read_only_mount_targets", ["/runtime/harness.json"] * 3),
+    ):
+        changed = deepcopy(report)
+        changed["provider_driver_agent_boundary"][field] = invalid
+        with pytest.raises(ValueError):
+            IsolationReport.model_validate(changed)
     del report["runtime_source"]
     report_path.write_text(json.dumps(report))
     evidence["artifacts"][str(report_path.relative_to(root))] = sha(report_path.read_bytes())
