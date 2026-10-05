@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 import secrets
-import shutil
 import subprocess
 import tempfile
 import time
@@ -15,6 +14,7 @@ from pathlib import Path
 import jwt
 
 from least_privilege_agent.deployment.container import provision_container
+from least_privilege_agent.deployment.docker_cli import docker_client_argv
 from least_privilege_agent.gateway.approval_state import current_approval_in
 from least_privilege_agent.gateway.recovery_state import lookup_state_in
 from least_privilege_agent.harness.effects_inventory import collect_effects_inventory
@@ -101,7 +101,7 @@ def verify(root: Path, output: Path):
         state = Path(directory) / "stack"
         manifest = provision_container(root, state, agent_provider_egress=False)
         compose = [
-            "docker",
+            *docker_client_argv(),
             "compose",
             "--profile",
             "diagnostic",
@@ -427,7 +427,7 @@ def verify(root: Path, output: Path):
             ledger = HostLedger(host_private)
             control_store = ControlStore(state / "control/control.sqlite")
             worker = [
-                shutil.which("docker"),
+                *docker_client_argv(),
                 "exec",
                 "-i",
                 agent_container,

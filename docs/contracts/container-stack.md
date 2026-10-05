@@ -104,3 +104,35 @@ change has no Docker executable; declaration checks and missing-Docker rejection
 are local evidence only. A paid container-backed conversation must actually run
 before it can be accepted; neither a loopback success nor CI's provider-free
 probe satisfies that requirement or the owner's independent P06 rebuild.
+
+## Local Colima runtime selection
+
+For macOS development without Docker Desktop, a dedicated Colima profile can
+run the real Docker topology. This project was exercised with a named
+`least-privilege-agent` profile; it does not change the active Docker context.
+See the [Colima installation/runtime documentation](https://github.com/abiosoft/colima).
+
+```sh
+brew install colima docker docker-compose docker-buildx
+colima start least-privilege-agent --activate=false --ssh-config=false \
+  --cpu 2 --memory 4 --disk 15 --mount "$PWD:w"
+export DOCKER_HOST="unix://$HOME/.colima/least-privilege-agent/docker.sock"
+```
+
+Use a private Docker configuration with `cliPluginsExtraDirs` pointing to the
+Homebrew Docker plugin directory, and select it through `DOCKER_CONFIG`. Preserve
+existing Docker configuration instead of overwriting it. When running the
+container probe, set `TMPDIR` to a private directory under the mounted checkout;
+otherwise its temporary bind-mount sources are outside the VM's shared tree.
+
+The trusted host copies Docker host/context/config selection into explicit
+client arguments before launching a supervised worker. The worker continues to
+receive a sanitized environment; provider credentials are never propagated.
+Boundary inspection uses the same selected daemon as Compose and the worker.
+Do not change the selected daemon while a run is in progress. Stop the dedicated
+VM with `colima stop least-privilege-agent` after all project containers stop.
+
+Live developer workflows are selected with `--label` on
+`least_privilege_agent.experiments.openai_support_demo`; despite its historical
+module name, it supports all eight exposed scenarios. Container mode currently
+uses TASK_BOUND and is separate from the admitted loopback batch command.

@@ -19,7 +19,8 @@ def inspect_agent_boundary(compose_argv, manifest):
     identity = command([*compose_argv, "ps", "--quiet", "agent-origin"]).decode().strip()
     if not identity or "\n" in identity:
         raise ValueError("one running agent container required")
-    inspected = json.loads(command([compose_argv[0], "inspect", identity]))
+    docker_prefix = compose_argv[: compose_argv.index("compose")]
+    inspected = json.loads(command([*docker_prefix, "inspect", identity]))
     if len(inspected) != 1:
         raise ValueError("ambiguous agent inspection")
     actual = inspected[0]

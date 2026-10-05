@@ -110,8 +110,10 @@ def run_openai_support_demo(
             workflow_id=workflow_id,
             source_request=source_request,
         )
+        from least_privilege_agent.deployment.docker_cli import docker_client_argv
+
         compose = [
-            docker,
+            *docker_client_argv(),
             "compose",
             "--profile",
             "diagnostic",
