@@ -274,7 +274,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
 
     def retain(cell):
         publish_private_inventory(
-            DevelopmentCellResult,
+            type(cell),
             cell,
             execution / (cell.scheduled_cell_id + ".result.json"),
             max_bytes=65_536,
