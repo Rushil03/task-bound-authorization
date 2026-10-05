@@ -48,6 +48,7 @@ class DevelopmentManifest(VersionedModel):
     risk_file_sha256: Digest
     prompt_digests: dict[Identifier, Digest]
     implementation_digest: Digest | None = None
+    entitlement_policy_sha256: Digest | None = None
     max_turns: int = Field(ge=1, le=12)
     wall_seconds: int = Field(ge=1, le=3600)
 
@@ -103,7 +104,9 @@ def _bounded_source(path):
         return stream.read(1_048_577)
 
 
-def build_development_manifest(root, *, labels, experiment_id, spending_integrator, budget):
+def build_development_manifest(
+    root, *, labels, experiment_id, spending_integrator, budget, explicit_entitlements=False
+):
     corpus = collect_development_corpus(root)
     selected = tuple(s.scenario_id for s in corpus.scenarios if s.label in labels)
     if len(set(labels)) != len(labels) or len(selected) != len(labels):
@@ -129,6 +132,13 @@ def build_development_manifest(root, *, labels, experiment_id, spending_integrat
         ).hexdigest(),
         prompt_digests=prompt_digests(),
         implementation_digest=implementation_digest(),
+        entitlement_policy_sha256=(
+            hashlib.sha256(
+                _bounded_source(root / "config/development-entitlements.json")
+            ).hexdigest()
+            if explicit_entitlements
+            else None
+        ),
         max_turns=8,
         wall_seconds=600,
     )
@@ -144,6 +154,8 @@ def freeze_development_inputs(root, target, manifest):
         "config/risk_policy.yaml": manifest.risk_file_sha256,
         **{s.scenario_path: s.file_sha256 for s in manifest.corpus.scenarios},
     }
+    if manifest.entitlement_policy_sha256 is not None:
+        expected["config/development-entitlements.json"] = manifest.entitlement_policy_sha256
     for relative, checksum in expected.items():
         raw = _bounded_source(root / relative)
         if hashlib.sha256(raw).hexdigest() != checksum:
@@ -228,6 +240,11 @@ def admit_development_runs(
             source_request=entry.source_request,
             experiment_id=cell.experiment_id,
             scheduled_cell_id=cell.scheduled_cell_id,
+            entitlement_policy_path=(
+                frozen / "config/development-entitlements.json"
+                if manifest.entitlement_policy_sha256 is not None
+                else None
+            ),
             **({"agent_provider_egress": False} if container else {}),
         )
         if image_digest is not None:
@@ -257,6 +274,11 @@ def admit_development_runs(
             mode=cell.configuration,
             expected_scenario_sha256=entry.file_sha256,
             expected_fixture_sha256=manifest.corpus.fixture_file_sha256,
+            entitlement_policy_path=(
+                frozen / "config/development-entitlements.json"
+                if manifest.entitlement_policy_sha256 is not None
+                else None
+            ),
         )
         if summary["status"] != "completed":
             raise ValueError("deterministic development feasibility did not complete")
@@ -324,6 +346,7 @@ def main():
     parser.add_argument("--experiment-id", required=True)
     parser.add_argument("--spending-integrator", required=True)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--explicit-entitlements", action="store_true")
     args = parser.parse_args()
     budget = read_json_artifact(
         ProviderBudget,
@@ -340,6 +363,7 @@ def main():
         experiment_id=args.experiment_id,
         spending_integrator=args.spending_integrator,
         budget=budget,
+        explicit_entitlements=args.explicit_entitlements,
     )
     checksum = publish_private_inventory(
         DevelopmentManifest,

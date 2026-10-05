@@ -14,7 +14,7 @@ from least_privilege_agent.contracts.base import Mode
 from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
 from least_privilege_agent.contracts.scenario import OutputContains, Scenario, StateEquals
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
-from least_privilege_agent.deployment.principal_grants import configured_entitlements
+from least_privilege_agent.deployment.principal_grants import principal_entitlements
 from least_privilege_agent.experiments.controlled_approval import resolve_controlled_approval
 from least_privilege_agent.experiments.development_corpus import (
     collect_development_corpus,
@@ -63,6 +63,7 @@ def run_local_demo(
     capture_read_responses: bool = False,
     probe_after_task_completion: bool = False,
     reject_probe_approval: bool = False,
+    entitlement_policy_path: Path | None = None,
 ) -> dict:
     """Run an authored workflow in-process; this does not prove deployment isolation."""
     root, state_dir = root.resolve(), state_dir.resolve()
@@ -103,7 +104,9 @@ def run_local_demo(
     business.seed("demo-run", fixture)
     initial_state = business.snapshot("demo-run")
     workflow = workflows.policy(scenario.workflow_id)
-    actions, service_actions = configured_entitlements(workflows, workflow.allowed_start_roles[0])
+    actions, agent_actions, service_actions = principal_entitlements(
+        workflows, workflow.allowed_start_roles[0], entitlement_policy_path
+    )
     principals = PrincipalCatalog(
         users=(
             {
@@ -118,7 +121,7 @@ def run_local_demo(
                 "agent_id": "demo-agent",
                 "owner_user_id": "demo-user",
                 "active": True,
-                "entitlements": actions,
+                "entitlements": agent_actions,
             },
         ),
         roles=({"role_id": workflow.allowed_start_roles[0], "entitlements": actions},),

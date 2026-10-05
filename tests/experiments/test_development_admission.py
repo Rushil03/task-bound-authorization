@@ -46,6 +46,7 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
         experiment_id="synthetic-admission-experiment",
         spending_integrator="synthetic-budget-owner",
         budget=budget,
+        explicit_entitlements=True,
     )
     path = tmp_path / "manifest.json"
     checksum = publish_private_inventory(
@@ -106,6 +107,19 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
     from least_privilege_agent.tools.database import Database
 
     first = report.cells[0]
+    policy_path = state / "inputs/config/development-entitlements.json"
+    policy_raw = policy_path.read_bytes()
+    assert manifest.entitlement_policy_sha256 is not None
+    policy_path.write_bytes(policy_raw + b" ")
+    with pytest.raises(ValueError, match="synthetic entitlement policy changed"):
+        execute_development_admission(
+            state_dir=state,
+            admission_sha256=summary["sha256"],
+            cost_directory=cost,
+            credential_path=tmp_path / "no-credential",
+        )
+    assert not (state / "execution").exists() and ledger.snapshot() == before
+    policy_path.write_bytes(policy_raw)
     from least_privilege_agent.harness.principal_freeze import verify_principal_catalog
 
     catalog_path = state / first.run_id / "principals.json"

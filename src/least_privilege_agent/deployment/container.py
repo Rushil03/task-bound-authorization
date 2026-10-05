@@ -21,6 +21,7 @@ def provision_container(
     source_request="ticket:support-001",
     experiment_id="local-experiment",
     scheduled_cell_id="local-cell",
+    entitlement_policy_path=None,
 ) -> dict:
     """Prepare trusted services; the provider-neutral harness has no provider adapter."""
     if os.getuid() == 0:
@@ -35,6 +36,7 @@ def provision_container(
         source_request=source_request,
         experiment_id=experiment_id,
         scheduled_cell_id=scheduled_cell_id,
+        entitlement_policy_path=entitlement_policy_path,
     )
     state_dir = Path(manifest["configs"]["tools"]).parent
     for name, database in (("business", "business.sqlite"), ("control", "control.sqlite")):
