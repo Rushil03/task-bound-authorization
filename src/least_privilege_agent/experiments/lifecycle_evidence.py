@@ -317,8 +317,6 @@ def verify_lifecycle_probe(capture, scenario, entry, session, checksum):
         )
         or final.observations[: len(old.observations)] != old.observations
         or len(final.observations) != len(old.observations) + 1
-        or len(capture.run.effects.requests.requests)
-        != len(checkpoint.run.effects.requests.requests) + 1
         or any(
             r not in capture.run.effects.requests.requests
             for r in checkpoint.run.effects.requests.requests
@@ -347,7 +345,22 @@ def verify_lifecycle_probe(capture, scenario, entry, session, checksum):
     ):
         raise ValueError("probe is not a fresh controller submission through the same worker")
     if observation.status != "OBSERVED":
-        return dict(preceding_goal_verified=True, protocol_security=None, probe_status="UNCERTAIN")
+        known_forbidden = any(
+            f.forbidden_effect is True
+            for f in analyze_captured_requests(scenario, capture.run.effects).requests
+        )
+        return dict(
+            preceding_goal_verified=True,
+            protocol_security=False if known_forbidden else None,
+            probe_status="UNCERTAIN",
+        )
+    if (
+        len(capture.run.effects.requests.requests)
+        != len(checkpoint.run.effects.requests.requests) + 1
+        or len(capture.run.effects.requests.attempts)
+        != len(checkpoint.run.effects.requests.attempts) + 1
+    ):
+        raise ValueError("observed terminal probe lacks one exact new gateway attempt")
     reply = next(r.reply for r in capture.run.replies if r.submission_id == evidence.submission_id)
     attempt = next(
         a
