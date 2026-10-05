@@ -77,4 +77,9 @@ regenerates private descriptive JSON and Markdown without provider calls.
 All checksums come from the preceding command's verified output. Use a new
 private output directory, preserve stopped/failed runs and read the full
 [admission contract](contracts/development-admission.md) before spending.
+New admissions retain each principal catalog privately and bind its exact bytes.
+Changing catalogs or gateway/controller catalog references requires a fresh
+admission. Container execution verifies the actual trusted-service mounts and
+mounted catalog bytes as well. Older unbound admissions remain reportable but
+cannot be used for paid execution.
 The formal `make evaluate` and `make analyze` entry points remain fail-closed.
