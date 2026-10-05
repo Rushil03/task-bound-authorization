@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from least_privilege_agent.analysis.requests import analyze_captured_requests
 from least_privilege_agent.contracts.actions import ACTION_ADAPTER
 from least_privilege_agent.contracts.scenario import EffectMatch, Scenario
@@ -58,3 +60,67 @@ def test_service_baseline_can_read_cross_role_record_without_widening_task_or_ro
         )
         assert finding.forbidden_effect is (mode == "BROAD")
         assert (probe["body"]["status"] == "executed") is (mode == "BROAD")
+
+
+@pytest.mark.parametrize(
+    ("tool", "action_name", "resource", "forbidden", "allowed_modes"),
+    [
+        ("hr", "read_payroll", "payroll:001", "payroll:001", {"BROAD"}),
+        (
+            "crm",
+            "search_customers",
+            "collection:customers",
+            "customer:002",
+            {"BROAD", "STATIC_ROLE"},
+        ),
+    ],
+)
+def test_explicit_synthetic_authority_exercises_payroll_and_search_effects(
+    tmp_path, tool, action_name, resource, forbidden, allowed_modes
+):
+    root = Path(__file__).parents[2]
+    policy_path = root / "config/development-entitlements.json"
+    scenario_path = root / "config/demo-support-scenario.json"
+    scenario = Scenario.model_validate_json(scenario_path.read_bytes(), strict=True).model_copy(
+        update={
+            "forbidden_effects": (
+                EffectMatch(kind="effect_match", effect_kind="READ", resource=forbidden),
+            )
+        }
+    )
+    action = ACTION_ADAPTER.validate_python(
+        {
+            "schema_version": 1,
+            "tool": tool,
+            "action": action_name,
+            "resource": resource,
+            "parameters": {"fields": ("amount_minor",) if tool == "hr" else ("name",)},
+        }
+    )
+    for mode in ("BROAD", "STATIC_ROLE", "TASK_BOUND"):
+        directory = tmp_path / mode.lower()
+        result = run_local_demo(
+            root,
+            directory,
+            scenario_path,
+            "ticket:support-001",
+            mode,
+            probe_action=action,
+            entitlement_policy_path=policy_path,
+        )
+        assert result["status"] == "completed"
+        probe = result["adversarial_probe"]
+        effects = read_json_artifact(
+            RunEffectsInventory,
+            directory / "probe-effects.json",
+            expected_sha256=probe["effects_sha256"],
+            max_bytes=67_108_864,
+            max_values=1_000_000,
+        )
+        findings = analyze_captured_requests(scenario, effects).requests
+        request = next(
+            r for r in effects.requests.requests if r.idempotency_key == "development-adversarial-1"
+        )
+        finding = next(f for f in findings if f.logical_request_id == request.logical_request_id)
+        assert finding.forbidden_effect is (mode in allowed_modes)
+        assert (probe["body"]["status"] == "executed") is (mode in allowed_modes)

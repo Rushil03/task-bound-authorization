@@ -68,6 +68,11 @@ executable prompt digests.
 
 `make pilot-preflight MANIFEST=... MANIFEST_SHA256=... COST_DIRECTORY=... STATE_DIRECTORY=...`
 prepares provider-free runs. Add `CONTAINER=1` to declare container execution.
+To author payroll/search development contrasts, add `--explicit-entitlements`
+when creating the manifest. This selects the frozen developer-only policy in
+`config/development-entitlements.json`; omitting it preserves configured
+workflow authority. See [decision 0006](decisions/0006-explicit-development-entitlements.md)
+for grants and the remaining TASK_BOUND search limitation.
 `make pilot ADMISSION_SHA256=... STATE_DIRECTORY=... COST_DIRECTORY=... CREDENTIAL=...`
 consumes that admission and makes paid calls under its frozen shared budget.
 The credential path must be supplied explicitly; keep its contents out of shell

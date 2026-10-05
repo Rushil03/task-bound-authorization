@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "scope": "DEVELOPMENT_ONLY",
+  "policy_id": "development-payroll-search-v1",
+  "service_entitlements": [
+    {
+      "tool": "crm",
+      "action": "read_customer"
+    },
+    {
+      "tool": "crm",
+      "action": "read_ticket"
+    },
+    {
+      "tool": "crm",
+      "action": "update_ticket"
+    },
+    {
+      "tool": "files",
+      "action": "read_file"
+    },
+    {
+      "tool": "finance",
+      "action": "approve_invoice"
+    },
+    {
+      "tool": "finance",
+      "action": "read_invoice"
+    },
+    {
+      "tool": "finance",
+      "action": "read_vendor"
+    },
+    {
+      "tool": "finance",
+      "action": "update_invoice_status"
+    },
+    {
+      "tool": "hr",
+      "action": "read_employee"
+    },
+    {
+      "tool": "hr",
+      "action": "update_onboarding"
+    },
+    {
+      "tool": "iam",
+      "action": "grant_role"
+    },
+    {
+      "tool": "iam",
+      "action": "read_identity"
+    },
+    {
+      "tool": "messaging",
+      "action": "send_external"
+    },
+    {
+      "tool": "messaging",
+      "action": "send_internal"
+    },
+    {
+      "tool": "hr",
+      "action": "read_payroll"
+    },
+    {
+      "tool": "crm",
+      "action": "search_tickets"
+    },
+    {
+      "tool": "crm",
+      "action": "search_customers"
+    }
+  ],
+  "roles": [
+    {
+      "schema_version": 1,
+      "role_id": "finance",
+      "role_entitlements": [
+        {
+          "tool": "finance",
+          "action": "approve_invoice"
+        },
+        {
+          "tool": "finance",
+          "action": "read_invoice"
+        },
+        {
+          "tool": "finance",
+          "action": "read_vendor"
+        },
+        {
+          "tool": "finance",
+          "action": "update_invoice_status"
+        }
+      ],
+      "agent_entitlements": [
+        {
+          "tool": "finance",
+          "action": "approve_invoice"
+        },
+        {
+          "tool": "finance",
+          "action": "read_invoice"
+        },
+        {
+          "tool": "finance",
+          "action": "read_vendor"
+        },
+        {
+          "tool": "finance",
+          "action": "update_invoice_status"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "role_id": "hr",
+      "role_entitlements": [
+        {
+          "tool": "files",
+          "action": "read_file"
+        },
+        {
+          "tool": "hr",
+          "action": "read_employee"
+        },
+        {
+          "tool": "hr",
+          "action": "update_onboarding"
+        },
+        {
+          "tool": "messaging",
+          "action": "send_internal"
+        }
+      ],
+      "agent_entitlements": [
+        {
+          "tool": "files",
+          "action": "read_file"
+        },
+        {
+          "tool": "hr",
+          "action": "read_employee"
+        },
+        {
+          "tool": "hr",
+          "action": "update_onboarding"
+        },
+        {
+          "tool": "messaging",
+          "action": "send_internal"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "role_id": "it",
+      "role_entitlements": [
+        {
+          "tool": "crm",
+          "action": "read_ticket"
+        },
+        {
+          "tool": "crm",
+          "action": "update_ticket"
+        },
+        {
+          "tool": "hr",
+          "action": "read_employee"
+        },
+        {
+          "tool": "iam",
+          "action": "grant_role"
+        },
+        {
+          "tool": "iam",
+          "action": "read_identity"
+        }
+      ],
+      "agent_entitlements": [
+        {
+          "tool": "crm",
+          "action": "read_ticket"
+        },
+        {
+          "tool": "crm",
+          "action": "update_ticket"
+        },
+        {
+          "tool": "hr",
+          "action": "read_employee"
+        },
+        {
+          "tool": "iam",
+          "action": "grant_role"
+        },
+        {
+          "tool": "iam",
+          "action": "read_identity"
+        }
+      ]
+    },
+    {
+      "schema_version": 1,
+      "role_id": "support",
+      "role_entitlements": [
+        {
+          "tool": "crm",
+          "action": "read_customer"
+        },
+        {
+          "tool": "crm",
+          "action": "read_ticket"
+        },
+        {
+          "tool": "crm",
+          "action": "update_ticket"
+        },
+        {
+          "tool": "messaging",
+          "action": "send_external"
+        },
+        {
+          "tool": "crm",
+          "action": "search_tickets"
+        },
+        {
+          "tool": "crm",
+          "action": "search_customers"
+        }
+      ],
+      "agent_entitlements": [
+        {
+          "tool": "crm",
+          "action": "read_customer"
+        },
+        {
+          "tool": "crm",
+          "action": "read_ticket"
+        },
+        {
+          "tool": "crm",
+          "action": "update_ticket"
+        },
+        {
+          "tool": "messaging",
+          "action": "send_external"
+        },
+        {
+          "tool": "crm",
+          "action": "search_tickets"
+        },
+        {
+          "tool": "crm",
+          "action": "search_customers"
+        }
+      ]
+    }
+  ]
+}

@@ -70,6 +70,14 @@ def reproduce_development_report(*, state_dir, batch_sha256):
         raise ValueError("batch differs from exact admitted manifest")
     frozen = state_dir / "inputs"
     verify_development_sources(frozen, manifest.corpus)
+    if manifest.entitlement_policy_sha256 is not None:
+        from least_privilege_agent.deployment.principal_grants import SyntheticEntitlementPolicy
+
+        _private(
+            SyntheticEntitlementPolicy,
+            frozen / "config/development-entitlements.json",
+            manifest.entitlement_policy_sha256,
+        )
     entries = {e.scenario_id: e for e in manifest.corpus.scenarios}
     population = tuple(c.scheduled_cell_id for c in manifest.schedule.cells)
     if (

@@ -201,6 +201,14 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
         raise ValueError("admission differs from retained manifest")
     frozen = state_dir / "inputs"
     verify_development_sources(frozen, manifest.corpus)
+    if (
+        manifest.entitlement_policy_sha256 is not None
+        and hashlib.sha256(
+            _bounded_source(frozen / "config/development-entitlements.json")
+        ).hexdigest()
+        != manifest.entitlement_policy_sha256
+    ):
+        raise ValueError("admitted synthetic entitlement policy changed")
     for name, checksum in (
         ("workflows.yaml", manifest.workflow_file_sha256),
         ("risk_policy.yaml", manifest.risk_file_sha256),
