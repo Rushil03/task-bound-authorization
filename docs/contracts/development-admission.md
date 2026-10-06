@@ -173,3 +173,10 @@ New opt-in cell/report records bind their checksums and report challenged,
 approved, rejected, resumed and missing-resolution counts separately. Historical
 records retain their original wire representation. Ordinary successful-workflow
 goal checks are unchanged.
+
+Measured development pilots select `--repetitions 2` or `--repetitions 3` when
+creating the manifest. The default remains one repetition. Each repetition
+retains all three authorization modes and receives distinct scheduled cells,
+run identities, and single-use trial attempts. Admission checks the full
+selected schedule against the existing budget before any provider call.
+Repeated development evidence remains ineligible for held-out evaluation.

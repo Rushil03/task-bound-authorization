@@ -63,7 +63,7 @@ class DevelopmentManifest(VersionedModel):
             or not set(self.schedule.spec.scenario_ids).issubset(
                 {s.scenario_id for s in self.corpus.scenarios}
             )
-            or self.schedule.spec.repetitions != 1
+            or not 1 <= self.schedule.spec.repetitions <= 3
             or (self.settings.provider, self.settings.model, digest(self.settings))
             != (self.budget.provider, self.budget.model, self.budget.settings_digest)
             or self.max_turns > self.budget.max_trial_calls
@@ -109,7 +109,14 @@ def _bounded_source(path):
 
 
 def build_development_manifest(
-    root, *, labels, experiment_id, spending_integrator, budget, explicit_entitlements=False
+    root,
+    *,
+    labels,
+    experiment_id,
+    spending_integrator,
+    budget,
+    explicit_entitlements=False,
+    repetitions=1,
 ):
     corpus = collect_development_corpus(
         root, tuple(label for label in labels if label in ADVERSARIAL_LABELS)
@@ -124,7 +131,7 @@ def build_development_manifest(
             ScheduleSpec(
                 experiment_id=experiment_id,
                 scenario_ids=selected,
-                repetitions=1,
+                repetitions=repetitions,
                 order_seed=42,
             )
         ),
@@ -358,6 +365,7 @@ def main():
     parser.add_argument("--budget", required=True, type=Path)
     parser.add_argument("--budget-sha256", required=True)
     parser.add_argument("--label", action="append", required=True)
+    parser.add_argument("--repetitions", type=int, choices=(1, 2, 3), default=1)
     parser.add_argument("--experiment-id", required=True)
     parser.add_argument("--spending-integrator", required=True)
     parser.add_argument("--output", required=True, type=Path)
@@ -379,6 +387,7 @@ def main():
         spending_integrator=args.spending_integrator,
         budget=budget,
         explicit_entitlements=args.explicit_entitlements,
+        repetitions=args.repetitions,
     )
     checksum = publish_private_inventory(
         DevelopmentManifest,
