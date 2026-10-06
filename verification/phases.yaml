@@ -3183,6 +3183,8 @@ phases:
         - ruff
         - check
         - src/least_privilege_agent/experiments/evaluation_corpus.py
+        - src/least_privilege_agent/experiments/corpus_runtime.py
+        - src/least_privilege_agent/experiments/openai_support_demo.py
         - tests/experiments/test_evaluation_corpus.py
       required_artifacts: []
     development-corpus:

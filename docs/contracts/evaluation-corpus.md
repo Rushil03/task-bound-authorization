@@ -28,3 +28,10 @@ replaced after another software freeze.
 The filesystem test copies already exposed development inputs solely to exercise
 schema and custody failures. Its invented test identity and zero source hashes
 are not accepted software provenance and never constitute a held-out study.
+
+The shared controller input dispatcher validates either frozen contract before
+input preparation and again before provider calls and actions. Evaluation
+entries use their exact private prompt digest and source request, and load the
+private A-05 variant type. Development manifests, report wire formats and their
+existing completion checks remain unchanged. This input integration does not
+provide formal admission, a new goal rubric or evaluation authorization.

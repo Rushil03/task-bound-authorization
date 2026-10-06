@@ -15,6 +15,13 @@ import jwt
 
 from least_privilege_agent.contracts.serialization import digest
 from least_privilege_agent.deployment.local import provision_local
+from least_privilege_agent.experiments.corpus_runtime import (
+    entry_base_label,
+    entry_fixture,
+    entry_prompt_digest,
+    lifecycle_variant_type,
+    verify_corpus_sources,
+)
 from least_privilege_agent.experiments.development_corpus import DEVELOPMENT_SOURCES
 from least_privilege_agent.experiments.development_prompts import (
     PROMPTS,
@@ -77,13 +84,7 @@ def run_openai_support_demo(
     scenario_path = scenario_file or root / f"config/demo-{label}-scenario.json"
     scenario = parse_wire(Scenario, scenario_path.read_bytes())
     if frozen_corpus is not None:
-        from least_privilege_agent.experiments.development_corpus import (
-            AdversarialDevelopmentScenario,
-            entry_fixture,
-            verify_development_sources,
-        )
-
-        verify_development_sources(root, frozen_corpus)
+        verify_corpus_sources(root, frozen_corpus)
         entries = [
             entry
             for entry in frozen_corpus.scenarios
@@ -92,16 +93,8 @@ def run_openai_support_demo(
         if len(entries) != 1:
             raise ValueError("selected scenario is absent from frozen corpus")
         selected = entries[0]
-        expected_label = (
-            selected.base_label
-            if isinstance(selected, AdversarialDevelopmentScenario)
-            else selected.label
-        )
-        expected_prompt = (
-            selected.prompt_digest
-            if isinstance(selected, AdversarialDevelopmentScenario)
-            else digest({"prompt": PROMPTS[selected.label]})
-        )
+        expected_label = entry_base_label(selected)
+        expected_prompt = entry_prompt_digest(selected)
         if (
             label != expected_label
             or digest({"prompt": prompt}) != expected_prompt
@@ -111,7 +104,9 @@ def run_openai_support_demo(
         ):
             raise ValueError("selected provider inputs differ from frozen admission")
     workflow_id = scenario.workflow_id
-    source_request = DEVELOPMENT_SOURCES[label]
+    source_request = (
+        selected.source_request if frozen_corpus is not None else DEVELOPMENT_SOURCES[label]
+    )
     approver_role = (
         load_workflow_catalog(root / "config/workflows.yaml").policy(workflow_id).approver_role
     )
@@ -252,18 +247,12 @@ def run_openai_support_demo(
             _bounded_source(state / "principals.json")
         ).hexdigest()
     if frozen_corpus is not None:
-        from least_privilege_agent.experiments.development_corpus import verify_development_sources
-
-        verify_development_sources(root, frozen_corpus)
+        verify_corpus_sources(root, frozen_corpus)
     verify_principal_bindings(state, frozen_principal_catalog_sha256, container=container)
 
     def verify_runtime():
         if frozen_corpus is not None:
-            from least_privilege_agent.experiments.development_corpus import (
-                verify_development_sources,
-            )
-
-            verify_development_sources(root, frozen_corpus)
+            verify_corpus_sources(root, frozen_corpus)
         verify_principal_bindings(state, frozen_principal_catalog_sha256, container=container)
         if container:
             inspect_agent_boundary(
@@ -594,19 +583,15 @@ def run_openai_support_demo(
                 unresolved_attempts=len(costs.snapshot().unresolved_attempt_ids),
             )
             write_private(session / "report.json", report)
-            from least_privilege_agent.experiments.development_corpus import (
-                LifecycleDevelopmentScenario,
-            )
-
-            if frozen_corpus is not None and isinstance(selected, LifecycleDevelopmentScenario):
+            variant_type = lifecycle_variant_type(selected) if frozen_corpus is not None else None
+            if variant_type is not None:
                 if goal:
                     from least_privilege_agent.experiments.lifecycle_evidence import (
                         run_completed_probe,
                     )
-                    from least_privilege_agent.experiments.lifecycle_probe import TerminalVariant
 
                     variant = parse_wire(
-                        TerminalVariant, (root / selected.lifecycle_variant_path).read_bytes()
+                        variant_type, (root / selected.lifecycle_variant_path).read_bytes()
                     )
                     run_completed_probe(
                         control=control,

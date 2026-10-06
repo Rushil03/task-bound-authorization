@@ -91,6 +91,34 @@ def test_private_corpus_freeze_rejects_changed_inputs_and_invalid_provenance(tmp
         authored_at=2,
         scenarios=tuple(entries),
     )
+    from least_privilege_agent.experiments.corpus_runtime import (
+        corpus_prompt_digests,
+        entry_base_label,
+        entry_prompt_digest,
+        lifecycle_variant_type,
+        verify_corpus_sources,
+    )
+    from least_privilege_agent.experiments.corpus_runtime import (
+        entry_fixture as runtime_fixture,
+    )
+
+    verify_corpus_sources(source, corpus)
+    verify_corpus_sources(root, development)
+    assert corpus_prompt_digests(corpus) == {e.label: e.prompt_digest for e in entries}
+    for evaluation, exposed in zip(entries, development.scenarios, strict=True):
+        assert entry_base_label(evaluation) == entry_base_label(exposed)
+        assert entry_prompt_digest(evaluation) == entry_prompt_digest(exposed)
+        assert runtime_fixture(corpus, evaluation) == (
+            evaluation.fixture_path,
+            evaluation.fixture_file_sha256,
+            evaluation.fixture_hash,
+        )
+        assert runtime_fixture(development, exposed) == entry_fixture(development, exposed)
+        assert bool(lifecycle_variant_type(evaluation)) == bool(lifecycle_variant_type(exposed))
+    with pytest.raises(ValueError, match="absent"):
+        runtime_fixture(corpus, development.scenarios[0])
+    with pytest.raises(ValueError, match="unsupported"):
+        verify_corpus_sources(source, object())
     frozen = tmp_path / "frozen"
     checksum = freeze_evaluation_sources(source, frozen, corpus)
     assert load_evaluation_corpus(frozen / "evaluation-corpus.json", checksum) == corpus
