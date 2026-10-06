@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P08-EVALUATION-MANIFEST:
+    selectors:
+    - tests/experiments/test_evaluation_corpus.py
+    expected_nodes:
+    - tests/experiments/test_evaluation_corpus.py::test_private_corpus_freeze_rejects_changed_inputs_and_invalid_provenance
   P07-EVALUATION-CORPUS-CUSTODY:
     selectors:
     - tests/experiments/test_evaluation_corpus.py
@@ -3452,6 +3457,21 @@ phases:
         - check
         - src/least_privilege_agent/experiments/partial_schedule.py
         - tests/experiments/test_partial_schedule.py
+      required_artifacts: []
+    evaluation-manifest-component:
+      implemented: true
+      requires:
+      - P01:full
+      - P07:evaluation-corpus-custody
+      cases:
+      - P08-EVALUATION-MANIFEST
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/experiments/evaluation_manifest.py
+        - tests/experiments/test_evaluation_corpus.py
       required_artifacts: []
     development-admission:
       implemented: true
