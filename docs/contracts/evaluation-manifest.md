@@ -1,0 +1,34 @@
+# Formal evaluation manifest and entry verification
+
+This separate contract preserves the complete sixteen-scenario target with at
+least ten repetitions per mode. It binds the deterministic affordable partition,
+explicit exclusions, immutable budget, exact cost-ledger path, provider settings,
+private prompt digests, software and image identities, reviewed policy bytes,
+turn/time limits and exploratory analysis choices. The first execution version
+allows one attempt per cell. Manifest construction authorizes no evaluation.
+
+`verify_evaluation_entry` performs provider-free checks before any future formal
+admission. It requires unchanged source relative to the reviewed software
+commit, chronology consistent with that commit, the exact private corpus,
+owned mode-0600 `target-schedule.json` bytes, reviewed policies, and a fresh
+whole-block affordability plan against the existing ledger. It then verifies
+clean P06 full, P07 full and P09 analysis-offline gate closures and every
+transitively retained artifact. Recorded reviewer identities are declarations;
+they do not replace actual independent execution or corpus acceptance.
+
+P07 evidence must retain the exact pilot admission, manifest, batch, reproduced
+report, final cost snapshot and corpus acceptance checksums. The measured pilot
+must have at least two repetitions and no missing scheduled attempts. These
+records must agree on population, run/trial/mode identities, budget, ledger and
+final accounting digest. Current accounting must preserve every immutable
+reservation, settlement and upper-bound record in the accepted pilot snapshot.
+Changing the ledger namespace, replacing cost history, accepting stale source,
+or shrinking the target to the affordable subset cannot pass these checks.
+The actual local image identity must also match the declared freeze.
+
+The component test uses copied development inputs and explicitly synthetic
+budget/provenance declarations. It verifies full-target preservation and
+fail-closed rejection of missing prerequisites without provider calls. Formal
+study commands remain unavailable: complete actual corpus admission, P07/P09
+acceptance and the admission/execution/report integration before enabling them.
+The existing development goal rubric still needs review for formal variants.

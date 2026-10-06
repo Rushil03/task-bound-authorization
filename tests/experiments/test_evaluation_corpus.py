@@ -25,6 +25,7 @@ from least_privilege_agent.experiments.evaluation_corpus import (
 )
 
 
+@pytest.mark.gate_case("P08-EVALUATION-MANIFEST")
 @pytest.mark.gate_case("P07-EVALUATION-CORPUS-CUSTODY")
 def test_private_corpus_freeze_rejects_changed_inputs_and_invalid_provenance(tmp_path):
     root = Path(__file__).parents[2]
@@ -119,6 +120,97 @@ def test_private_corpus_freeze_rejects_changed_inputs_and_invalid_provenance(tmp
         runtime_fixture(corpus, development.scenarios[0])
     with pytest.raises(ValueError, match="unsupported"):
         verify_corpus_sources(source, object())
+    from least_privilege_agent.experiments.evaluation_manifest import (
+        AcceptedGate,
+        EvaluationManifest,
+        ExecutionSchedule,
+        FrozenAnalysisPlan,
+        verify_evaluation_prerequisites,
+    )
+    from least_privilege_agent.experiments.partial_schedule import build_partial_schedule
+    from least_privilege_agent.experiments.schedule import ScheduleSpec, build_schedule
+    from least_privilege_agent.harness.openai_adapter import OpenAISettings
+    from least_privilege_agent.harness.provider_budget import ProviderBudget, ProviderBudgetLedger
+
+    settings = OpenAISettings()
+    cost = tmp_path / "synthetic-cost"
+    cost.mkdir(mode=0o700)
+    budget = ProviderBudget(
+        budget_id="synthetic-formal-contract-test",
+        currency="USD",
+        provider=settings.provider,
+        model=settings.model,
+        settings_digest=digest(settings),
+        ceiling_micro_usd=23_000_000,
+        max_call_micro_usd=1_000_000,
+        max_trial_micro_usd=2_000_000,
+        max_trial_calls=12,
+    )
+    ledger = ProviderBudgetLedger(cost, budget)
+    before = ledger.snapshot()
+    target = build_schedule(
+        ScheduleSpec(
+            experiment_id="synthetic-formal-contract-test",
+            scenario_ids=tuple(e.scenario_id for e in entries),
+            repetitions=10,
+            order_seed=42,
+        )
+    )
+    plan = build_partial_schedule(
+        schedule=target,
+        schedule_sha256=hashlib.sha256(canonical_bytes(target)).hexdigest(),
+        ledger=ledger,
+        max_whole_trial_attempts=1,
+    )
+    manifest = EvaluationManifest(
+        spending_integrator="synthetic-contract-test",
+        corpus=corpus,
+        target_schedule=target,
+        partial_plan=plan,
+        schedule=ExecutionSchedule(
+            cells=tuple(c for c in target.cells if c.scheduled_cell_id in plan.selected_cell_ids)
+        ),
+        settings=settings,
+        budget=budget,
+        analysis=FrozenAnalysisPlan(resampling_seed=42, resampling_count=1000),
+        prerequisites=tuple(
+            AcceptedGate(
+                phase=phase,
+                stage="analysis-offline" if phase == "P09" else "full",
+                proof_root=".",
+                gate_path=f"artifacts/synthetic-missing-{phase}.json",
+                gate_sha256="0" * 64,
+                reviewer_id="synthetic-contract-test",
+                reviewed_source_commit="0" * 40,
+            )
+            for phase in ("P06", "P07", "P09")
+        ),
+        cost_ledger_path=str(ledger.path),
+        pilot_admission_sha256="0" * 64,
+        pilot_manifest_sha256="0" * 64,
+        pilot_batch_sha256="0" * 64,
+        pilot_cost_snapshot_sha256="0" * 64,
+        measured_pilot_report_sha256="0" * 64,
+        corpus_acceptance_sha256="0" * 64,
+        workflow_file_sha256="0" * 64,
+        risk_file_sha256="0" * 64,
+        entitlement_policy_sha256="0" * 64,
+        runtime_image_digest="0" * 64,
+        implementation_digest=corpus.software_source_digest,
+        prompt_digests=corpus_prompt_digests(corpus),
+        max_turns=8,
+        wall_seconds=600,
+    )
+    assert len(manifest.target_schedule.cells) == 480
+    assert len(manifest.schedule.cells) == 9 and len(manifest.partial_plan.excluded) == 471
+    assert not manifest.evaluation_authorized
+    with pytest.raises(ValueError, match="artifact file unavailable"):
+        verify_evaluation_prerequisites(root, manifest)
+    assert ledger.snapshot() == before
+    malformed = manifest.model_dump(mode="json")
+    malformed["schedule"]["cells"] = malformed["schedule"]["cells"][:-1]
+    with pytest.raises(ValueError, match="full target"):
+        EvaluationManifest.model_validate_json(json.dumps(malformed))
     frozen = tmp_path / "frozen"
     checksum = freeze_evaluation_sources(source, frozen, corpus)
     assert load_evaluation_corpus(frozen / "evaluation-corpus.json", checksum) == corpus
