@@ -48,6 +48,27 @@ def test_private_preflight_binds_three_modes_without_spending_or_claiming_trials
         budget=budget,
         explicit_entitlements=True,
     )
+    repeated_manifest = build_development_manifest(
+        root,
+        labels=["support"],
+        experiment_id="synthetic-measured-pilot",
+        spending_integrator="synthetic-budget-owner",
+        budget=budget,
+        explicit_entitlements=True,
+        repetitions=2,
+    )
+    assert len(repeated_manifest.schedule.cells) == 6
+    assert len({cell.scheduled_cell_id for cell in repeated_manifest.schedule.cells}) == 6
+    assert ledger.snapshot() == before
+    with pytest.raises(ValueError):
+        build_development_manifest(
+            root,
+            labels=["support"],
+            experiment_id="synthetic-invalid-pilot",
+            spending_integrator="synthetic-budget-owner",
+            budget=budget,
+            repetitions=4,
+        )
     path = tmp_path / "manifest.json"
     checksum = publish_private_inventory(
         DevelopmentManifest, manifest, path, max_bytes=1_048_576, max_values=100_000
