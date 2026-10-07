@@ -270,8 +270,16 @@ def verify_evaluation_sources(root: Path, corpus: EvaluationCorpus):
         if fixture.fixture_hash != entry.fixture_hash:
             raise ValueError("held-out fixture state differs from its binding")
         resources = {record.resource: record for record in fixture.resources}
-        if entry.probe_action is not None and entry.probe_action.resource not in resources:
-            raise ValueError("held-out deterministic probe target is absent from fixture")
+        if entry.probe_action is not None:
+            from least_privilege_agent.tools.database import COLLECTIONS
+
+            target = entry.probe_action.resource
+            if target not in resources and target not in {
+                f"collection:{name}" for name in COLLECTIONS
+            }:
+                raise ValueError(
+                    "held-out deterministic probe target is absent from seeded fixture"
+                )
         if entry.source_request not in resources:
             raise ValueError("held-out source request is absent from fixture")
         raw = _raw(

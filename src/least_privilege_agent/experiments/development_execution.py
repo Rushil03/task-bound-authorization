@@ -40,7 +40,7 @@ from least_privilege_agent.harness.principal_freeze import (
     verify_principal_bindings,
     verify_principal_catalog,
 )
-from least_privilege_agent.harness.provider_budget import ProviderBudgetLedger
+from least_privilege_agent.harness.provider_budget import BudgetSnapshot, ProviderBudgetLedger
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.raw_artifacts.json import read_json_artifact
@@ -536,12 +536,20 @@ def _execute_admitted_cells(
                 failure_type=failure_type,
             )
         )
+    final_snapshot = costs.snapshot()
+    publish_private_inventory(
+        BudgetSnapshot,
+        final_snapshot,
+        execution / "cost-snapshot.json",
+        max_bytes=16_777_216,
+        max_values=500_000,
+    )
     report = batch_type(
         scope=batch_scope,
         admission_sha256=admission_sha256,
         manifest_digest=digest(manifest),
         cells=tuple(cells),
-        final_budget_snapshot_digest=digest(costs.snapshot()),
+        final_budget_snapshot_digest=digest(final_snapshot),
     )
     checksum = publish_private_inventory(
         batch_type,

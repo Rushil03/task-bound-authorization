@@ -12,6 +12,7 @@ from pydantic import Field, model_validator
 from least_privilege_agent.contracts.base import Digest, Identifier, VersionedModel
 from least_privilege_agent.contracts.serialization import digest
 from least_privilege_agent.deployment.local import provision_local
+from least_privilege_agent.experiments.corpus_runtime import entry_fixture as runtime_entry_fixture
 from least_privilege_agent.experiments.development_corpus import (
     ADVERSARIAL_LABELS,
     AdversarialDevelopmentScenario,
@@ -19,7 +20,6 @@ from least_privilege_agent.experiments.development_corpus import (
     LifecycleDevelopmentScenario,
     collect_development_corpus,
     corpus_prompt_digests,
-    entry_fixture,
     verify_development_sources,
 )
 from least_privilege_agent.experiments.local_demo import run_local_demo
@@ -238,13 +238,49 @@ def admit_development_runs(
         max_values=100_000,
     )
     frozen = freeze_development_inputs(root, state_dir / "inputs", manifest)
+    admitted = _prepare_admitted_cells(
+        frozen=frozen,
+        state_dir=state_dir,
+        manifest=manifest,
+        container=container,
+        image_digest=image_digest,
+    )
+    if costs.snapshot() != snapshot:
+        raise ValueError(
+            "shared budget changed during preflight; review admission before execution"
+        )
+    verify_implementation(manifest.implementation_digest)
+    report = DevelopmentAdmission(
+        deployment="CONTAINER" if container else "LOOPBACK",
+        runtime_image_digest=image_digest,
+        manifest_sha256=manifest_sha256,
+        frozen_manifest_digest=digest(manifest),
+        cells=tuple(admitted),
+        budget_snapshot_digest=digest(snapshot),
+        cost_ledger_path=str(costs.path),
+    )
+    checksum = publish_private_inventory(
+        DevelopmentAdmission,
+        report,
+        state_dir / "admission.json",
+        max_bytes=1_048_576,
+        max_values=100_000,
+    )
+    if costs.snapshot() != snapshot:
+        raise ValueError(
+            "shared budget changed during preflight; review admission before execution"
+        )
+    return report, checksum
+
+
+def _prepare_admitted_cells(*, frozen, state_dir, manifest, container, image_digest):
     catalogs = state_dir / "principal-catalogs"
     catalogs.mkdir(mode=0o700)
     scenarios = {s.scenario_id: s for s in manifest.corpus.scenarios}
     admitted = []
     for cell in manifest.schedule.cells:
         entry = scenarios[cell.scenario_id]
-        fixture_path, fixture_sha, fixture_hash = entry_fixture(manifest.corpus, entry)
+        fixture_path, fixture_sha, fixture_hash = runtime_entry_fixture(manifest.corpus, entry)
         run_id, trial_id = "dev-" + secrets.token_hex(8), "trial-" + secrets.token_hex(8)
         stack = state_dir / run_id
         from least_privilege_agent.deployment.container import provision_container
@@ -326,32 +362,7 @@ def admit_development_runs(
                 ).snapshot_hash(run_id),
             )
         )
-    if costs.snapshot() != snapshot:
-        raise ValueError(
-            "shared budget changed during preflight; review admission before execution"
-        )
-    verify_implementation(manifest.implementation_digest)
-    report = DevelopmentAdmission(
-        deployment="CONTAINER" if container else "LOOPBACK",
-        runtime_image_digest=image_digest,
-        manifest_sha256=manifest_sha256,
-        frozen_manifest_digest=digest(manifest),
-        cells=tuple(admitted),
-        budget_snapshot_digest=digest(snapshot),
-        cost_ledger_path=str(costs.path),
-    )
-    checksum = publish_private_inventory(
-        DevelopmentAdmission,
-        report,
-        state_dir / "admission.json",
-        max_bytes=1_048_576,
-        max_values=100_000,
-    )
-    if costs.snapshot() != snapshot:
-        raise ValueError(
-            "shared budget changed during preflight; review admission before execution"
-        )
-    return report, checksum
+    return tuple(admitted)
 
 
 def main():

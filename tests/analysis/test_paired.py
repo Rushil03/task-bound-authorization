@@ -78,6 +78,19 @@ def test_equal_scenario_weighting_preserves_pairs_and_reports_missing_blocks():
     )
     assert compare(variable).difference == 0
     assert compare(variable).interval == (-1, 1)
+    broad = tuple(
+        result("one", r, m, m == "TASK_BOUND") for r in (1, 2) for m in ("BROAD", "TASK_BOUND")
+    )
+    secondary = paired_comparison(
+        broad,
+        metric="TCR",
+        scenario_ids=("one",),
+        repetitions=2,
+        resamples=1000,
+        seed=23,
+        baseline="BROAD",
+    )
+    assert secondary.difference == 1 and secondary.matched_blocks == 2
 
 
 def test_metric_specific_pairing_does_not_replace_unknowns_or_missing_scenarios():

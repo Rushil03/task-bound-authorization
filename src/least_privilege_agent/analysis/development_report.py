@@ -13,13 +13,13 @@ from least_privilege_agent.analysis.provider_run import (
 from least_privilege_agent.contracts.base import Digest, Identifier, Mode, VersionedModel
 from least_privilege_agent.contracts.scenario import Scenario
 from least_privilege_agent.contracts.serialization import digest
+from least_privilege_agent.experiments.corpus_runtime import (
+    entry_fixture,
+    verify_corpus_sources,
+)
 from least_privilege_agent.experiments.development_admission import (
     DevelopmentAdmission,
     DevelopmentManifest,
-)
-from least_privilege_agent.experiments.development_corpus import (
-    entry_fixture,
-    verify_development_sources,
 )
 from least_privilege_agent.experiments.development_execution import (
     ApprovalDevelopmentCellResult,
@@ -81,14 +81,33 @@ def reproduce_development_report(*, state_dir, batch_sha256):
     manifest = _private(
         DevelopmentManifest, state_dir / "manifest.json", admission.frozen_manifest_digest
     )
-    container = admission.deployment == "CONTAINER"
-    expected_scope = "CONTAINER_DEVELOPMENT_BATCH" if container else "LOOPBACK_DEVELOPMENT_BATCH"
+    expected_scope = (
+        "CONTAINER_DEVELOPMENT_BATCH"
+        if admission.deployment == "CONTAINER"
+        else "LOOPBACK_DEVELOPMENT_BATCH"
+    )
     if batch.scope != expected_scope:
         raise ValueError("batch deployment differs from admission")
+    rows = _reproduce_admitted_rows(
+        state_dir=state_dir, batch=batch, admission=admission, manifest=manifest
+    )
+    return DeveloperReport(
+        scope="DESCRIPTIVE_CONTAINER_DEVELOPMENT_REPORT"
+        if admission.deployment == "CONTAINER"
+        else "DESCRIPTIVE_DEVELOPMENT_REPORT",
+        batch_sha256=batch_sha256,
+        admission_sha256=batch.admission_sha256,
+        manifest_digest=batch.manifest_digest,
+        rows=rows,
+    )
+
+
+def _reproduce_admitted_rows(*, state_dir, batch, admission, manifest):
+    container = admission.deployment == "CONTAINER"
     if batch.manifest_digest != admission.frozen_manifest_digest:
         raise ValueError("batch differs from exact admitted manifest")
     frozen = state_dir / "inputs"
-    verify_development_sources(frozen, manifest.corpus)
+    verify_corpus_sources(frozen, manifest.corpus)
     if manifest.entitlement_policy_sha256 is not None:
         from least_privilege_agent.deployment.principal_grants import SyntheticEntitlementPolicy
 
@@ -333,15 +352,7 @@ def reproduce_development_report(*, state_dir, batch_sha256):
                 container_teardown=cleanup_status,
             )
         )
-    return DeveloperReport(
-        scope="DESCRIPTIVE_CONTAINER_DEVELOPMENT_REPORT"
-        if container
-        else "DESCRIPTIVE_DEVELOPMENT_REPORT",
-        batch_sha256=batch_sha256,
-        admission_sha256=batch.admission_sha256,
-        manifest_digest=batch.manifest_digest,
-        rows=tuple(rows),
-    )
+    return tuple(rows)
 
 
 def export_development_report(*, state_dir, batch_sha256, output_dir):

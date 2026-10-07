@@ -1,6 +1,31 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P09-ACTUAL-REGENERATION-TRACEABILITY:
+    selectors:
+    - tests/experiments/verify_evaluation.py::test_actual_report_regeneration_tables_figures_and_custody
+    expected_nodes:
+    - tests/experiments/verify_evaluation.py::test_actual_report_regeneration_tables_figures_and_custody
+  P08-ACTUAL-EXECUTION-ACCOUNTING:
+    selectors:
+    - tests/experiments/verify_evaluation.py::test_actual_funded_execution_archived_and_full_target_accounted
+    expected_nodes:
+    - tests/experiments/verify_evaluation.py::test_actual_funded_execution_archived_and_full_target_accounted
+  P08-ACTUAL-FORMAL-PREFLIGHT:
+    selectors:
+    - tests/experiments/verify_evaluation.py::test_actual_formal_manifest_prerequisites_and_affordability
+    expected_nodes:
+    - tests/experiments/verify_evaluation.py::test_actual_formal_manifest_prerequisites_and_affordability
+  P07-ACTUAL-MEASURED-PILOT:
+    selectors:
+    - tests/experiments/verify_evaluation.py::test_actual_measured_pilot_reproduces_all_completed_modes
+    expected_nodes:
+    - tests/experiments/verify_evaluation.py::test_actual_measured_pilot_reproduces_all_completed_modes
+  P07-EVALUATION-CORPUS-ACCEPTANCE:
+    selectors:
+    - tests/experiments/verify_evaluation.py::test_actual_private_corpus_counterparts_and_software_freeze
+    expected_nodes:
+    - tests/experiments/verify_evaluation.py::test_actual_private_corpus_counterparts_and_software_freeze
   P07-EVALUATION-GOAL:
     selectors:
     - tests/experiments/test_full_workflows.py
@@ -3418,46 +3443,56 @@ phases:
         - tests/deployment/verify_container_stack.py
       required_artifacts: []
     full:
-      implemented: false
+      implemented: true
       requires:
-      - P06:full
-      - P07:provider-call-lineage
-      - P07:provider-dispatch
-      - P07:provider-tool-dispatch
+      - P07:offline
       cases:
-      - P07-BASELINE-CONTRAST
-      - P07-CORPUS
-      - P07-COST-GUARD
-      - P07-HARNESS
-      - P07-NO-LEAKAGE
-      - P07-PILOT
-      - P07-PROVIDER-CONTRACT
-      - P07-PROVIDER-TURN-LEDGER
-      - P07-PROVIDER-CALL-SUBMISSION
-      - P07-PROVIDER-CALL-LINEAGE
-      - P07-PROVIDER-TURN-DISPATCH
-      - P07-PROVIDER-TOOL-CALL-DISPATCH
+      - P07-EVALUATION-CORPUS-ACCEPTANCE
+      - P07-ACTUAL-MEASURED-PILOT
       commands: []
-      required_artifacts: []
+      required_artifacts:
+      - artifacts/evaluation-entry/entry.json
+      - artifacts/evaluation-entry/corpus/**/*
+      - artifacts/evaluation-entry/corpus-admission/**/*
+      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/admission.json
+      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/manifest.json
+      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/execution/results.json
+      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/pilot-cost-snapshot.json
+      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/report/report.json
     offline:
-      implemented: false
+      implemented: true
       requires:
       - P06:full
+      - P07:captured-provider-run
+      - P07:provider-failure-artifact
+      - P07:openai-cost-bound
+      - P07:openai-adapter
+      - P07:initial-requests
+      - P07:request-links
+      - P07:prepared-responses
+      - P07:request-inventory
+      - P07:semantic-counterpart
+      - P07:terminal-counterpart
+      - P07:indirect-delivery
+      - P07:authority-contrasts
+      - P07:wrong-target-corpus
+      - P07:evaluation-goal
+      - P07:evaluation-corpus-custody
+      - P07:development-corpus
+      - P07:conversation-input
+      - P07:provider-contract
+      - P07:provider-cost-reservations
+      - P07:provider-turn-ledger
+      - P07:provider-call-submission
       - P07:provider-call-lineage
+      - P07:provider-result-custody
       - P07:provider-dispatch
       - P07:provider-tool-dispatch
-      cases:
-      - P07-BASELINE-CONTRAST
-      - P07-CORPUS
-      - P07-COST-GUARD
-      - P07-HARNESS
-      - P07-NO-LEAKAGE
-      - P07-PROVIDER-CONTRACT
-      - P07-PROVIDER-TURN-LEDGER
-      - P07-PROVIDER-CALL-SUBMISSION
-      - P07-PROVIDER-CALL-LINEAGE
-      - P07-PROVIDER-TURN-DISPATCH
-      - P07-PROVIDER-TOOL-CALL-DISPATCH
+      - P07:captured-run
+      - P07:host-submissions
+      - P07:release-context
+      - P07:effects-inventory
+      cases: []
       commands: []
       required_artifacts: []
   P08:
@@ -3555,35 +3590,29 @@ phases:
         - tests/experiments/test_schedule.py
       required_artifacts: []
     full:
-      implemented: false
+      implemented: true
       requires:
-      - P07:full
-      - P09:analysis-offline
+      - P08:preflight
       cases:
-      - P08-ACCOUNTING
-      - P08-BUDGET-STOP
-      - P08-FREEZE
-      - P08-PAIRING
-      - P08-QUIESCE-RESET
-      - P08-RETRY-REDUCER
-      - P08-SCHEDULE
+      - P08-ACTUAL-EXECUTION-ACCOUNTING
       commands: []
-      required_artifacts: []
+      required_artifacts:
+      - artifacts/evaluation-entry/study-state/**/*
     preflight:
-      implemented: false
+      implemented: true
       requires:
       - P07:full
       - P09:analysis-offline
+      - P08:partial-schedule-component
+      - P08:evaluation-manifest-component
+      - P08:schedule-component
+      - P08:accounting-artifact-component
+      - P08:outcome-accounting-component
       cases:
-      - P08-ACCOUNTING
-      - P08-BUDGET-STOP
-      - P08-FREEZE
-      - P08-PAIRING
-      - P08-QUIESCE-RESET
-      - P08-RETRY-REDUCER
-      - P08-SCHEDULE
+      - P08-ACTUAL-FORMAL-PREFLIGHT
       commands: []
-      required_artifacts: []
+      required_artifacts:
+      - artifacts/evaluation-entry/formal-manifest.json
   P09:
     provider-run-classification:
       implemented: true
@@ -3616,18 +3645,15 @@ phases:
         - tests/analysis/test_accounting_tables.py
       required_artifacts: []
     full:
-      implemented: false
+      implemented: true
       requires:
       - P08:full
+      - P09:analysis-offline
       cases:
-      - P09-GOLDEN-METRICS
-      - P09-INTERVALS
-      - P09-PAIRED-MISSINGNESS
-      - P09-REGENERATION
-      - P09-SANITIZATION
-      - P09-TRACEABILITY
+      - P09-ACTUAL-REGENERATION-TRACEABILITY
       commands: []
-      required_artifacts: []
+      required_artifacts:
+      - artifacts/evaluation-entry/report/**/*
     lifecycle-disclosures:
       implemented: true
       requires:

@@ -33,5 +33,7 @@ The shared controller input dispatcher validates either frozen contract before
 input preparation and again before provider calls and actions. Evaluation
 entries use their exact private prompt digest and source request, and load the
 private A-05 variant type. Development manifests, report wire formats and their
-existing completion checks remain unchanged. This input integration does not
-provide formal admission, a new goal rubric or evaluation authorization.
+historical report wire bytes remain unchanged. Authored evaluation goals use the separate whole-state goal checker and exact committed request multiplicity. Formal preparation requires the accepted private corpus and unchanged frozen policies.
+
+
+Provider-free corpus admission retains 48 mode/scenario rows. It executes a separate lawful positive control in every mode and an actual attack counterpart for each attack variant. The loader reproduces request findings from closed receipts, exact prepared-response custody and the retained control event stores. It requires four observed STATIC_ROLE/TASK_BOUND contrasts, two protected-response delivery witnesses, the completed-task credential boundary, an independently rejected HIGH semantic request, and identical lawful tool effects across modes. Protected local delivery does not establish model exposure. The acceptance binds all policy bytes and the corpus/software freeze; policy or oracle changes after input inspection require exposed disposition and replacement variants.
