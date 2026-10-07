@@ -235,10 +235,10 @@ cases:
     - tests/unit/test_bootstrap.py
     expected_nodes:
     - tests/unit/test_bootstrap.py::test_supported_runtime_and_core_dependencies_import
-    - tests/unit/test_bootstrap.py::test_unimplemented_entrypoints_stop_without_reading_a_manifest[pilot]
-    - tests/unit/test_bootstrap.py::test_unimplemented_entrypoints_stop_without_reading_a_manifest[evaluate]
-    - tests/unit/test_bootstrap.py::test_unimplemented_entrypoints_stop_without_reading_a_manifest[analyze]
-    - tests/unit/test_bootstrap.py::test_unimplemented_entrypoints_stop_without_reading_a_manifest[service]
+    - tests/unit/test_bootstrap.py::test_entrypoints_reject_incomplete_inputs_before_reading_a_manifest[pilot]
+    - tests/unit/test_bootstrap.py::test_entrypoints_reject_incomplete_inputs_before_reading_a_manifest[evaluate]
+    - tests/unit/test_bootstrap.py::test_entrypoints_reject_incomplete_inputs_before_reading_a_manifest[analyze]
+    - tests/unit/test_bootstrap.py::test_entrypoints_reject_incomplete_inputs_before_reading_a_manifest[service]
   P01-CONTRACTS:
     selectors:
     - tests/contracts/test_actions.py
@@ -418,7 +418,7 @@ cases:
       [*a]]'
     - 'tests/verification/test_gate_failures.py::test_registry_rejects_duplicate_alias_and_coerced_version[schema_version:
       true\ncases: {}\nphases: {}]'
-    - tests/verification/test_gate_failures.py::test_completed_gateway_phase_and_future_phases
+    - tests/verification/test_gate_failures.py::test_implemented_phases_require_actual_acceptance_artifacts
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[failure]
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[skip]
     - tests/verification/test_gate_failures.py::test_full_isolation_rejects_missing_changed_incomplete_and_dirty_evidence

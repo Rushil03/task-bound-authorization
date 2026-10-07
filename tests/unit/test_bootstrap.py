@@ -16,7 +16,7 @@ def test_supported_runtime_and_core_dependencies_import():
 
 
 @pytest.mark.parametrize("entry", ["pilot", "evaluate", "analyze", "service"])
-def test_unimplemented_entrypoints_stop_without_reading_a_manifest(entry):
+def test_entrypoints_reject_incomplete_inputs_before_reading_a_manifest(entry):
     import subprocess
     import sys
 
@@ -34,4 +34,4 @@ def test_unimplemented_entrypoints_stop_without_reading_a_manifest(entry):
         check=False,
     )
     assert result.returncode == 2
-    assert "not implemented" in result.stderr
+    assert ("requires" if entry in {"evaluate", "analyze"} else "not implemented") in result.stderr
