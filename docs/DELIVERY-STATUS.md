@@ -1851,3 +1851,14 @@ Runtime/source prerequisites and provider-free preparation have passed. Paid
 execution and final analysis are pending. Preserve interrupted/unknown results,
 keep lifecycle protocol findings separate from model findings, and never resend
 a claimed cell.
+
+### Full study execution running
+
+The checkpointed worker is running the admitted batch once in the dedicated
+container runtime. At the first recorded live checkpoint, 2 cell(s) had
+retained results and 2 successful container teardown(s).
+Live derived progress: `artifacts/evaluation-entry/live-progress.json`; immutable
+per-cell custody: `artifacts/evaluation-entry/study-state/execution/`. The worker
+will analyze the retained batch on exit. Quiet follow-up checks are active every
+15 minutes to complete review, reproducibility and PR #163
+after execution. Final results are pending; the target remains all 480 cells.
