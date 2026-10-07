@@ -39,7 +39,12 @@ def execute_evaluation_admission(
 
     state_dir, cost_directory = Path(state_dir).absolute(), Path(cost_directory).absolute()
     admission = _private(EvaluationAdmission, state_dir / "admission.json", admission_sha256)
-    manifest = _private(EvaluationManifest, state_dir / "manifest.json", admission.manifest_sha256)
+    manifest = _private(
+        EvaluationManifest,
+        state_dir / "manifest.json",
+        admission.manifest_sha256,
+        max_bytes=16_777_216,
+    )
     if (
         str(cost_directory / "provider-costs.sqlite") != manifest.cost_ledger_path
         or admission.cost_ledger_path != manifest.cost_ledger_path

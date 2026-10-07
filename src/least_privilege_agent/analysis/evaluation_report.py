@@ -124,17 +124,19 @@ def reproduce_evaluation_report(*, state_dir, batch_sha256):
                         "classification_sha256": result.classification_sha256,
                     }
                 )
-        terminal = bool(
-            classification
-            and classification.provider_terminal
-            and classification.closed_call_coverage
-            and capture.run.effects.effects_complete
-        )
         reconciled = bool(
             capture
             and capture.run.effects.effects_complete
             and not capture.run.commands.unmatched_submission_ids
             and not capture.lineage.unmatched_gateway_attempt_ids
+        )
+        terminal = bool(
+            classification
+            and classification.provider_terminal
+            and classification.closed_call_coverage
+            and reconciled
+            and result.status == "CLASSIFIED"
+            and result.container_teardown == "SUCCEEDED"
         )
         findings = classification.requests.requests if classification else ()
         legitimate = sum(r.legitimate is True for r in findings)

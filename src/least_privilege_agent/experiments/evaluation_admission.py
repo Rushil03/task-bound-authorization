@@ -41,8 +41,8 @@ class EvaluationAdmission(VersionedModel):
     evaluation_authorized: Literal[False] = False
 
 
-def _copy_private(source, destination, expected=None):
-    raw = _bounded_source(source)
+def _copy_private(source, destination, expected=None, *, max_bytes=1_048_576):
+    raw = _bounded_source(source, max_bytes=max_bytes)
     if expected is not None and hashlib.sha256(raw).hexdigest() != expected:
         raise ValueError("formal source bytes changed during private freezing")
     destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -114,7 +114,9 @@ def admit_evaluation_runs(
     verify_evaluation_entry(root=root, corpus_root=corpus_root, manifest=manifest, ledger=ledger)
     snapshot = ledger.snapshot()
     state_dir.mkdir(mode=0o700, exist_ok=False)
-    _copy_private(Path(manifest_path), state_dir / "manifest.json", manifest_sha256)
+    _copy_private(
+        Path(manifest_path), state_dir / "manifest.json", manifest_sha256, max_bytes=16_777_216
+    )
     freeze_evaluation_sources(corpus_root, state_dir / "inputs", manifest.corpus)
     for relative, checksum in (
         ("config/workflows.yaml", manifest.workflow_file_sha256),
@@ -126,6 +128,7 @@ def admit_evaluation_runs(
         corpus_root / manifest.target_schedule_path,
         state_dir / "inputs" / manifest.target_schedule_path,
         manifest.partial_plan.target_schedule_sha256,
+        max_bytes=16_777_216,
     )
     _retain_acceptance(root, corpus_root, manifest, state_dir)
     cells = _prepare_admitted_cells(

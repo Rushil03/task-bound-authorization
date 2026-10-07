@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-05. Active work and acceptance evidence are recorded below.
+Updated: 2026-10-07. Active work and acceptance evidence are recorded below.
 
 ## Current milestone
 
@@ -15,7 +15,7 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 | P05 Approval | DONE | PR #74 full-phase acceptance; 22 cases and 102 passing executions |
 | P06 Isolation | DONE | Actual container probes and independent clean-checkout rebuild accepted at `4013ba04`; 65 clean offline gates and transitive custody verified |
 | P07 Agent and corpus | IN_PROGRESS | Provider runtime, cost controls, capture/classification, three-mode developer admission and private reports implemented. Live loopback flows cover all eight exposed workflows and all modes; actual restricted container support is locally verified. Measured two-repetition A-03 pilot completed in all three modes; held-out corpus and full P07 acceptance remain; unavailable CI is not reported as passing |
-| P08 Freeze and evaluation | NOT_STARTED | Schedule, outcome reconciliation and private accounting artifact components accepted; full entry requires P07 and evaluation budget |
+| P08 Freeze and evaluation | IN_PROGRESS | Schedule, outcome reconciliation and private accounting artifact components accepted; full entry requires P07 and evaluation budget |
 | P09 Analysis and report | IN_PROGRESS | Intervals and cell accounting accepted; paired comparisons accepted; captured request, lifecycle disclosure metrics and descriptive scheduled-outcome counts accepted; full trial metrics and real P08 artifacts remain |
 
 ## P01 work items
@@ -1753,3 +1753,5 @@ The acceptance commit changes only this ledger and remains outside the tested be
 
 - Formal manifest and entry component (2026-10-05): source `7ae68b6717f4864b99969edbdf8bec0234107ce3` retains the complete sixteen-scenario, ten-or-more-repetition target independently of its deterministic funded partition and exclusions. Frozen settings, analysis choices, policies, package/image identities, budget and shared-ledger path are bound. Provider-free entry checks require exact software/corpus/target bytes, fresh affordability, clean reviewed P06/P07/analysis gate closures and the exact accepted pilot admission/manifest/batch/report/cost snapshot plus corpus acceptance. Pilot population, identity, accounting and ledger-history bindings prevent missing attempts, namespace switching or lost historical cost records. Four focused tests pass; clean P01, P07 custody and P08 manifest-component gate `20261006T051844-c7f8c67d` pass with verified source/transitive custody. The real pilot final cost snapshot is retained as `4fc8a841cb79a2ca259182f3cc98887d07a9fa393ea75ff6e6724b04e2ad90ac`, matching its recorded batch digest. The component test preserves 480 targets, nine selected cells and 471 exclusions and rejects missing prerequisites without spending. No successful formal entry, corpus acceptance or study execution is claimed. Formal admission/execution/report wiring remains next.
 
+
+- Formal execution/report integration (2026-10-07, IN PROGRESS): draft PR #161 connects independent corpus counterpart admission, single-use formal execution, complete scheduled-cell accounting, paired analyses, six figures and finite permission-surface exports. An explicitly exposed development check ran 72 actual provider-free counterparts: 48 lawful mode/scenario rows, 24 attack probes, six authority contrast families and two protected-content delivery checks. This does not establish a held-out corpus or model exposure. The six-cell measured pilot still regenerates byte-for-byte. The full local suite passed 1,156 tests; lint, formatting and source/wheel builds passed. Review then tightened evaluable-trial status to require reconciled evidence and successful teardown and aligned bounded manifest copying/loading; 17 affected existing checks passed. Scientific rates/intervals use a separate finite analysis serializer; integer-only security serialization remains unchanged. Final clean source gates, independently authored private inputs, actual formal admission/paid execution and reproduced final reporting remain required. No new paid calls, held-out results or full P07–P09 acceptance are claimed. Independent review could not initialize because the agent service reported its thread limit; this is not recorded as reviewer acceptance.

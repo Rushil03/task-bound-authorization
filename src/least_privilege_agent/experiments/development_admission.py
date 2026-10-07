@@ -99,13 +99,18 @@ class DevelopmentAdmission(VersionedModel):
     evaluation_eligible: Literal[False] = False
 
 
-def _bounded_source(path):
+def _bounded_source(path, *, max_bytes=1_048_576):
+    if type(max_bytes) is not int or max_bytes < 1:
+        raise ValueError("source byte limit must be a positive integer")
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
         info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_size > 1_048_576:
+        if not stat.S_ISREG(info.st_mode) or info.st_size > max_bytes:
             raise ValueError("development input must be a bounded regular file")
-        return stream.read(1_048_577)
+        raw = stream.read(max_bytes + 1)
+        if len(raw) > max_bytes:
+            raise ValueError("source grew beyond its byte limit during reading")
+        return raw
 
 
 def build_development_manifest(
