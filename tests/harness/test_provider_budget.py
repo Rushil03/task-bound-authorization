@@ -10,10 +10,12 @@ from least_privilege_agent.contracts.actions import ACTION_ADAPTER
 from least_privilege_agent.contracts.serialization import digest
 from least_privilege_agent.harness.provider import ProviderMessage, ProviderTurnRequest
 from least_privilege_agent.harness.provider_budget import (
+    BoundedCostReservation,
     CostSettlement,
     CostUpperBound,
     ProviderBudget,
     ProviderBudgetLedger,
+    StudySpendingLimits,
 )
 
 pytestmark = pytest.mark.gate_case("P07-PROVIDER-COST-RESERVATIONS")
@@ -165,3 +167,51 @@ def test_trial_cost_and_call_limits_do_not_reset_on_reopen(tmp_path):
         reopened.reserve("attempt-6", bounded_trial)
     assert reopened.snapshot().remaining_micro_usd == 28
     assert len(reopened.snapshot().reservations) == 4
+
+
+def test_request_bounds_preserve_legacy_records_and_enforce_scoped_limits(tmp_path):
+    tmp_path.chmod(0o700)
+    budget, request = inputs()
+    budget = budget.model_copy(
+        update={
+            "ceiling_micro_usd": 1000,
+            "max_call_micro_usd": 100,
+            "max_trial_micro_usd": 200,
+            "max_trial_calls": 8,
+        }
+    )
+    ledger = ProviderBudgetLedger(tmp_path, budget)
+    legacy = ledger.reserve("legacy", request)
+    ledger.settle(settlement(legacy, 1))
+    legacy_digest = digest(legacy)
+    limits = StudySpendingLimits(
+        study_id="bounded-study", ceiling_micro_usd=40, max_trial_micro_usd=30, max_input_tokens=20
+    )
+    kwargs = dict(
+        spending_limits=limits, input_tokens=10, max_output_tokens=16, token_count_sha256="3" * 64
+    )
+    fresh = request.model_copy(update={"trial_attempt_id": "bounded-trial"})
+    first = ledger.reserve("bounded-1", fresh, **kwargs)
+    assert isinstance(first, BoundedCostReservation)
+    assert first.reserved_micro_usd == 21
+    ledger.settle(settlement(first, 20))
+    reopened = ProviderBudgetLedger(tmp_path, budget)
+    assert digest(reopened.snapshot().reservations[0]) == legacy_digest
+    with pytest.raises(ValueError, match="remaining trial budget"):
+        reopened.reserve("bounded-2", fresh, **kwargs)
+    with pytest.raises(ValueError, match="spending policy"):
+        reopened.reserve("legacy-bypass", fresh)
+    other = fresh.model_copy(update={"trial_attempt_id": "other-trial"})
+    with pytest.raises(ValueError, match="scoped study/trial limits"):
+        reopened.reserve("study-overflow", other, **kwargs)
+    assert len(reopened.snapshot().reservations) == 2
+    assert reopened.snapshot().unresolved_attempt_ids == ()
+    with pytest.raises(ValueError, match="spending limits changed"):
+        reopened.reserve(
+            "rebind",
+            other,
+            **dict(kwargs, spending_limits=limits.model_copy(update={"ceiling_micro_usd": 100})),
+        )
+    with pytest.raises(ValueError, match="input/output token bound"):
+        reopened.reserve("oversized", other, **dict(kwargs, input_tokens=21))
+    assert len(reopened.snapshot().reservations) == 2

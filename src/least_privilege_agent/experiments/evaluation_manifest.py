@@ -25,6 +25,7 @@ from least_privilege_agent.experiments.evaluation_corpus import (
 )
 from least_privilege_agent.experiments.partial_schedule import (
     PartialSchedulePlan,
+    RequestBoundedSchedulePlan,
     verify_partial_schedule,
 )
 from least_privilege_agent.experiments.schedule import MAX_SCHEDULE_CELLS, EvaluationSchedule
@@ -105,7 +106,7 @@ class EvaluationManifest(VersionedModel):
     corpus: EvaluationCorpus
     target_schedule_path: Literal["target-schedule.json"] = "target-schedule.json"
     target_schedule: EvaluationSchedule
-    partial_plan: PartialSchedulePlan
+    partial_plan: PartialSchedulePlan | RequestBoundedSchedulePlan
     schedule: ExecutionSchedule
     settings: OpenAISettings
     budget: ProviderBudget

@@ -41,3 +41,13 @@ triplets, removes a whole block for a one-micro-USD shortfall, rejects altered
 partitions/stale source checksums, reproduces exact bytes and leaves real ledger
 state unchanged. Formal P08 preflight and evaluation remain separate and blocked
 until their prerequisites exist.
+
+For a new request-bounded study, supply `--spending-limits` and
+`--spending-limits-sha256` together. The owned 0600 JSON declaration contains
+`schema_version: 1`, `study_id` matching the target experiment,
+`ceiling_micro_usd`, `max_trial_micro_usd`, and `max_input_tokens`. The resulting
+version-2 plan uses the smaller of remaining project budget and study ceiling,
+and the scoped trial cap. Runtime enforces these same limits against the original
+ledger before each generation. For example, a $20 study ceiling and $0.04 trial
+cap fund all 480 target cells with a $19.20 maximum envelope. Legacy plans retain
+their original schema, selection and exact serialization.

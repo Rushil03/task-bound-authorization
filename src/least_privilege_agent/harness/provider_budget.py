@@ -8,7 +8,7 @@ from pathlib import Path
 from time import time
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import Field, TypeAdapter, model_validator
 
 from least_privilege_agent.contracts.base import (
     Count,
@@ -55,6 +55,39 @@ class CostReservation(VersionedModel):
     recorded_at: Epoch
 
 
+class StudySpendingLimits(VersionedModel):
+    study_id: Identifier
+    ceiling_micro_usd: PositiveCount
+    max_trial_micro_usd: PositiveCount
+    max_input_tokens: int = Field(ge=1, le=272_000)
+
+    @model_validator(mode="after")
+    def feasible(self):
+        if self.max_trial_micro_usd > self.ceiling_micro_usd:
+            raise ValueError("study trial cap exceeds study ceiling")
+        return self
+
+
+class BoundedCostReservation(CostReservation):
+    schema_version: Literal[2] = 2
+    spending_limits: StudySpendingLimits
+    input_tokens: PositiveCount
+    max_output_tokens: int = Field(ge=16, le=8192)
+    token_count_sha256: Digest
+
+    @model_validator(mode="after")
+    def exact_bound(self):
+        # Same conservative default-tier rates used by retained response proofs.
+        maximum = (self.input_tokens + 1) // 2 + self.max_output_tokens
+        if (
+            self.input_tokens > self.spending_limits.max_input_tokens
+            or self.reserved_micro_usd != maximum
+            or maximum > self.spending_limits.max_trial_micro_usd
+        ):
+            raise ValueError("request reservation differs from its input/output token bound")
+        return self
+
+
 class CostSettlement(VersionedModel):
     attempt_id: Identifier
     reservation_digest: Digest
@@ -73,7 +106,7 @@ class CostUpperBound(VersionedModel):
 
 class BudgetSnapshot(StrictModel):
     budget: ProviderBudget
-    reservations: tuple[CostReservation, ...]
+    reservations: tuple[CostReservation | BoundedCostReservation, ...]
     settlements: tuple[CostSettlement, ...]
     settled_micro_usd: Count
     upper_bounds: tuple[CostUpperBound, ...]
@@ -191,14 +224,24 @@ class ProviderBudgetLedger:
         budgets = self._records_in(connection, "budget", ProviderBudget, "budget_id")
         if budgets != (self.budget,):
             raise ValueError("provider cost ledger differs from the declared budget")
-        reservations = self._records_in(connection, "reservations", CostReservation, "attempt_id")
+        reservations = self._records_in(
+            connection,
+            "reservations",
+            TypeAdapter(CostReservation | BoundedCostReservation),
+            "attempt_id",
+        )
         settlements = self._records_in(connection, "settlements", CostSettlement, "attempt_id")
         upper_bounds = self._records_in(connection, "upper_bounds", CostUpperBound, "attempt_id")
         by_id = {item.attempt_id: item for item in reservations}
         for item in reservations:
             if (
                 item.budget_id != self.budget.budget_id
-                or item.reserved_micro_usd != self.budget.max_call_micro_usd
+                or item.reserved_micro_usd > self.budget.max_call_micro_usd
+                or (
+                    isinstance(item, CostReservation)
+                    and not isinstance(item, BoundedCostReservation)
+                    and item.reserved_micro_usd != self.budget.max_call_micro_usd
+                )
             ):
                 raise ValueError("provider cost reservation differs from the declared bound")
         settled_ids = set()
@@ -241,6 +284,27 @@ class ProviderBudgetLedger:
             calls > self.budget.max_trial_calls for calls in trial_calls.values()
         ):
             raise ValueError("provider cost ledger exceeds its per-trial limits")
+        study_limits, study_costs, trial_limits = {}, {}, {}
+        for item in reservations:
+            if not isinstance(item, BoundedCostReservation):
+                continue
+            limits = item.spending_limits
+            if (
+                limits.ceiling_micro_usd > self.budget.ceiling_micro_usd
+                or limits.max_trial_micro_usd > self.budget.max_trial_micro_usd
+                or study_limits.setdefault(limits.study_id, limits) != limits
+                or trial_limits.setdefault((item.run_id, item.trial_attempt_id), limits) != limits
+            ):
+                raise ValueError("study or trial spending limits changed")
+            study_costs[limits.study_id] = study_costs.get(limits.study_id, 0) + costs.get(
+                item.attempt_id, item.reserved_micro_usd
+            )
+        if any(
+            study_costs[key] > limits.ceiling_micro_usd for key, limits in study_limits.items()
+        ) or any(
+            trial_costs[key] > limits.max_trial_micro_usd for key, limits in trial_limits.items()
+        ):
+            raise ValueError("provider cost ledger exceeds scoped study/trial limits")
         settled_cost = sum(item.actual_micro_usd for item in settlements)
         upper_bound_cost = sum(item.maximum_micro_usd for item in upper_bounds)
         reserved_cost = sum(item.reserved_micro_usd for item in unresolved)
@@ -267,7 +331,16 @@ class ProviderBudgetLedger:
         with self.connect() as connection:
             return self._snapshot_in(connection)
 
-    def reserve(self, attempt_id: str, request: ProviderTurnRequest):
+    def reserve(
+        self,
+        attempt_id: str,
+        request: ProviderTurnRequest,
+        *,
+        spending_limits=None,
+        input_tokens=None,
+        max_output_tokens=None,
+        token_count_sha256=None,
+    ):
         request = ProviderTurnRequest.model_validate_json(request.model_dump_json(), strict=True)
         if (request.provider, request.model, request.settings_digest) != (
             self.budget.provider,
@@ -277,13 +350,35 @@ class ProviderBudgetLedger:
             raise ValueError("provider request differs from the declared budget settings")
         if request.turn_index > self.budget.max_trial_calls:
             raise ValueError("provider turn exceeds its per-trial call limit")
-        reservation = CostReservation(
+        if spending_limits is not None:
+            spending_limits = StudySpendingLimits.model_validate_json(
+                spending_limits.model_dump_json(), strict=True
+            )
+            if type(input_tokens) is not int or type(max_output_tokens) is not int:
+                raise ValueError("counted input and configured output token limits required")
+        reservation_type = CostReservation if spending_limits is None else BoundedCostReservation
+        bounded = (
+            {}
+            if spending_limits is None
+            else dict(
+                spending_limits=spending_limits,
+                input_tokens=input_tokens,
+                max_output_tokens=max_output_tokens,
+                token_count_sha256=token_count_sha256,
+            )
+        )
+        reservation = reservation_type(
+            **bounded,
             budget_id=self.budget.budget_id,
             attempt_id=attempt_id,
             run_id=request.run_id,
             trial_attempt_id=request.trial_attempt_id,
             request_digest=digest(request),
-            reserved_micro_usd=self.budget.max_call_micro_usd,
+            reserved_micro_usd=(
+                self.budget.max_call_micro_usd
+                if spending_limits is None
+                else (input_tokens + 1) // 2 + max_output_tokens
+            ),
             recorded_at=int(time()),
         )
         with self.connect() as connection:
@@ -319,9 +414,20 @@ class ProviderBudgetLedger:
             )
             if len(trial_reservations) >= self.budget.max_trial_calls:
                 raise ValueError("provider attempt exceeds its per-trial call limit")
-            if trial_cost + reservation.reserved_micro_usd > self.budget.max_trial_micro_usd:
+            limit = (
+                self.budget.max_trial_micro_usd
+                if spending_limits is None
+                else spending_limits.max_trial_micro_usd
+            )
+            if any(
+                isinstance(r, BoundedCostReservation) and r.spending_limits != spending_limits
+                for r in trial_reservations
+            ):
+                raise ValueError("trial spending policy differs from existing reservations")
+            if trial_cost + reservation.reserved_micro_usd > limit:
                 raise ValueError("remaining trial budget cannot cover the maximum next-call cost")
             self._insert(connection, "reservations", attempt_id, reservation)
+            self._snapshot_in(connection)
         return reservation
 
     def settle(self, settlement: CostSettlement):

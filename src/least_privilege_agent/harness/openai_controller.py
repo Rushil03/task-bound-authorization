@@ -26,6 +26,8 @@ def dispatch_openai_turn(
     evidence_directory: Path,
     proof_path: Path,
     cost_ledger: ProviderBudgetLedger,
+    spending_limits=None,
+    before_dispatch=None,
 ):
     """Send once; any failure preserves dispatch custody and conservative cost holds.
 
@@ -39,9 +41,33 @@ def dispatch_openai_turn(
     # Fail local configuration before reserving or claiming a potentially billable send.
     responses_payload(settings, intent.request)
     adapter = OpenAIAdapter(settings, load_api_key(credential_path), evidence_directory)
+    reservation_args = None
+    if spending_limits is not None:
+        if any(
+            i.attempt_id == attempt_id
+            for i in (*active.history.outcomes, *active.history.dispatch_claims)
+        ):
+            raise ValueError(
+                "provider attempt already dispatched; token recount and retry disabled"
+            )
+        input_tokens, count_sha = adapter.count_input_tokens(intent.request)
+        reservation_args = dict(
+            spending_limits=spending_limits,
+            input_tokens=input_tokens,
+            max_output_tokens=settings.max_output_tokens,
+            token_count_sha256=count_sha,
+        )
+    if before_dispatch is not None:
+        before_dispatch()
     try:
         outcome = dispatch_pending_turn(
-            control, ledger, adapter, run_id, attempt_id, cost_ledger=cost_ledger
+            control,
+            ledger,
+            adapter,
+            run_id,
+            attempt_id,
+            cost_ledger=cost_ledger,
+            cost_reservation_args=reservation_args,
         )
     except OpenAIResponseFailure as failure:
         from least_privilege_agent.harness.provider_failure_artifact import publish_provider_failure

@@ -19,6 +19,7 @@ def dispatch_pending_turn(
     attempt_id: str,
     *,
     cost_ledger: ProviderBudgetLedger,
+    cost_reservation_args=None,
 ):
     """Dispatch one retained active turn; uncertain sends stay claimed and never retry."""
     active = ledger.load_active_conversation(control, run_id)
@@ -33,7 +34,7 @@ def dispatch_pending_turn(
         raise ValueError("provider dispatch attempt is already claimed")
 
     # A crash between these commits leaves a conservative cost hold, never a resend grant.
-    cost_ledger.reserve(attempt_id, intent.request)
+    cost_ledger.reserve(attempt_id, intent.request, **(cost_reservation_args or {}))
     ledger.claim_dispatch(attempt_id, int(time()))
 
     # Recheck lifecycle after reserving the send and immediately before crossing the adapter seam.

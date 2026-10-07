@@ -333,9 +333,15 @@ def _execute_admitted_cells(
         if planned.configuration != admitted.configuration:
             raise ValueError("admitted treatment differs from schedule")
         snapshot = costs.snapshot()
+        spending_limits = getattr(getattr(manifest, "partial_plan", None), "spending_limits", None)
+        next_call_bound = (
+            manifest.budget.max_call_micro_usd
+            if spending_limits is None
+            else (spending_limits.max_input_tokens + 1) // 2 + manifest.settings.max_output_tokens
+        )
         if snapshot.unresolved_attempt_ids:
             stop_reason = "UNRESOLVED_COST_HOLD"
-        elif snapshot.remaining_micro_usd < manifest.budget.max_call_micro_usd:
+        elif snapshot.remaining_micro_usd < next_call_bound:
             stop_reason = "PROJECT_BUDGET_STOP"
         if implementation_digest() != manifest.implementation_digest:
             stop_reason = "IMPLEMENTATION_CHANGED"
@@ -412,6 +418,9 @@ def _execute_admitted_cells(
                 prepared_state=stack,
                 settings=manifest.settings,
                 budget=manifest.budget,
+                spending_limits=getattr(
+                    getattr(manifest, "partial_plan", None), "spending_limits", None
+                ),
                 max_turns=manifest.max_turns,
                 wall_seconds=manifest.wall_seconds,
                 evidence_session=session,

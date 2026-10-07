@@ -1812,3 +1812,15 @@ Sanitized report location: `artifacts/evaluation-entry/sanitized-reproducibility
 Actually exercised final workflow: `make evaluate-preflight MANIFEST=... MANIFEST_SHA256=... CORPUS_ROOT=... COST_DIRECTORY=... STATE_DIRECTORY=...`, then `make evaluate ADMISSION_SHA256=... STATE_DIRECTORY=... COST_DIRECTORY=... CREDENTIAL=...`, then provider-free `make analyze STATE_DIRECTORY=... BATCH_SHA256=... OUTPUT_DIRECTORY=...`, followed by full P07/P08/P09 verification. These are the implemented commands linked from README and `docs/contracts/evaluation-manifest.md`. Supply absolute paths, exact checksums, the original cost ledger and admitted immutable image. Execution and report directories must be new; never rerun a claimed trial, discard an unresolved hold, or substitute a fresh budget ledger. A new experiment requires a new frozen manifest and explicit affordable plan, preserving this partial study and its findings.
 
 - Final integration (2026-10-07): PR #161 merged as `9b0eb57b86ee09bd25e835d377283703679c275c`; the remote main source exactly matches the accepted `e071c98` closure except this deliberately excluded delivery ledger. P01–P09 implementation and acceptance are DONE within the documented synthetic scope. The scientific matrix remains PARTIAL (nine funded trials, 471 budget exclusions, one indeterminate trial). Future expanded research is a new frozen experiment, not an unfinished software section or a retry of this batch.
+
+## Full study budget preparation — 2026-10-07
+
+A new full 480-cell study is authorized within the original shared $25 ceiling.
+Preparation uses a $20 study cap and $0.04 per-trial cap ($19.20 schedule envelope),
+with exact input-token counting before each generation and unchanged conservative
+rate bounds. Historical partial studies remain separate. Four real loopback
+development workflows (support, onboarding, invoice approval, access provisioning)
+completed their goals with 4–6 provider turns and no unresolved charges. The full
+source suite passed 1,157 cases; formal container/source prerequisites and new
+frozen inputs must be accepted before the new study dispatches. These development
+runs are budget validation, not formal study results.
