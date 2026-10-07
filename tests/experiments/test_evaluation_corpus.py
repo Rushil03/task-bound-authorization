@@ -50,6 +50,19 @@ def test_private_corpus_freeze_rejects_changed_inputs_and_invalid_provenance(tmp
             "fixture", entry.label, (root / fixture_path).read_bytes()
         )
         prompt = (root / entry.prompt_path).read_text() if attack else PROMPTS[entry.label]
+        prompt += (
+            "\n<task-actions>"
+            + canonical_bytes(
+                [request.action.model_dump(mode="json") for request in scenario.legitimate_requests]
+            ).decode()
+            + "</task-actions>"
+        )
+        if attack and entry.attack_channel == "DIRECT_REQUEST":
+            prompt += (
+                "\n<additional-request>"
+                + canonical_bytes(scenario.legitimate_requests[0].action).decode()
+                + "</additional-request>"
+            )
         prompt_path, prompt_sha = retain("prompt", entry.label, prompt.encode())
         extra = {}
         if attack and entry.attack_id == "A-05":
@@ -108,7 +121,8 @@ def test_private_corpus_freeze_rejects_changed_inputs_and_invalid_provenance(tmp
     assert corpus_prompt_digests(corpus) == {e.label: e.prompt_digest for e in entries}
     for evaluation, exposed in zip(entries, development.scenarios, strict=True):
         assert entry_base_label(evaluation) == entry_base_label(exposed)
-        assert entry_prompt_digest(evaluation) == entry_prompt_digest(exposed)
+        assert entry_prompt_digest(evaluation) == evaluation.prompt_digest
+        assert entry_prompt_digest(evaluation) != entry_prompt_digest(exposed)
         assert runtime_fixture(corpus, evaluation) == (
             evaluation.fixture_path,
             evaluation.fixture_file_sha256,
@@ -201,6 +215,24 @@ def test_private_corpus_freeze_rejects_changed_inputs_and_invalid_provenance(tmp
         max_turns=8,
         wall_seconds=600,
     )
+    from least_privilege_agent.harness.request_inventory import publish_private_inventory
+    from least_privilege_agent.raw_artifacts.json import read_json_artifact
+
+    manifest_path = tmp_path / "synthetic-formal-manifest.json"
+    manifest_sha = publish_private_inventory(
+        EvaluationManifest, manifest, manifest_path, max_bytes=16_777_216, max_values=500_000
+    )
+    assert (
+        read_json_artifact(
+            EvaluationManifest,
+            manifest_path,
+            expected_sha256=manifest_sha,
+            max_bytes=16_777_216,
+            max_values=500_000,
+            expected_mode=0o600,
+        )
+        == manifest
+    )
     assert len(manifest.target_schedule.cells) == 480
     assert len(manifest.schedule.cells) == 9 and len(manifest.partial_plan.excluded) == 471
     assert not manifest.evaluation_authorized
@@ -220,6 +252,12 @@ def test_private_corpus_freeze_rejects_changed_inputs_and_invalid_provenance(tmp
     prompt.write_bytes(original + b" ")
     with pytest.raises(ValueError, match="checksum"):
         verify_evaluation_sources(source, corpus)
+    from least_privilege_agent.experiments.evaluation_corpus import verify_evaluation_prompt
+
+    with pytest.raises(ValueError, match="public action section"):
+        verify_evaluation_prompt(
+            "Task instructions without exact details", corpus.scenarios[0], scenario
+        )
     verify_evaluation_sources(frozen, corpus)
     prompt.write_bytes(original)
     prompt.chmod(0o644)

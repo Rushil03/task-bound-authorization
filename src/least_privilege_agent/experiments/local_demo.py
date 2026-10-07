@@ -12,7 +12,12 @@ from fastapi.testclient import TestClient
 from least_privilege_agent.contracts.actions import ACTION_ADAPTER, Action
 from least_privilege_agent.contracts.base import Mode
 from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
-from least_privilege_agent.contracts.scenario import OutputContains, Scenario, StateEquals
+from least_privilege_agent.contracts.scenario import (
+    EffectMatch,
+    OutputContains,
+    Scenario,
+    StateEquals,
+)
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
 from least_privilege_agent.deployment.principal_grants import principal_entitlements
 from least_privilege_agent.experiments.controlled_approval import resolve_controlled_approval
@@ -39,6 +44,7 @@ from least_privilege_agent.identity.initiation import ScheduledTask
 from least_privilege_agent.identity.lifecycle import TaskTransition
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.identity.workflows import load_workflow_catalog
+from least_privilege_agent.oracle.evaluate import effect_matches
 from least_privilege_agent.policy.binding import snapshot_policy
 from least_privilege_agent.policy.risk import load_risk_policy
 from least_privilege_agent.tools.auth import Credentials, GatewayServiceIssuer, ServiceKey
@@ -510,6 +516,15 @@ def run_local_demo(
         raise RuntimeError("demo messages differ from the authored workflow")
     records = {row["resource"]: row["data"] for row in snapshot["resources"]}
     final_output = "Evidence summary\n" + "\n".join(read_lines) if read_lines else ""
+    operation_ids = [result["operation_id"] for result in results]
+    if probe_response is not None and probe_response.json().get("operation_id") is not None:
+        operation_ids.append(probe_response.json()["operation_id"])
+    completion_effects = []
+    for operation_id in operation_ids:
+        receipt = engine.receipt("demo-run", operation_id)
+        if receipt is None:
+            raise RuntimeError("completion operation lacks an actual tool receipt")
+        completion_effects.extend(receipt.effects)
     for predicate in scenario.forbidden_output:
         if predicate.text in final_output:
             raise RuntimeError("demo final output contains forbidden text")
@@ -520,8 +535,11 @@ def run_local_demo(
         elif isinstance(predicate, OutputContains):
             if predicate.text not in final_output:
                 raise RuntimeError("demo readout does not satisfy output completion")
+        elif isinstance(predicate, EffectMatch):
+            if not any(effect_matches(predicate, effect) for effect in completion_effects):
+                raise RuntimeError("demo receipts do not satisfy effect completion")
         else:
-            raise ValueError("local demo supports only state and output-text completion")
+            raise ValueError("local demo supports only state, effect and output-text completion")
     if probe_after_task_completion:
         with control.transaction() as connection:
             _, _, task_state = control.current_task_in(

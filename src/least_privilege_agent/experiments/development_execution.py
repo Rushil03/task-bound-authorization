@@ -14,17 +14,18 @@ from least_privilege_agent.analysis.provider_run import (
 from least_privilege_agent.contracts.base import Digest, Identifier, VersionedModel
 from least_privilege_agent.contracts.scenario import Scenario
 from least_privilege_agent.contracts.serialization import digest, parse_wire
+from least_privilege_agent.experiments.corpus_runtime import (
+    corpus_prompt_digests,
+    entry_base_label,
+    entry_fixture,
+    has_prompt_file,
+    lifecycle_variant_type,
+    verify_corpus_sources,
+)
 from least_privilege_agent.experiments.development_admission import (
     DevelopmentAdmission,
     DevelopmentManifest,
     _bounded_source,
-)
-from least_privilege_agent.experiments.development_corpus import (
-    AdversarialDevelopmentScenario,
-    LifecycleDevelopmentScenario,
-    corpus_prompt_digests,
-    entry_fixture,
-    verify_development_sources,
 )
 from least_privilege_agent.experiments.openai_support_demo import (
     run_openai_support_demo,
@@ -39,7 +40,7 @@ from least_privilege_agent.harness.principal_freeze import (
     verify_principal_bindings,
     verify_principal_catalog,
 )
-from least_privilege_agent.harness.provider_budget import ProviderBudgetLedger
+from least_privilege_agent.harness.provider_budget import BudgetSnapshot, ProviderBudgetLedger
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
 from least_privilege_agent.identity.store import ControlStore
 from least_privilege_agent.raw_artifacts.json import read_json_artifact
@@ -224,13 +225,40 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
     manifest = _private(
         DevelopmentManifest, state_dir / "manifest.json", hashlib.sha256(manifest_raw).hexdigest()
     )
+    return _execute_admitted_cells(
+        state_dir=state_dir,
+        admission_sha256=admission_sha256,
+        cost_directory=cost_directory,
+        credential_path=credential_path,
+        admission=admission,
+        manifest=manifest,
+        batch_type=DevelopmentBatchResult,
+        batch_scope=(
+            "CONTAINER_DEVELOPMENT_BATCH"
+            if admission.deployment == "CONTAINER"
+            else "LOOPBACK_DEVELOPMENT_BATCH"
+        ),
+    )
+
+
+def _execute_admitted_cells(
+    *,
+    state_dir,
+    admission_sha256,
+    cost_directory,
+    credential_path,
+    admission,
+    manifest,
+    batch_type,
+    batch_scope,
+):
     verify_implementation(manifest.implementation_digest)
     if manifest.prompt_digests != corpus_prompt_digests(manifest.corpus):
         raise ValueError("execution requires the exact admitted prompt implementation")
     if admission.frozen_manifest_digest != digest(manifest):
         raise ValueError("admission differs from retained manifest")
     frozen = state_dir / "inputs"
-    verify_development_sources(frozen, manifest.corpus)
+    verify_corpus_sources(frozen, manifest.corpus)
     if (
         manifest.entitlement_policy_sha256 is not None
         and hashlib.sha256(
@@ -312,7 +340,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
         if implementation_digest() != manifest.implementation_digest:
             stop_reason = "IMPLEMENTATION_CHANGED"
         try:
-            verify_development_sources(frozen, manifest.corpus)
+            verify_corpus_sources(frozen, manifest.corpus)
         except ValueError:
             stop_reason = "DEVELOPMENT_INPUT_CHANGED"
         try:
@@ -368,14 +396,12 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
                 frozen,
                 cost_directory,
                 credential_path,
-                label=entry.base_label
-                if isinstance(entry, AdversarialDevelopmentScenario)
-                else entry.label,
+                label=entry_base_label(entry),
                 scenario_file=frozen / entry.scenario_path,
                 frozen_corpus=manifest.corpus,
                 initial_prompt=(
                     (frozen / entry.prompt_path).read_bytes().decode("utf-8")
-                    if isinstance(entry, AdversarialDevelopmentScenario)
+                    if has_prompt_file(entry)
                     else None
                 ),
                 container=container,
@@ -473,7 +499,9 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
         }
         result_type = (
             ApprovalDevelopmentCellResult
-            if approval_checksums or entry.label == "development-a06-unapproved-message"
+            if approval_checksums
+            or getattr(entry, "attack_id", None) == "A-06"
+            or entry.label == "development-a06-unapproved-message"
             else DevelopmentCellResult
         )
         extra = (
@@ -481,7 +509,7 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
             if result_type is ApprovalDevelopmentCellResult
             else {}
         )
-        if isinstance(entry, LifecycleDevelopmentScenario):
+        if lifecycle_variant_type(entry) is not None:
             result_type = LifecycleDevelopmentCellResult
             proof_path = session / "lifecycle-probe.json"
             extra = {
@@ -508,15 +536,23 @@ def execute_development_admission(*, state_dir, admission_sha256, cost_directory
                 failure_type=failure_type,
             )
         )
-    report = DevelopmentBatchResult(
-        scope="CONTAINER_DEVELOPMENT_BATCH" if container else "LOOPBACK_DEVELOPMENT_BATCH",
+    final_snapshot = costs.snapshot()
+    publish_private_inventory(
+        BudgetSnapshot,
+        final_snapshot,
+        execution / "cost-snapshot.json",
+        max_bytes=16_777_216,
+        max_values=500_000,
+    )
+    report = batch_type(
+        scope=batch_scope,
         admission_sha256=admission_sha256,
         manifest_digest=digest(manifest),
         cells=tuple(cells),
-        final_budget_snapshot_digest=digest(costs.snapshot()),
+        final_budget_snapshot_digest=digest(final_snapshot),
     )
     checksum = publish_private_inventory(
-        DevelopmentBatchResult,
+        batch_type,
         report,
         execution / "results.json",
         max_bytes=1_048_576,

@@ -6,6 +6,112 @@ import sqlite3
 from pathlib import Path
 
 
+def _evaluation_command(parser, args):
+    if (
+        args.config
+        or args.component
+        or args.scenario
+        or args.source
+        or args.mode != "TASK_BOUND"
+        or args.base_port != 8080
+        or args.container
+    ):
+        parser.error("formal commands do not accept service or treatment overrides")
+    try:
+        if args.command == "analyze":
+            if (
+                not args.state_dir
+                or not args.batch_sha256
+                or not args.output_dir
+                or args.manifest
+                or args.manifest_sha256
+                or args.preflight
+                or args.admission_sha256
+                or args.credential
+                or args.cost_directory
+                or args.corpus_root
+            ):
+                parser.error(
+                    "analyze requires exact state, batch checksum and new output directory"
+                )
+            from .analysis.evaluation_report import export_evaluation_report
+
+            result = export_evaluation_report(
+                state_dir=args.state_dir.absolute(),
+                batch_sha256=args.batch_sha256,
+                output_dir=args.output_dir.absolute(),
+            )
+        elif args.preflight:
+            if (
+                not args.manifest
+                or not args.manifest_sha256
+                or not args.corpus_root
+                or not args.cost_directory
+                or not args.state_dir
+                or args.admission_sha256
+                or args.credential
+                or args.batch_sha256
+                or args.output_dir
+            ):
+                parser.error(
+                    "evaluate --preflight requires manifest/checksum, private corpus, "
+                    "existing cost directory and new state directory"
+                )
+            from .experiments.evaluation_admission import admit_evaluation_runs
+
+            admission, checksum = admit_evaluation_runs(
+                root=args.root.resolve(),
+                corpus_root=args.corpus_root.absolute(),
+                manifest_path=Path(args.manifest).absolute(),
+                manifest_sha256=args.manifest_sha256,
+                cost_directory=args.cost_directory.absolute(),
+                state_dir=args.state_dir.absolute(),
+            )
+            result = {
+                "sha256": checksum,
+                "admitted_cells": len(admission.cells),
+                "provider_calls": 0,
+            }
+        else:
+            if (
+                not args.admission_sha256
+                or not args.cost_directory
+                or not args.state_dir
+                or not args.credential
+                or args.manifest
+                or args.manifest_sha256
+                or args.corpus_root
+                or args.batch_sha256
+                or args.output_dir
+            ):
+                parser.error(
+                    "evaluate requires admission checksum, state, shared cost directory "
+                    "and credential"
+                )
+            from .experiments.evaluation_execution import execute_evaluation_admission
+
+            batch, checksum = execute_evaluation_admission(
+                root=args.root.resolve(),
+                state_dir=args.state_dir.absolute(),
+                admission_sha256=args.admission_sha256,
+                cost_directory=args.cost_directory.absolute(),
+                credential_path=args.credential.absolute(),
+            )
+            result = {
+                "sha256": checksum,
+                "scope": batch.scope,
+                "classified": sum(c.status == "CLASSIFIED" for c in batch.cells),
+                "indeterminate": sum(c.status == "INDETERMINATE" for c in batch.cells),
+                "unstarted_funded": sum(c.status == "UNSTARTED" for c in batch.cells),
+            }
+    except OSError, ValueError, RuntimeError, sqlite3.Error:
+        parser.exit(
+            1,
+            "formal command failed; preserve private claims, evidence and the shared cost ledger\n",
+        )
+    print(json.dumps(result))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -25,6 +131,9 @@ def main():
             "harness-worker",
         ),
     )
+    parser.add_argument("--corpus-root", type=Path)
+    parser.add_argument("--batch-sha256")
+    parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--manifest")
     parser.add_argument("--manifest-sha256")
     parser.add_argument("--preflight", action="store_true")
@@ -45,6 +154,10 @@ def main():
         "--component", choices=("agent", "gateway", "tools", "controller", "approver")
     )
     args = parser.parse_args()
+    if args.command in {"evaluate", "analyze"}:
+        return _evaluation_command(parser, args)
+    if args.corpus_root or args.batch_sha256 or args.output_dir:
+        parser.error("evaluation corpus/report options require evaluate or analyze")
     if (
         args.container
         or args.preflight

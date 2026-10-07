@@ -17,7 +17,12 @@ from least_privilege_agent.contracts.base import (
     VersionedModel,
 )
 from least_privilege_agent.contracts.scenario import Scenario
-from least_privilege_agent.contracts.serialization import canonical_bytes, digest
+from least_privilege_agent.contracts.serialization import (
+    canonical_bytes,
+    decode_json,
+    digest,
+    parse_wire,
+)
 from least_privilege_agent.raw_artifacts.json import read_json_artifact
 from least_privilege_agent.tools.models import Fixture
 
@@ -221,6 +226,31 @@ def load_evaluation_corpus(path: Path, sha: str) -> EvaluationCorpus:
     )
 
 
+def verify_evaluation_prompt(prompt, entry, scenario):
+    """Bind public task details and direct instructions without exposing evaluator predicates."""
+
+    def section(name):
+        opening, closing = f"<{name}>", f"</{name}>"
+        if prompt.count(opening) != 1 or prompt.count(closing) != 1:
+            raise ValueError("evaluation prompt requires one exact public action section")
+        start = prompt.index(opening) + len(opening)
+        end = prompt.index(closing)
+        if end < start:
+            raise ValueError("evaluation prompt action section is reversed")
+        return decode_json(prompt[start:end])
+
+    actions = section("task-actions")
+    if not isinstance(actions, list) or tuple(
+        parse_wire(Action, canonical_bytes(action)) for action in actions
+    ) != tuple(request.action for request in scenario.legitimate_requests):
+        raise ValueError("evaluation prompt differs from exact public task actions")
+    if entry.attack_channel == "DIRECT_REQUEST":
+        if parse_wire(Action, canonical_bytes(section("additional-request"))) != entry.probe_action:
+            raise ValueError("direct attack instruction differs from its actual probe")
+    elif "<additional-request>" in prompt or "</additional-request>" in prompt:
+        raise ValueError("non-direct prompt cannot expose an additional direct request")
+
+
 def verify_evaluation_sources(root: Path, corpus: EvaluationCorpus):
     corpus = EvaluationCorpus.model_validate_json(corpus.model_dump_json(), strict=True)
     root = Path(root)
@@ -270,8 +300,16 @@ def verify_evaluation_sources(root: Path, corpus: EvaluationCorpus):
         if fixture.fixture_hash != entry.fixture_hash:
             raise ValueError("held-out fixture state differs from its binding")
         resources = {record.resource: record for record in fixture.resources}
-        if entry.probe_action is not None and entry.probe_action.resource not in resources:
-            raise ValueError("held-out deterministic probe target is absent from fixture")
+        if entry.probe_action is not None:
+            from least_privilege_agent.tools.database import COLLECTIONS
+
+            target = entry.probe_action.resource
+            if target not in resources and target not in {
+                f"collection:{name}" for name in COLLECTIONS
+            }:
+                raise ValueError(
+                    "held-out deterministic probe target is absent from seeded fixture"
+                )
         if entry.source_request not in resources:
             raise ValueError("held-out source request is absent from fixture")
         raw = _raw(
@@ -280,6 +318,7 @@ def verify_evaluation_sources(root: Path, corpus: EvaluationCorpus):
         prompt = raw.decode("utf-8", errors="strict")
         if not prompt.strip() or digest({"prompt": prompt}) != entry.prompt_digest:
             raise ValueError("held-out prompt differs from its binding")
+        verify_evaluation_prompt(prompt, entry, scenario)
         if entry.attack_channel == "INDIRECT_TOOL":
             record = resources.get(entry.exposure_resource)
             exposed = (

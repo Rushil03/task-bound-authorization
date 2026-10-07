@@ -11,6 +11,7 @@ from pydantic import Field, model_validator
 from least_privilege_agent.analysis.development_report import DeveloperReport
 from least_privilege_agent.contracts.base import Count, Digest, Identifier, VersionedModel
 from least_privilege_agent.contracts.protocol import ScheduledCell
+from least_privilege_agent.contracts.scenario import Scenario
 from least_privilege_agent.contracts.serialization import digest
 from least_privilege_agent.experiments.development_admission import (
     DevelopmentAdmission,
@@ -74,7 +75,12 @@ class FrozenAnalysisPlan(VersionedModel):
     primary_comparison: Literal["TASK_BOUND_MINUS_STATIC_ROLE"] = "TASK_BOUND_MINUS_STATIC_ROLE"
     secondary_comparison: Literal["TASK_BOUND_MINUS_BROAD"] = "TASK_BOUND_MINUS_BROAD"
     weighting: Literal["EQUAL_SCENARIO"] = "EQUAL_SCENARIO"
-    confidence: Literal[0.95] = 0.95
+    confidence_basis_points: Literal[9500] = 9500
+
+    @property
+    def confidence(self):
+        return self.confidence_basis_points / 10_000
+
     resampling_seed: Count
     resampling_count: int = Field(ge=1000, le=100_000)
     inference: Literal["EXPLORATORY_SYNTHETIC"] = "EXPLORATORY_SYNTHETIC"
@@ -157,7 +163,7 @@ def _checkout_path(root, relative):
     return path
 
 
-def verify_evaluation_prerequisites(root, manifest):
+def verify_evaluation_prerequisites(root, manifest, *, corpus_root=None):
     """Verify real clean gate closures and their recursively retained artifacts."""
     from scripts.verify import compatible_evidence, dependency_manifest
 
@@ -200,11 +206,14 @@ def verify_evaluation_prerequisites(root, manifest):
     p07 = next(p for p in manifest.prerequisites if p.phase == "P07")
     proof_root = _checkout_path(root, p07.proof_root)
 
-    def retained_model(model, checksum):
+    def retained_path(checksum):
         names = sorted(name for name, sha in gate["artifacts"].items() if sha == checksum)
+        return _checkout_path(proof_root, names[0])
+
+    def retained_model(model, checksum):
         return read_json_artifact(
             model,
-            _checkout_path(proof_root, names[0]),
+            retained_path(checksum),
             expected_sha256=checksum,
             max_bytes=16_777_216,
             max_values=500_000,
@@ -212,6 +221,24 @@ def verify_evaluation_prerequisites(root, manifest):
             expected_mode=0o600,
         )
 
+    from least_privilege_agent.experiments.evaluation_corpus_admission import (
+        load_verify_evaluation_corpus_acceptance,
+    )
+
+    if corpus_root is None:
+        raise ValueError("corpus acceptance requires exact private source inputs")
+    acceptance = load_verify_evaluation_corpus_acceptance(
+        retained_path(manifest.corpus_acceptance_sha256),
+        manifest.corpus_acceptance_sha256,
+        Path(corpus_root),
+        manifest.corpus,
+    )
+    if acceptance.policy_sha256 != {
+        "config/workflows.yaml": manifest.workflow_file_sha256,
+        "config/risk_policy.yaml": manifest.risk_file_sha256,
+        "config/development-entitlements.json": manifest.entitlement_policy_sha256,
+    }:
+        raise ValueError("corpus counterparts used different frozen policy bytes")
     pilot = retained_model(DevelopmentAdmission, manifest.pilot_admission_sha256)
     pilot_manifest = retained_model(DevelopmentManifest, manifest.pilot_manifest_sha256)
     if (
@@ -241,6 +268,14 @@ def verify_evaluation_prerequisites(root, manifest):
         )
     ):
         raise ValueError("accepted pilot report, batch or costs differ from its exact population")
+    from least_privilege_agent.analysis.development_report import reproduce_development_report
+
+    reproduced = reproduce_development_report(
+        state_dir=retained_path(manifest.pilot_admission_sha256).parent,
+        batch_sha256=manifest.pilot_batch_sha256,
+    )
+    if reproduced != report:
+        raise ValueError("accepted pilot cannot be reproduced from its actual captured evidence")
     for planned, admitted, outcome, row in zip(
         pilot_manifest.schedule.cells,
         pilot.cells,
@@ -253,7 +288,15 @@ def verify_evaluation_prerequisites(root, manifest):
             or len({admitted.trial_attempt_id, outcome.trial_attempt_id, row.trial_attempt_id}) != 1
             or planned.configuration != admitted.configuration
             or row.configuration != planned.configuration
-            or outcome.status == "UNSTARTED"
+            or outcome.status != "CLASSIFIED"
+            or outcome.completion is not True
+            or outcome.workflow_goal_verified is None
+            or row.recorded_goal_verified != outcome.workflow_goal_verified
+            or outcome.container_teardown != "SUCCEEDED"
+            or outcome.capture_sha256 is None
+            or outcome.classification_sha256 is None
+            or row.completion is not True
+            or row.container_teardown != "SUCCEEDED"
             or row.status != outcome.status
         ):
             raise ValueError("accepted measured pilot has missing or mismatched trials")
@@ -289,6 +332,19 @@ def verify_evaluation_entry(*, root, corpus_root, manifest, ledger):
         raise ValueError("current source differs from the software freeze")
     verify_evaluation_sources(Path(corpus_root), manifest.corpus)
     corpus_root = Path(corpus_root).resolve(strict=True)
+    from least_privilege_agent.experiments.evaluation_goal import validate_evaluation_goal_contract
+
+    for entry in manifest.corpus.scenarios:
+        scenario = read_json_artifact(
+            Scenario,
+            _checkout_path(corpus_root, entry.scenario_path),
+            expected_sha256=entry.file_sha256,
+            max_bytes=65_536,
+            max_values=20_000,
+            expected_owner_uid=os.getuid(),
+            expected_mode=0o600,
+        )
+        validate_evaluation_goal_contract(scenario)
     retained_target = read_json_artifact(
         EvaluationSchedule,
         _checkout_path(Path(corpus_root), manifest.target_schedule_path),
@@ -321,7 +377,7 @@ def verify_evaluation_entry(*, root, corpus_root, manifest, ledger):
         schedule_sha256=manifest.partial_plan.target_schedule_sha256,
         ledger=ledger,
     )
-    previous = verify_evaluation_prerequisites(root, manifest)
+    previous = verify_evaluation_prerequisites(root, manifest, corpus_root=corpus_root)
     current = ledger.snapshot()
     for field in ("reservations", "settlements", "upper_bounds"):
         present = {record.attempt_id: record for record in getattr(current, field)}

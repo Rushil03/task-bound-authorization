@@ -312,6 +312,10 @@ class ProviderBudgetLedger:
                 item.actual_micro_usd
                 for item in snapshot.settlements
                 if item.attempt_id in trial_ids
+            ) + sum(
+                item.maximum_micro_usd
+                for item in snapshot.upper_bounds
+                if item.attempt_id in trial_ids
             )
             if len(trial_reservations) >= self.budget.max_trial_calls:
                 raise ValueError("provider attempt exceeds its per-trial call limit")

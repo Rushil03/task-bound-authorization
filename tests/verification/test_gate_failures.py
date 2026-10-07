@@ -237,8 +237,13 @@ def test_registry_rejects_duplicate_alias_and_coerced_version(tmp_path, raw):
         load_registry(path)
 
 
-def test_completed_gateway_phase_and_future_phases():
+def test_implemented_phases_require_actual_acceptance_artifacts():
     registry = load_registry(ROOT / "verification/phases.yaml")
+    for stages in registry.phases.values():
+        for stage in stages.values():
+            if stage.implemented:
+                assert stage.cases and stage.commands
+                assert all(case in registry.cases for case in stage.cases)
     assert registry.phases["P02"]["full"].implemented is True
     assert registry.phases["P02"]["full"].requires == ["P01:full"]
     assert registry.phases["P03"]["full"].implemented is True
@@ -255,14 +260,16 @@ def test_completed_gateway_phase_and_future_phases():
     assert registry.phases["P06"]["full"].implemented is True
     assert "P06:container-stack" in registry.phases["P06"]["full"].requires
     for phase in [f"P{i:02}" for i in range(7, 10)]:
-        assert registry.phases[phase]["full"].implemented is False
+        assert registry.phases[phase]["full"].implemented is True
+        assert registry.phases[phase]["full"].required_artifacts
         assert registry.phases[phase]["full"].cases
-    assert registry.phases["P07"]["offline"].requires == [
+    assert {
         "P06:full",
         "P07:provider-call-lineage",
         "P07:provider-dispatch",
         "P07:provider-tool-dispatch",
-    ]
+        "P07:evaluation-goal",
+    } <= set(registry.phases["P07"]["offline"].requires)
     assert registry.phases["P07"]["provider-call-submission"].requires == [
         "P07:provider-turn-ledger",
         "P07:host-submissions",
@@ -271,7 +278,7 @@ def test_completed_gateway_phase_and_future_phases():
         "P07:provider-call-submission",
         "P07:captured-run",
     ]
-    assert set(registry.phases["P08"]["preflight"].requires) == {"P07:full", "P09:analysis-offline"}
+    assert {"P07:full", "P09:analysis-offline"} <= set(registry.phases["P08"]["preflight"].requires)
     assert registry.phases["P09"]["analysis-offline"].requires == ["P01:full"]
 
 

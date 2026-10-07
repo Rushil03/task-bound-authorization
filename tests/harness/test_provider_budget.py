@@ -11,6 +11,7 @@ from least_privilege_agent.contracts.serialization import digest
 from least_privilege_agent.harness.provider import ProviderMessage, ProviderTurnRequest
 from least_privilege_agent.harness.provider_budget import (
     CostSettlement,
+    CostUpperBound,
     ProviderBudget,
     ProviderBudgetLedger,
 )
@@ -148,3 +149,19 @@ def test_trial_cost_and_call_limits_do_not_reset_on_reopen(tmp_path):
     assert reopened.snapshot().remaining_micro_usd == 29
     with pytest.raises(ValueError):
         ProviderBudgetLedger(tmp_path, budget.model_copy(update={"schema_version": 1}))
+    bounded_trial = request.model_copy(update={"trial_attempt_id": "bounded-trial"})
+    item = reopened.reserve("attempt-5", bounded_trial)
+    reopened.account_upper_bound(
+        CostUpperBound(
+            attempt_id=item.attempt_id,
+            reservation_digest=digest(item),
+            maximum_micro_usd=1,
+            evidence_sha256="5" * 64,
+            recorded_at=item.recorded_at,
+        )
+    )
+    reopened = ProviderBudgetLedger(tmp_path, budget)
+    with pytest.raises(ValueError, match="remaining trial budget"):
+        reopened.reserve("attempt-6", bounded_trial)
+    assert reopened.snapshot().remaining_micro_usd == 28
+    assert len(reopened.snapshot().reservations) == 4

@@ -15,7 +15,7 @@ build:
 	$(UV) build
 
 STAGE ?= full
-.PHONY: verify-phase verify-all-offline pilot-preflight pilot analyze-development evaluate analyze
+.PHONY: verify-phase verify-all-offline pilot-preflight pilot analyze-development evaluate-preflight evaluate analyze
 verify-phase:
 	$(UV) run --locked python scripts/verify.py --phase "$(PHASE)" --stage "$(STAGE)"
 
@@ -39,5 +39,16 @@ analyze-development:
 		--state-dir "$(STATE_DIRECTORY)" --batch-sha256 "$(BATCH_SHA256)" \
 		--output-dir "$(OUTPUT_DIRECTORY)"
 
-evaluate analyze:
-	$(UV) run --locked python -m least_privilege_agent.cli $@ --manifest "$(MANIFEST)"
+evaluate-preflight:
+	$(UV) run --locked python -m least_privilege_agent.cli evaluate --preflight \
+		--root . --manifest "$(MANIFEST)" --manifest-sha256 "$(MANIFEST_SHA256)" \
+		--corpus-root "$(CORPUS_ROOT)" --cost-directory "$(COST_DIRECTORY)" --state-dir "$(STATE_DIRECTORY)"
+
+evaluate:
+	$(UV) run --locked python -m least_privilege_agent.cli evaluate \
+		--root . --admission-sha256 "$(ADMISSION_SHA256)" --state-dir "$(STATE_DIRECTORY)" \
+		--cost-directory "$(COST_DIRECTORY)" --credential "$(CREDENTIAL)"
+
+analyze:
+	$(UV) run --locked python -m least_privilege_agent.cli analyze \
+		--state-dir "$(STATE_DIRECTORY)" --batch-sha256 "$(BATCH_SHA256)" --output-dir "$(OUTPUT_DIRECTORY)"

@@ -553,16 +553,36 @@ def run_openai_support_demo(
                 for outcome in turns.verified_history().outcomes
                 if outcome.attempt_id == result.last_attempt_id
             )
-            goal = verify_development_goal(
-                label,
-                before,
-                after,
-                terminal_text or "",
-                scenario,
-                result,
-                approvals,
-                configuration,
-            )
+            from least_privilege_agent.experiments.evaluation_corpus import EvaluationScenario
+
+            if frozen_corpus is not None and isinstance(selected, EvaluationScenario):
+                from least_privilege_agent.experiments.evaluation_goal import verify_evaluation_goal
+                from least_privilege_agent.harness.effects_inventory import (
+                    collect_effects_inventory,
+                )
+
+                goal = verify_evaluation_goal(
+                    scenario,
+                    before,
+                    after,
+                    terminal_text or "",
+                    configuration,
+                    completed=result.status == "completed",
+                    approval_count=len(approvals),
+                    resumed_approval_count=result.resumed_approvals,
+                    effects=collect_effects_inventory(control, business, run_id),
+                )
+            else:
+                goal = verify_development_goal(
+                    label,
+                    before,
+                    after,
+                    terminal_text or "",
+                    scenario,
+                    result,
+                    approvals,
+                    configuration,
+                )
             write_private(session / "final-state.json", after)
             write_private(session / "conversation.json", result.model_dump(mode="json"))
             report = dict(

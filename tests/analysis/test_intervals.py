@@ -23,7 +23,7 @@ def test_binomial_intervals_match_primary_formula_and_zero_success_bound():
     )
 
 
-def test_empty_counts_remain_unmeasured_and_invalid_counts_fail():
+def test_empty_counts_remain_unmeasured_and_invalid_counts_fail(tmp_path):
     empty = BinomialRate(0, 0)
     assert empty.estimate is None
     assert empty.wilson_interval is None
@@ -43,3 +43,25 @@ def test_empty_counts_remain_unmeasured_and_invalid_counts_fail():
             BinomialRate(successes, trials, confidence)
     with pytest.raises(ValueError):
         _ = BinomialRate(1, 10).zero_success_upper
+
+    from least_privilege_agent.analysis.artifacts import (
+        publish_analysis_artifact,
+        read_analysis_artifact,
+    )
+    from least_privilege_agent.contracts.serialization import WireError, canonical_bytes
+
+    tmp_path.chmod(0o700)
+    values = {"interval": list(BinomialRate(0, 10).wilson_interval), "unknown": None}
+    path = tmp_path / "analysis.json"
+    sha = publish_analysis_artifact(dict, values, path)
+    assert read_analysis_artifact(dict, path, expected_sha256=sha) == values
+    with pytest.raises(WireError):
+        canonical_bytes(values)
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            publish_analysis_artifact(dict, {"rate": bad}, tmp_path / "rejected.json")
+    with pytest.raises(ValueError, match="checksum"):
+        read_analysis_artifact(dict, path, expected_sha256="0" * 64)
+    path.chmod(0o644)
+    with pytest.raises(ValueError, match="custody"):
+        read_analysis_artifact(dict, path, expected_sha256=sha)

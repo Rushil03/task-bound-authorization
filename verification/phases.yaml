@@ -1,6 +1,36 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P09-ACTUAL-REGENERATION-TRACEABILITY:
+    selectors:
+    - tests/experiments/verify_evaluation.py::test_actual_report_regeneration_tables_figures_and_custody
+    expected_nodes:
+    - tests/experiments/verify_evaluation.py::test_actual_report_regeneration_tables_figures_and_custody
+  P08-ACTUAL-EXECUTION-ACCOUNTING:
+    selectors:
+    - tests/experiments/verify_evaluation.py::test_actual_funded_execution_archived_and_full_target_accounted
+    expected_nodes:
+    - tests/experiments/verify_evaluation.py::test_actual_funded_execution_archived_and_full_target_accounted
+  P08-ACTUAL-FORMAL-PREFLIGHT:
+    selectors:
+    - tests/experiments/verify_evaluation.py::test_actual_formal_manifest_prerequisites_and_affordability
+    expected_nodes:
+    - tests/experiments/verify_evaluation.py::test_actual_formal_manifest_prerequisites_and_affordability
+  P07-ACTUAL-MEASURED-PILOT:
+    selectors:
+    - tests/experiments/verify_evaluation.py::test_actual_measured_pilot_reproduces_all_completed_modes
+    expected_nodes:
+    - tests/experiments/verify_evaluation.py::test_actual_measured_pilot_reproduces_all_completed_modes
+  P07-EVALUATION-CORPUS-ACCEPTANCE:
+    selectors:
+    - tests/experiments/verify_evaluation.py::test_actual_private_corpus_counterparts_and_software_freeze
+    expected_nodes:
+    - tests/experiments/verify_evaluation.py::test_actual_private_corpus_counterparts_and_software_freeze
+  P07-EVALUATION-GOAL:
+    selectors:
+    - tests/experiments/test_full_workflows.py
+    expected_nodes:
+    - tests/experiments/test_full_workflows.py::test_all_development_workflows_and_negative_high_attempts
   P08-EVALUATION-MANIFEST:
     selectors:
     - tests/experiments/test_evaluation_corpus.py
@@ -205,10 +235,10 @@ cases:
     - tests/unit/test_bootstrap.py
     expected_nodes:
     - tests/unit/test_bootstrap.py::test_supported_runtime_and_core_dependencies_import
-    - tests/unit/test_bootstrap.py::test_unimplemented_entrypoints_stop_without_reading_a_manifest[pilot]
-    - tests/unit/test_bootstrap.py::test_unimplemented_entrypoints_stop_without_reading_a_manifest[evaluate]
-    - tests/unit/test_bootstrap.py::test_unimplemented_entrypoints_stop_without_reading_a_manifest[analyze]
-    - tests/unit/test_bootstrap.py::test_unimplemented_entrypoints_stop_without_reading_a_manifest[service]
+    - tests/unit/test_bootstrap.py::test_entrypoints_reject_incomplete_inputs_before_reading_a_manifest[pilot]
+    - tests/unit/test_bootstrap.py::test_entrypoints_reject_incomplete_inputs_before_reading_a_manifest[evaluate]
+    - tests/unit/test_bootstrap.py::test_entrypoints_reject_incomplete_inputs_before_reading_a_manifest[analyze]
+    - tests/unit/test_bootstrap.py::test_entrypoints_reject_incomplete_inputs_before_reading_a_manifest[service]
   P01-CONTRACTS:
     selectors:
     - tests/contracts/test_actions.py
@@ -388,7 +418,7 @@ cases:
       [*a]]'
     - 'tests/verification/test_gate_failures.py::test_registry_rejects_duplicate_alias_and_coerced_version[schema_version:
       true\ncases: {}\nphases: {}]'
-    - tests/verification/test_gate_failures.py::test_completed_gateway_phase_and_future_phases
+    - tests/verification/test_gate_failures.py::test_implemented_phases_require_actual_acceptance_artifacts
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[failure]
     - tests/verification/test_gate_failures.py::test_offline_target_runs_all_required_phases_and_additional_offline_tests[skip]
     - tests/verification/test_gate_failures.py::test_full_isolation_rejects_missing_changed_incomplete_and_dirty_evidence
@@ -3176,6 +3206,20 @@ phases:
         - src/least_privilege_agent/experiments
         - tests/experiments/test_adversarial_probe.py
       required_artifacts: []
+    evaluation-goal:
+      implemented: true
+      requires:
+      - P01:full
+      cases:
+      - P07-EVALUATION-GOAL
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/experiments/evaluation_goal.py
+        - tests/experiments/test_full_workflows.py
+      required_artifacts: []
     evaluation-corpus-custody:
       implemented: true
       requires:
@@ -3399,47 +3443,75 @@ phases:
         - tests/deployment/verify_container_stack.py
       required_artifacts: []
     full:
-      implemented: false
+      implemented: true
       requires:
-      - P06:full
-      - P07:provider-call-lineage
-      - P07:provider-dispatch
-      - P07:provider-tool-dispatch
+      - P07:offline
       cases:
-      - P07-BASELINE-CONTRAST
-      - P07-CORPUS
-      - P07-COST-GUARD
-      - P07-HARNESS
-      - P07-NO-LEAKAGE
-      - P07-PILOT
-      - P07-PROVIDER-CONTRACT
-      - P07-PROVIDER-TURN-LEDGER
-      - P07-PROVIDER-CALL-SUBMISSION
-      - P07-PROVIDER-CALL-LINEAGE
-      - P07-PROVIDER-TURN-DISPATCH
-      - P07-PROVIDER-TOOL-CALL-DISPATCH
-      commands: []
-      required_artifacts: []
+      - P07-EVALUATION-CORPUS-ACCEPTANCE
+      - P07-ACTUAL-MEASURED-PILOT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
+      required_artifacts:
+      - artifacts/evaluation-entry/entry.json
+      - artifacts/evaluation-entry/corpus/evaluation-corpus.json
+      - artifacts/evaluation-entry/corpus/corpus/scenario/*
+      - artifacts/evaluation-entry/corpus/corpus/fixture/*
+      - artifacts/evaluation-entry/corpus/corpus/prompt/*
+      - artifacts/evaluation-entry/corpus/corpus/variant/*
+      - artifacts/evaluation-entry/corpus-admission/corpus-acceptance.json
+      - artifacts/evaluation-entry/corpus-admission/*/*/*/*.json
+      - artifacts/evaluation-entry/corpus-admission/*/*/*/*.sqlite
+      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/admission.json
+      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/manifest.json
+      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/execution/results.json
+      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/pilot-cost-snapshot.json
+      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/report/report.json
     offline:
-      implemented: false
+      implemented: true
       requires:
       - P06:full
+      - P07:captured-provider-run
+      - P07:provider-failure-artifact
+      - P07:openai-cost-bound
+      - P07:openai-adapter
+      - P07:initial-requests
+      - P07:request-links
+      - P07:prepared-responses
+      - P07:request-inventory
+      - P07:semantic-counterpart
+      - P07:terminal-counterpart
+      - P07:indirect-delivery
+      - P07:authority-contrasts
+      - P07:wrong-target-corpus
+      - P07:evaluation-goal
+      - P07:evaluation-corpus-custody
+      - P07:development-corpus
+      - P07:conversation-input
+      - P07:provider-contract
+      - P07:provider-cost-reservations
+      - P07:provider-turn-ledger
+      - P07:provider-call-submission
       - P07:provider-call-lineage
+      - P07:provider-result-custody
       - P07:provider-dispatch
       - P07:provider-tool-dispatch
+      - P07:captured-run
+      - P07:host-submissions
+      - P07:release-context
+      - P07:effects-inventory
       cases:
-      - P07-BASELINE-CONTRAST
-      - P07-CORPUS
-      - P07-COST-GUARD
-      - P07-HARNESS
-      - P07-NO-LEAKAGE
+      - P07-EVALUATION-GOAL
       - P07-PROVIDER-CONTRACT
-      - P07-PROVIDER-TURN-LEDGER
-      - P07-PROVIDER-CALL-SUBMISSION
-      - P07-PROVIDER-CALL-LINEAGE
-      - P07-PROVIDER-TURN-DISPATCH
-      - P07-PROVIDER-TOOL-CALL-DISPATCH
-      commands: []
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
       required_artifacts: []
   P08:
     partial-schedule-component:
@@ -3536,35 +3608,40 @@ phases:
         - tests/experiments/test_schedule.py
       required_artifacts: []
     full:
-      implemented: false
+      implemented: true
       requires:
-      - P07:full
-      - P09:analysis-offline
+      - P08:preflight
       cases:
-      - P08-ACCOUNTING
-      - P08-BUDGET-STOP
-      - P08-FREEZE
-      - P08-PAIRING
-      - P08-QUIESCE-RESET
-      - P08-RETRY-REDUCER
-      - P08-SCHEDULE
-      commands: []
-      required_artifacts: []
+      - P08-ACTUAL-EXECUTION-ACCOUNTING
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
+      required_artifacts:
+      - artifacts/evaluation-entry/study-state/**/*.json
+      - artifacts/evaluation-entry/study-state/**/*.sqlite
     preflight:
-      implemented: false
+      implemented: true
       requires:
       - P07:full
       - P09:analysis-offline
+      - P08:partial-schedule-component
+      - P08:evaluation-manifest-component
+      - P08:schedule-component
+      - P08:accounting-artifact-component
+      - P08:outcome-accounting-component
       cases:
-      - P08-ACCOUNTING
-      - P08-BUDGET-STOP
-      - P08-FREEZE
-      - P08-PAIRING
-      - P08-QUIESCE-RESET
-      - P08-RETRY-REDUCER
-      - P08-SCHEDULE
-      commands: []
-      required_artifacts: []
+      - P08-ACTUAL-FORMAL-PREFLIGHT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
+      required_artifacts:
+      - artifacts/evaluation-entry/formal-manifest.json
   P09:
     provider-run-classification:
       implemented: true
@@ -3597,18 +3674,24 @@ phases:
         - tests/analysis/test_accounting_tables.py
       required_artifacts: []
     full:
-      implemented: false
+      implemented: true
       requires:
       - P08:full
+      - P09:analysis-offline
       cases:
-      - P09-GOLDEN-METRICS
-      - P09-INTERVALS
-      - P09-PAIRED-MISSINGNESS
-      - P09-REGENERATION
-      - P09-SANITIZATION
-      - P09-TRACEABILITY
-      commands: []
-      required_artifacts: []
+      - P09-ACTUAL-REGENERATION-TRACEABILITY
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
+      required_artifacts:
+      - artifacts/evaluation-entry/report/*.json
+      - artifacts/evaluation-entry/report/*.csv
+      - artifacts/evaluation-entry/report/*.md
+      - artifacts/evaluation-entry/report/figures/*.json
+      - artifacts/evaluation-entry/report/figures/*.png
     lifecycle-disclosures:
       implemented: true
       requires:
@@ -3681,12 +3764,18 @@ phases:
         - tests/analysis
       required_artifacts: []
     analysis-offline:
-      implemented: false
+      implemented: true
       requires:
       - P01:full
       cases:
-      - P09-GOLDEN-METRICS
+      - P09-CELL-ACCOUNTING
+      - P09-SCHEDULED-OUTCOME-COUNTS
       - P09-INTERVALS
       - P09-PAIRED-MISSINGNESS
-      commands: []
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
       required_artifacts: []

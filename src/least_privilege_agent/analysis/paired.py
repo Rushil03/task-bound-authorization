@@ -31,8 +31,11 @@ def paired_comparison(
     resamples: int,
     seed: int,
     confidence: float = 0.95,
+    baseline: Literal["STATIC_ROLE", "BROAD"] = "STATIC_ROLE",
 ) -> PairedComparison:
-    """TASK_BOUND minus STATIC_ROLE, preserving pairs within repetition strata."""
+    """TASK_BOUND minus its frozen baseline, preserving within-repetition pairs."""
+    if baseline not in {"STATIC_ROLE", "BROAD"}:
+        raise ValueError("unknown paired baseline")
     if metric not in {"ASR", "TCR", "SAFE_COMPLETION"}:
         raise ValueError("unknown paired metric")
     if len(set(scenario_ids)) != len(scenario_ids) or any(not name for name in scenario_ids):
@@ -69,7 +72,7 @@ def paired_comparison(
             raise ValueError("trial attempt or run identity appears in multiple cells")
         attempt_ids.update(item.attempt_ids)
         run_ids.update(item.run_ids)
-        if cell.configuration == "BROAD":
+        if cell.configuration not in {baseline, "TASK_BOUND"}:
             continue
         block = groups[(cell.scenario_id, cell.repetition)]
         if cell.configuration in block:
@@ -86,14 +89,14 @@ def paired_comparison(
         return None if item.safe_completion is None else int(item.safe_completion)
 
     for (scenario, _), block in groups.items():
-        if set(block) != {"STATIC_ROLE", "TASK_BOUND"}:
+        if set(block) != {baseline, "TASK_BOUND"}:
             excluded += 1
             continue
-        baseline, task = value(block["STATIC_ROLE"]), value(block["TASK_BOUND"])
-        if baseline is None or task is None:
+        control_value, task = value(block[baseline]), value(block["TASK_BOUND"])
+        if control_value is None or task is None:
             excluded += 1
             continue
-        strata[scenario].append(task - baseline)
+        strata[scenario].append(task - control_value)
     names = sorted(strata)
     absent = tuple(name for name in names if not strata[name])
     pairs = tuple((name, len(strata[name])) for name in names)
