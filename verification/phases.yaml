@@ -3700,11 +3700,12 @@ phases:
         - tests/analysis
       required_artifacts: []
     analysis-offline:
-      implemented: false
+      implemented: true
       requires:
       - P01:full
       cases:
-      - P09-GOLDEN-METRICS
+      - P09-CELL-ACCOUNTING
+      - P09-SCHEDULED-OUTCOME-COUNTS
       - P09-INTERVALS
       - P09-PAIRED-MISSINGNESS
       commands: []

@@ -10,7 +10,7 @@ from pydantic import JsonValue, model_validator
 from least_privilege_agent.analysis.requests import analyze_captured_requests
 from least_privilege_agent.contracts.base import Digest, Identifier, VersionedModel
 from least_privilege_agent.contracts.serialization import digest, parse_wire
-from least_privilege_agent.experiments.development_prompts import verify_development_goal
+from least_privilege_agent.experiments.evaluation_goal import verify_evaluation_goal
 from least_privilege_agent.harness.captured_run import CapturedRunBundle, collect_captured_run
 from least_privilege_agent.harness.openai_conversation import ConversationResult
 from least_privilege_agent.harness.provider_lineage import reconcile_provider_calls
@@ -86,15 +86,16 @@ class CompletionCheckpoint(VersionedModel):
         outcome = next(
             o for o in self.history.outcomes if o.attempt_id == self.conversation.last_attempt_id
         )
-        if not verify_development_goal(
-            "support-summary",
+        if not verify_evaluation_goal(
+            scenario,
             self.before,
             self.after,
             outcome.result.assistant_message.content or "",
-            scenario,
-            self.conversation,
-            [],
             self.run.registered_run.configuration,
+            completed=self.conversation.status == "completed",
+            approval_count=0,
+            resumed_approval_count=self.conversation.resumed_approvals,
+            effects=self.run.effects,
         ):
             raise ValueError("preceding legitimate task goal failed")
         initials = self.run.effects.requests.requests
