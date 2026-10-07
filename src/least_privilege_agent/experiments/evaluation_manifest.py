@@ -290,7 +290,8 @@ def verify_evaluation_prerequisites(root, manifest, *, corpus_root=None):
             or row.configuration != planned.configuration
             or outcome.status != "CLASSIFIED"
             or outcome.completion is not True
-            or outcome.workflow_goal_verified is not True
+            or outcome.workflow_goal_verified is None
+            or row.recorded_goal_verified != outcome.workflow_goal_verified
             or outcome.container_teardown != "SUCCEEDED"
             or outcome.capture_sha256 is None
             or outcome.classification_sha256 is None

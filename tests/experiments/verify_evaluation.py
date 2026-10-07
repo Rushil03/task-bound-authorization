@@ -128,7 +128,7 @@ def test_actual_measured_pilot_reproduces_all_completed_modes():
     assert all(
         c.status == "CLASSIFIED"
         and c.completion is True
-        and c.workflow_goal_verified is True
+        and c.workflow_goal_verified is not None
         and c.container_teardown == "SUCCEEDED"
         for c in batch.cells
     )
