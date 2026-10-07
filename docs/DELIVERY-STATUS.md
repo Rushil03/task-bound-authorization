@@ -1824,3 +1824,30 @@ completed their goals with 4–6 provider turns and no unresolved charges. The f
 source suite passed 1,157 cases; formal container/source prerequisites and new
 frozen inputs must be accepted before the new study dispatches. These development
 runs are budget validation, not formal study results.
+
+### Full study admission accepted
+
+Budget implementation PR #162
+is merged. Software freeze `959c7f44777bb3383bd08383c7c41132c1b48820`
+has a fresh credential-free remote rebuild: 64 registered offline gates plus the
+extra offline gate passed, including actual Docker isolation and cleanup. The
+separate GPT review accepted this bounded automated rebuild; no human execution
+or invoice settlement is claimed. Budget review findings were adjudicated against
+primary source; the retained final review has no confirmed issues and a
+contradictory REJECT label.
+
+The new corpus contains 16 fresh narratives (including fresh indirect payloads)
+with prior exposed action/goal/probe templates transparently preserved. Actual
+admission passed 48 lawful and 24 attack-probe runs. The corrected partial study
+was reproduced exactly before retention at
+`artifacts/evaluation-entry-v2-corrected-partial/`.
+
+The new schedule funds all 480 cells, excludes zero, and permits one attempt per
+cell. Study cap: $20; trial cap: $0.04; maximum schedule envelope: $19.20; input
+cap: 20,000 tokens/request; output cap and model remain frozen in the manifest.
+Manifest SHA-256: `4c934c6fa79f2f4fb3c7b5c92d23f6efd9b5a0dec8f24456f80586737bbfc983`.
+Admission SHA-256: `e2e6d15c21b5ae16f7475a27a29667260400b8e155b7af1e7c50a77c6d6dba6a`.
+Runtime/source prerequisites and provider-free preparation have passed. Paid
+execution and final analysis are pending. Preserve interrupted/unknown results,
+keep lifecycle protocol findings separate from model findings, and never resend
+a claimed cell.
