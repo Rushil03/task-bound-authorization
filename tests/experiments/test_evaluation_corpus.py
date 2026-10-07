@@ -201,7 +201,24 @@ def test_private_corpus_freeze_rejects_changed_inputs_and_invalid_provenance(tmp
         max_turns=8,
         wall_seconds=600,
     )
-    assert parse_wire(EvaluationManifest, canonical_bytes(manifest)) == manifest
+    from least_privilege_agent.harness.request_inventory import publish_private_inventory
+    from least_privilege_agent.raw_artifacts.json import read_json_artifact
+
+    manifest_path = tmp_path / "synthetic-formal-manifest.json"
+    manifest_sha = publish_private_inventory(
+        EvaluationManifest, manifest, manifest_path, max_bytes=16_777_216, max_values=500_000
+    )
+    assert (
+        read_json_artifact(
+            EvaluationManifest,
+            manifest_path,
+            expected_sha256=manifest_sha,
+            max_bytes=16_777_216,
+            max_values=500_000,
+            expected_mode=0o600,
+        )
+        == manifest
+    )
     assert len(manifest.target_schedule.cells) == 480
     assert len(manifest.schedule.cells) == 9 and len(manifest.partial_plan.excluded) == 471
     assert not manifest.evaluation_authorized
