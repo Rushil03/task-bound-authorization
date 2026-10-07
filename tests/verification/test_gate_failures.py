@@ -239,6 +239,11 @@ def test_registry_rejects_duplicate_alias_and_coerced_version(tmp_path, raw):
 
 def test_implemented_phases_require_actual_acceptance_artifacts():
     registry = load_registry(ROOT / "verification/phases.yaml")
+    for stages in registry.phases.values():
+        for stage in stages.values():
+            if stage.implemented:
+                assert stage.cases and stage.commands
+                assert all(case in registry.cases for case in stage.cases)
     assert registry.phases["P02"]["full"].implemented is True
     assert registry.phases["P02"]["full"].requires == ["P01:full"]
     assert registry.phases["P03"]["full"].implemented is True

@@ -3449,7 +3449,12 @@ phases:
       cases:
       - P07-EVALUATION-CORPUS-ACCEPTANCE
       - P07-ACTUAL-MEASURED-PILOT
-      commands: []
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
       required_artifacts:
       - artifacts/evaluation-entry/entry.json
       - artifacts/evaluation-entry/corpus/evaluation-corpus.json
@@ -3498,8 +3503,15 @@ phases:
       - P07:host-submissions
       - P07:release-context
       - P07:effects-inventory
-      cases: []
-      commands: []
+      cases:
+      - P07-EVALUATION-GOAL
+      - P07-PROVIDER-CONTRACT
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
       required_artifacts: []
   P08:
     partial-schedule-component:
@@ -3601,7 +3613,12 @@ phases:
       - P08:preflight
       cases:
       - P08-ACTUAL-EXECUTION-ACCOUNTING
-      commands: []
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
       required_artifacts:
       - artifacts/evaluation-entry/study-state/**/*.json
       - artifacts/evaluation-entry/study-state/**/*.sqlite
@@ -3617,7 +3634,12 @@ phases:
       - P08:outcome-accounting-component
       cases:
       - P08-ACTUAL-FORMAL-PREFLIGHT
-      commands: []
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
       required_artifacts:
       - artifacts/evaluation-entry/formal-manifest.json
   P09:
@@ -3658,7 +3680,12 @@ phases:
       - P09:analysis-offline
       cases:
       - P09-ACTUAL-REGENERATION-TRACEABILITY
-      commands: []
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
       required_artifacts:
       - artifacts/evaluation-entry/report/*.json
       - artifacts/evaluation-entry/report/*.csv
@@ -3745,5 +3772,10 @@ phases:
       - P09-SCHEDULED-OUTCOME-COUNTS
       - P09-INTERVALS
       - P09-PAIRED-MISSINGNESS
-      commands: []
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
       required_artifacts: []
