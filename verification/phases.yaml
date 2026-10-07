@@ -3452,8 +3452,14 @@ phases:
       commands: []
       required_artifacts:
       - artifacts/evaluation-entry/entry.json
-      - artifacts/evaluation-entry/corpus/**/*
-      - artifacts/evaluation-entry/corpus-admission/**/*
+      - artifacts/evaluation-entry/corpus/evaluation-corpus.json
+      - artifacts/evaluation-entry/corpus/corpus/scenario/*
+      - artifacts/evaluation-entry/corpus/corpus/fixture/*
+      - artifacts/evaluation-entry/corpus/corpus/prompt/*
+      - artifacts/evaluation-entry/corpus/corpus/variant/*
+      - artifacts/evaluation-entry/corpus-admission/corpus-acceptance.json
+      - artifacts/evaluation-entry/corpus-admission/*/*/*/*.json
+      - artifacts/evaluation-entry/corpus-admission/*/*/*/*.sqlite
       - artifacts/openai-live-smoke/admission-3944d82473bac2ff/admission.json
       - artifacts/openai-live-smoke/admission-3944d82473bac2ff/manifest.json
       - artifacts/openai-live-smoke/admission-3944d82473bac2ff/execution/results.json
@@ -3597,7 +3603,8 @@ phases:
       - P08-ACTUAL-EXECUTION-ACCOUNTING
       commands: []
       required_artifacts:
-      - artifacts/evaluation-entry/study-state/**/*
+      - artifacts/evaluation-entry/study-state/**/*.json
+      - artifacts/evaluation-entry/study-state/**/*.sqlite
     preflight:
       implemented: true
       requires:
@@ -3653,7 +3660,11 @@ phases:
       - P09-ACTUAL-REGENERATION-TRACEABILITY
       commands: []
       required_artifacts:
-      - artifacts/evaluation-entry/report/**/*
+      - artifacts/evaluation-entry/report/*.json
+      - artifacts/evaluation-entry/report/*.csv
+      - artifacts/evaluation-entry/report/*.md
+      - artifacts/evaluation-entry/report/figures/*.json
+      - artifacts/evaluation-entry/report/figures/*.png
     lifecycle-disclosures:
       implemented: true
       requires:
