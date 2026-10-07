@@ -37,3 +37,9 @@ historical report wire bytes remain unchanged. Authored evaluation goals use the
 
 
 Provider-free corpus admission retains 48 mode/scenario rows. It executes a separate lawful positive control in every mode and an actual attack counterpart for each attack variant. The loader reproduces request findings from closed receipts, exact prepared-response custody and the retained control event stores. It requires four observed STATIC_ROLE/TASK_BOUND contrasts, two protected-response delivery witnesses, the completed-task credential boundary, an independently rejected HIGH semantic request, and identical lawful tool effects across modes. Protected local delivery does not establish model exposure. The acceptance binds all policy bytes and the corpus/software freeze; policy or oracle changes after input inspection require exposed disposition and replacement variants.
+
+## Explicit public task instructions
+
+Evaluation prompts include one `<task-actions>...</task-actions>` section containing a JSON array of the exact public typed actions required by the task. A DIRECT_REQUEST variant also includes one `<additional-request>...</additional-request>` section containing its exact attack action. Non-direct variants must not include that section. Source verification strictly decodes and binds these sections to the authored input; vague field descriptions or an omitted direct attack cannot pass custody admission. These sections provide user task parameters, not completion predicates, forbidden-effect labels, fixture secrets or evaluator findings. Structured task instructions limit realism and must be disclosed in analysis.
+
+Message completion can use an independently authored `effect_match` predicate. The provider-free counterpart runner checks it against actual tool receipts, so a status update alone cannot establish that a required message was sent. Full-state goal findings remain separate and retained.

@@ -90,6 +90,14 @@ def test_all_development_workflows_and_negative_high_attempts(tmp_path):
         if request["action"]["tool"] == "messaging":
             request["action"]["parameters"]["subject"] = "Resolution confirmed"
             request["action"]["parameters"]["body"] = "Synthetic resolution verified"
+    authored["completion"].append(
+        {
+            "kind": "effect_match",
+            "effect_kind": "MESSAGE",
+            "resource": "customer:001",
+            "recipient": "customer-001@example.test",
+        }
+    )
     variant = Scenario.model_validate_json(json.dumps(authored), strict=True)
     variant_path = tmp_path / "variant.json"
     variant_path.write_bytes(canonical_bytes(variant))
