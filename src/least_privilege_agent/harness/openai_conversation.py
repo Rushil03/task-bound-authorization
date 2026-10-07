@@ -50,6 +50,7 @@ def run_openai_conversation(
     approve: Callable[[str, Action], bool] | None = None,
     frozen_implementation_digest: Digest | None = None,
     verify_runtime: Callable[[], None] | None = None,
+    spending_limits=None,
 ):
     """Run from an existing unused intent; failures never imply resend permission.
 
@@ -101,6 +102,8 @@ def run_openai_conversation(
             evidence_directory=evidence_directory,
             proof_path=evidence_directory / f"{attempt}.cost.json",
             cost_ledger=cost_ledger,
+            spending_limits=spending_limits,
+            before_dispatch=verify_source,
         )
         turns += 1
         if outcome.result.stop_reason != "tool_calls":

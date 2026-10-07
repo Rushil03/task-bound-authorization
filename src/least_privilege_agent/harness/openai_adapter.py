@@ -241,6 +241,77 @@ class OpenAIAdapter:
         self.last_response_path = None
         self.last_receipt_path = self.last_receipt_sha256 = None
 
+    def count_input_tokens(self, request: ProviderTurnRequest):
+        """Count exact stateless request input before reserving a generation call."""
+        payload = responses_payload(self.settings, request)
+        counted = {
+            key: payload[key]
+            for key in (
+                "model",
+                "input",
+                "tools",
+                "tool_choice",
+                "parallel_tool_calls",
+                "reasoning",
+            )
+            if key in payload
+        }
+        info = self.evidence_directory.lstat()
+        if (
+            not stat.S_ISDIR(info.st_mode)
+            or info.st_uid != os.getuid()
+            or stat.S_IMODE(info.st_mode) != 0o700
+        ):
+            raise ValueError("token-count evidence requires an owned private directory")
+        with httpx.Client(
+            timeout=self.settings.timeout_seconds, trust_env=False, follow_redirects=False
+        ) as client:
+            with client.stream(
+                "POST",
+                RESPONSES_URL + "/input_tokens",
+                headers={"Authorization": "Bearer " + self._api_key},
+                json=counted,
+            ) as response:
+                raw = bytearray()
+                for chunk in response.iter_bytes():
+                    if len(raw) + len(chunk) > 65_536:
+                        raise ValueError("token-count response exceeded byte ceiling")
+                    raw.extend(chunk)
+                path = self.evidence_directory / f"token-count-{uuid4().hex}.json"
+                descriptor = os.open(
+                    path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600
+                )
+                with os.fdopen(descriptor, "wb") as stream:
+                    stream.write(raw)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                response.raise_for_status()
+        value = json.loads(raw, object_pairs_hook=_pairs, parse_constant=_constant)
+        if (
+            value.get("object") != "response.input_tokens"
+            or type(value.get("input_tokens")) is not int
+            or not 0 < value["input_tokens"] <= 1_050_000
+        ):
+            raise ValueError("unsupported input-token count response")
+        from least_privilege_agent.harness.request_inventory import publish_private_inventory
+
+        checksum = hashlib.sha256(raw).hexdigest()
+        publish_private_inventory(
+            dict,
+            {
+                "request_digest": digest(request),
+                "settings_digest": digest(self.settings),
+                "count_payload_digest": digest(counted),
+                "response_sha256": checksum,
+                "input_tokens": value["input_tokens"],
+                "http_status": 200,
+            },
+            path.with_suffix(".receipt.json"),
+            max_bytes=65_536,
+            max_values=128,
+        )
+        return value["input_tokens"], checksum
+
     def complete(self, request: ProviderTurnRequest) -> ProviderTurnResult:
         payload = responses_payload(self.settings, request)
         info = self.evidence_directory.lstat()

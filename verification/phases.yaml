@@ -107,6 +107,7 @@ cases:
     - tests/harness/test_provider_budget.py::test_concurrent_reservations_have_one_winner_and_immutable_records
     - tests/harness/test_provider_budget.py::test_cost_evidence_and_settings_cannot_rebind_or_release_unknown_cost
     - tests/harness/test_provider_budget.py::test_trial_cost_and_call_limits_do_not_reset_on_reopen
+    - tests/harness/test_provider_budget.py::test_request_bounds_preserve_legacy_records_and_enforce_scoped_limits
   P07-PROVIDER-CONTRACT:
     selectors:
     - tests/harness/test_provider_contract.py

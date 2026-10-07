@@ -16,7 +16,11 @@ from least_privilege_agent.harness.openai_adapter import (
     responses_payload,
 )
 from least_privilege_agent.harness.provider import ProviderTurnRequest, ProviderTurnResult
-from least_privilege_agent.harness.provider_budget import CostUpperBound, ProviderBudgetLedger
+from least_privilege_agent.harness.provider_budget import (
+    BoundedCostReservation,
+    CostUpperBound,
+    ProviderBudgetLedger,
+)
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
 
 # Conservative declared bounds, deliberately above reviewed default-tier token prices.
@@ -64,9 +68,10 @@ def account_abandoned_hold(ledger, attempt_id, settings, request, proof_path):
     if reservation is None or reservation.request_digest != digest(request):
         raise ValueError("abandonment lacks the exact reserved request")
     numerator = (
-        1_050_000 * RATE_BOUND["input_micro_usd_per_million"]
-        + settings.max_output_tokens * RATE_BOUND["output_micro_usd_per_million"]
-    )
+        reservation.input_tokens if isinstance(reservation, BoundedCostReservation) else 1_050_000
+    ) * RATE_BOUND["input_micro_usd_per_million"] + settings.max_output_tokens * RATE_BOUND[
+        "output_micro_usd_per_million"
+    ]
     maximum = (numerator + 999_999) // 1_000_000
     if maximum > reservation.reserved_micro_usd:
         raise ValueError("full hold cannot cover the reviewed model's worst-case charge")
@@ -136,6 +141,13 @@ def account_response_bound(
 
     body = json.loads(raw)
     usage = result.usage
+    if isinstance(reservation, BoundedCostReservation) and (
+        usage is None
+        or usage.input_tokens is None
+        or usage.input_tokens > reservation.input_tokens
+        or settings.max_output_tokens != reservation.max_output_tokens
+    ):
+        raise ValueError("served usage differs from bounded request reservation")
     if (
         body.get("service_tier") != "default"
         or usage is None

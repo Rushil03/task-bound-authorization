@@ -10,6 +10,7 @@ from least_privilege_agent.contracts.actions import ACTION_ADAPTER
 from least_privilege_agent.contracts.serialization import digest
 from least_privilege_agent.experiments.partial_schedule import (
     PartialSchedulePlan,
+    RequestBoundedSchedulePlan,
     build_partial_schedule,
     verify_partial_schedule,
 )
@@ -24,6 +25,7 @@ from least_privilege_agent.harness.provider_budget import (
     CostUpperBound,
     ProviderBudget,
     ProviderBudgetLedger,
+    StudySpendingLimits,
 )
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
 from least_privilege_agent.raw_artifacts.json import read_json_artifact
@@ -104,6 +106,26 @@ def test_affordable_complete_blocks_reproduce_without_shrinking_target(tmp_path)
             schedule_sha256=schedule_sha,
             ledger=ledger,
             max_whole_trial_attempts=1,
+        )
+        assert ledger.snapshot() == before
+        bounded = build_partial_schedule(
+            schedule=schedule,
+            schedule_sha256=schedule_sha,
+            ledger=ledger,
+            max_whole_trial_attempts=1,
+            spending_limits=StudySpendingLimits(
+                study_id=schedule.spec.experiment_id,
+                ceiling_micro_usd=20_000_000,
+                max_trial_micro_usd=40_000,
+                max_input_tokens=20_000,
+            ),
+        )
+        assert isinstance(bounded, RequestBoundedSchedulePlan)
+        assert len(bounded.selected_cell_ids) == 480 and not bounded.excluded
+        assert bounded.selected_worst_case_micro_usd == 19_200_000
+        assert RequestBoundedSchedulePlan.model_validate_json(bounded.model_dump_json()) == bounded
+        verify_partial_schedule(
+            plan=bounded, schedule=schedule, schedule_sha256=schedule_sha, ledger=ledger
         )
         assert ledger.snapshot() == before
         assert len(plan.target_schedule.cells) == 480
