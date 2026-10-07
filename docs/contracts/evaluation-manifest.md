@@ -32,3 +32,5 @@ fail-closed rejection of missing prerequisites without provider calls. Formal
 study commands remain unavailable: complete actual corpus admission, P07/P09
 acceptance and the admission/execution/report integration before enabling them.
 The existing development goal rubric still needs review for formal variants.
+
+The controller verifies held-out goals from each independently authored scenario, actual committed request receipts and the entire before/after business state. It requires the authored action multiplicity and exact message contents, preserves unrelated records and rejects unsupported mutations before admission. This host check remains separate from the independent security/completion classifier.

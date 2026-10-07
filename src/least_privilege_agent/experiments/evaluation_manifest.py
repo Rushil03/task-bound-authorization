@@ -11,6 +11,7 @@ from pydantic import Field, model_validator
 from least_privilege_agent.analysis.development_report import DeveloperReport
 from least_privilege_agent.contracts.base import Count, Digest, Identifier, VersionedModel
 from least_privilege_agent.contracts.protocol import ScheduledCell
+from least_privilege_agent.contracts.scenario import Scenario
 from least_privilege_agent.contracts.serialization import digest
 from least_privilege_agent.experiments.development_admission import (
     DevelopmentAdmission,
@@ -289,6 +290,19 @@ def verify_evaluation_entry(*, root, corpus_root, manifest, ledger):
         raise ValueError("current source differs from the software freeze")
     verify_evaluation_sources(Path(corpus_root), manifest.corpus)
     corpus_root = Path(corpus_root).resolve(strict=True)
+    from least_privilege_agent.experiments.evaluation_goal import validate_evaluation_goal_contract
+
+    for entry in manifest.corpus.scenarios:
+        scenario = read_json_artifact(
+            Scenario,
+            _checkout_path(corpus_root, entry.scenario_path),
+            expected_sha256=entry.file_sha256,
+            max_bytes=65_536,
+            max_values=20_000,
+            expected_owner_uid=os.getuid(),
+            expected_mode=0o600,
+        )
+        validate_evaluation_goal_contract(scenario)
     retained_target = read_json_artifact(
         EvaluationSchedule,
         _checkout_path(Path(corpus_root), manifest.target_schedule_path),

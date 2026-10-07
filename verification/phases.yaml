@@ -1,6 +1,11 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-EVALUATION-GOAL:
+    selectors:
+    - tests/experiments/test_full_workflows.py
+    expected_nodes:
+    - tests/experiments/test_full_workflows.py::test_all_development_workflows_and_negative_high_attempts
   P08-EVALUATION-MANIFEST:
     selectors:
     - tests/experiments/test_evaluation_corpus.py
@@ -3175,6 +3180,20 @@ phases:
         - check
         - src/least_privilege_agent/experiments
         - tests/experiments/test_adversarial_probe.py
+      required_artifacts: []
+    evaluation-goal:
+      implemented: true
+      requires:
+      - P01:full
+      cases:
+      - P07-EVALUATION-GOAL
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - src/least_privilege_agent/experiments/evaluation_goal.py
+        - tests/experiments/test_full_workflows.py
       required_artifacts: []
     evaluation-corpus-custody:
       implemented: true
