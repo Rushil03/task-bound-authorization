@@ -201,6 +201,7 @@ def test_private_corpus_freeze_rejects_changed_inputs_and_invalid_provenance(tmp
         max_turns=8,
         wall_seconds=600,
     )
+    assert parse_wire(EvaluationManifest, canonical_bytes(manifest)) == manifest
     assert len(manifest.target_schedule.cells) == 480
     assert len(manifest.schedule.cells) == 9 and len(manifest.partial_plan.excluded) == 471
     assert not manifest.evaluation_authorized

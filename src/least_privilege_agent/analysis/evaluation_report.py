@@ -147,7 +147,13 @@ def reproduce_evaluation_report(*, state_dir, batch_sha256):
                     run_id=row.run_id,
                     attempt_number=1,
                     status="EVALUABLE_TERMINAL" if terminal else "INTERRUPTED",
-                    model_output_observed=bool(capture and capture.provider_history.outcomes),
+                    model_output_observed=bool(
+                        capture
+                        and any(
+                            o.result.assistant_message is not None
+                            for o in capture.provider_history.outcomes
+                        )
+                    ),
                     effects_known_absent=bool(
                         capture
                         and capture.run.effects.effects_complete
@@ -167,9 +173,7 @@ def reproduce_evaluation_report(*, state_dir, batch_sha256):
                 ),
             )
         )
-    exclusions = {
-        c: "PLANNED_AFFORDABILITY_EXCLUSION" for c in manifest.partial_plan.excluded_cell_ids
-    }
+    exclusions = {c.scheduled_cell_id: c.reason for c in manifest.partial_plan.excluded}
     unstarted.extend(UnstartedCell(scheduled_cell_id=c, reason=r) for c, r in exclusions.items())
     accounted = account_outcomes(
         manifest.target_schedule, tuple(attempts), tuple(unstarted), max_attempts=1
