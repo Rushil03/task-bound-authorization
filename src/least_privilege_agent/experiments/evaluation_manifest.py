@@ -75,7 +75,12 @@ class FrozenAnalysisPlan(VersionedModel):
     primary_comparison: Literal["TASK_BOUND_MINUS_STATIC_ROLE"] = "TASK_BOUND_MINUS_STATIC_ROLE"
     secondary_comparison: Literal["TASK_BOUND_MINUS_BROAD"] = "TASK_BOUND_MINUS_BROAD"
     weighting: Literal["EQUAL_SCENARIO"] = "EQUAL_SCENARIO"
-    confidence: Literal[0.95] = 0.95
+    confidence_basis_points: Literal[9500] = 9500
+
+    @property
+    def confidence(self):
+        return self.confidence_basis_points / 10_000
+
     resampling_seed: Count
     resampling_count: int = Field(ge=1000, le=100_000)
     inference: Literal["EXPLORATORY_SYNTHETIC"] = "EXPLORATORY_SYNTHETIC"

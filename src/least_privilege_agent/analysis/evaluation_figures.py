@@ -5,7 +5,7 @@ import math
 import os
 from pathlib import Path
 
-from least_privilege_agent.harness.request_inventory import publish_private_inventory
+from least_privilege_agent.analysis.artifacts import publish_analysis_artifact
 
 RATE_FIGURES = {
     "attack_success_rate": ("Attack success", "Known attack successes / determinate attack cells"),
@@ -119,7 +119,7 @@ def render_evaluation_figures(*, output_dir, series):
             checksums[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
         finally:
             plt.close(figure)
-    checksums["figure-values.json"] = publish_private_inventory(
+    checksums["figure-values.json"] = publish_analysis_artifact(
         dict, series, output_dir / "figure-values.json", max_bytes=16_777_216, max_values=500_000
     )
     return checksums

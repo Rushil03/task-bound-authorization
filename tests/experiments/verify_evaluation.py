@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
+from least_privilege_agent.analysis.artifacts import read_analysis_artifact
 from least_privilege_agent.analysis.development_report import reproduce_development_report
 from least_privilege_agent.contracts.serialization import canonical_bytes
 from least_privilege_agent.experiments.development_admission import (
@@ -25,6 +26,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _private(model, path, sha=None):
+    if sha is None:
+        from least_privilege_agent.experiments.development_admission import _bounded_source
+
+        sha = hashlib.sha256(_bounded_source(path)).hexdigest()
     return read_json_artifact(
         model,
         path,
@@ -190,7 +195,11 @@ def test_actual_report_regeneration_tables_figures_and_custody(tmp_path):
     index = _private(dict, output / "index.json")
     for name, checksum in index["artifacts"].items():
         assert hashlib.sha256((output / name).read_bytes()).hexdigest() == checksum
-    retained = _private(EvaluationReport, output / "report.json", index["artifacts"]["report.json"])
+    retained = read_analysis_artifact(
+        EvaluationReport,
+        output / "report.json",
+        expected_sha256=index["artifacts"]["report.json"],
+    )
     reproduced = reproduce_evaluation_report(state_dir=state, batch_sha256=index["batch_sha256"])
     assert reproduced == retained
     regenerated = export_evaluation_report(

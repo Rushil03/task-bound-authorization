@@ -12,6 +12,7 @@ from typing import Literal
 from pydantic import JsonValue
 
 from least_privilege_agent.analysis.accounting_tables import count_tables
+from least_privilege_agent.analysis.artifacts import publish_analysis_artifact
 from least_privilege_agent.analysis.cells import AttemptOutcome
 from least_privilege_agent.analysis.development_report import _reproduce_admitted_rows
 from least_privilege_agent.analysis.evaluation_figures import render_evaluation_figures
@@ -500,7 +501,7 @@ def export_evaluation_report(*, state_dir, batch_sha256, output_dir):
     report = reproduce_evaluation_report(state_dir=state_dir, batch_sha256=batch_sha256)
     output_dir.mkdir(mode=0o700, exist_ok=False)
     artifacts = {}
-    artifacts["report.json"] = publish_private_inventory(
+    artifacts["report.json"] = publish_analysis_artifact(
         EvaluationReport,
         report,
         output_dir / "report.json",
