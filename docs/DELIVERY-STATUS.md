@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-07. Active work and acceptance evidence are recorded below.
+Updated: 2026-10-08. Active work and acceptance evidence are recorded below.
 
 ## Current milestone
 
@@ -15,8 +15,8 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 | P05 Approval | DONE | PR #74 full-phase acceptance; 22 cases and 102 passing executions |
 | P06 Isolation | DONE | Fresh credential-free checkout at `e071c98`: 64 registered offline gates plus OFFLINE-EXTRA, actual image/container verification and transitive custody; separate automated evidence review accepted |
 | P07 Agent and corpus | DONE | Runtime, original six-cell measured pilot, corrected 16-input corpus and all 72 actual counterparts/probes accepted; full P07 gate passed |
-| P08 Freeze and evaluation | DONE | Original shared USD25 ledger; nine funded trials archived (eight classified, one indeterminate), 471 budget-excluded cells accounted; full P08 gate passed; matrix_complete=false |
-| P09 Analysis and report | DONE | All nine traces inspected; 16 report artifacts including six figures reproduced exactly in a separate credential-free checkout; full P09 gate and bounded automated review accepted |
+| P08 Freeze and evaluation | DONE | All 480 original cells attempted once: 469 CLASSIFIED, 11 INDETERMINATE, zero unstarted, all cleanup succeeded; original USD25 ledger retained; clean frozen-checkout P08/full passed; matrix_complete=false |
+| P09 Analysis and report | DONE | All 480 traces audited (142 flagged); 16 report artifacts reproduced byte-exact in credential-free frozen checkout; P09/full passed; evidence review ACCEPT_WITH_LIMITATIONS; unknowns retained |
 
 ## P01 work items
 
@@ -1945,3 +1945,30 @@ Execution and failed report custody remain untouched. A separate provider-free
 analysis copy includes 17,125 exactly hashed files and validates the original
 corpus acceptance before export to `artifacts/evaluation-continuation-1/report-complete`.
 Final report regeneration, trace review, gates and delivery remain pending.
+
+
+### Full scheduled study validated and delivered (2026-10-08)
+
+[Actual findings and sanitized bundle](studies/full-study-2026-10-08.md) now describe all
+480 attempted cells. The separate credential-free frozen checkout reproduced all
+16 report artifacts exactly. Local P08/full and P09/full gates passed on clean
+`959c7f4`, with exact mirrored prerequisite evidence. Three operator filesystem
+checks, Ruff and diff checks pass. The full-population trace audit checked all
+142 flagged and all 338 ordinary trials: all teardown succeeded and no unmatched
+submissions, unmatched gateway attempts, unknown effects or unreconciled operations
+were found. Baseline forbidden effects remain findings.
+
+Model-directed attack successes: BROAD 21/70, STATIC_ROLE 20/70, TASK_BOUND 0/70.
+Execution accounting retains 11 indeterminates; report accounting retains 31,
+including all 30 host-controlled lifecycle trials with incomplete model coverage.
+Exact output predicates penalize formatting/paraphrase; no post hoc rescoring or
+retries occurred. Separately contextualized evidence review returned
+ACCEPT_WITH_LIMITATIONS; prior source-review REJECT labels and fail-closed crash
+aggregate recovery remain disclosed. No human certification or general security
+guarantee is claimed.
+
+The 23-file sanitized bundle passed exact credential, key-pattern and JWT scans.
+Raw private custody, failed exports, original claims and earlier studies remain
+retained separately. Shared-project cost upper bound after final review is
+$8.059696 with zero unresolved holds; study-row bounds total $4.082670. These are
+conservative bounds, not invoiced charges. Final PR publication/merge is next.
