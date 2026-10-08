@@ -1885,6 +1885,7 @@ performance on the unstarted scenarios.
 The existing runner deliberately refuses reused execution directories and used
 run identities; it has no continuation protocol. Continuing only the 450
 never-claimed cells requires an explicit, verified protocol preserving the original
-claims/results, treatments, inputs, model and caps. Authorization for that recovery
-is pending because the follow-up forbids a second batch or restarting the worker.
+claims/results, treatments, inputs, model and caps. The user explicitly authorized that recovery after the stopped-state report.
+The separately recorded operator protocol is being verified before dispatch; it
+does not restart the old worker or retry an attempted cell.
 PR #163 remains draft.
