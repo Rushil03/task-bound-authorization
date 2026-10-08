@@ -57,6 +57,10 @@ from least_privilege_agent.harness.principal_freeze import (
     verify_principal_bindings,
 )
 from least_privilege_agent.harness.provider_budget import BudgetSnapshot, ProviderBudgetLedger
+from least_privilege_agent.harness.provider_failure_artifact import (
+    ProviderFailureArtifact,
+    verify_failure,
+)
 from least_privilege_agent.harness.request_inventory import publish_private_inventory
 
 
@@ -426,9 +430,24 @@ def account_failed_call_hold(ledger, settings, session, trial_attempt_id):
         if len(claims) != 1 or claims[0].request_digest != intent.request_digest:
             raise ValueError("failed cost lacks its exact provider dispatch claim")
         failure_path = session / "host" / (attempt + ".failure.json")
-        failure = json.loads(_bounded_source(failure_path))
-        if failure.get("request_digest") != intent.request_digest:
+        failure = ProviderFailureArtifact.model_validate_json(
+            _bounded_source(failure_path), strict=True
+        )
+        if failure.attempt_id != attempt:
             raise ValueError("failed provider custody differs from cost reservation")
+        receipts = [
+            p
+            for p in (session / "host").glob("response-*.receipt.json")
+            if hashlib.sha256(_bounded_source(p)).hexdigest() == failure.receipt_sha256
+        ]
+        if len(receipts) != 1:
+            raise ValueError("failed provider custody lacks one exact retained receipt")
+        verify_failure(
+            failure,
+            history,
+            receipts[0],
+            receipts[0].with_name(receipts[0].name.replace(".receipt.json", ".json")),
+        )
         account_abandoned_hold(
             ledger,
             attempt,
