@@ -29,9 +29,9 @@ The actual local image identity must also match the declared freeze.
 The component test uses copied development inputs and explicitly synthetic
 budget/provenance declarations. It verifies full-target preservation and
 fail-closed rejection of missing prerequisites without provider calls. Formal
-study commands remain unavailable: complete actual corpus admission, P07/P09
-acceptance and the admission/execution/report integration before enabling them.
-The existing development goal rubric still needs review for formal variants.
+study commands are implemented; their execution requires actual corpus admission,
+P07/P09 acceptance and the exact admitted source/input/image/budget custody.
+The completed study and its limitations are recorded in the delivery ledger.
 
 The controller verifies held-out goals from each independently authored scenario, actual committed request receipts and the entire before/after business state. It requires the authored action multiplicity and exact message contents, preserves unrelated records and rejects unsupported mutations before admission. This host check remains separate from the independent security/completion classifier.
 
@@ -41,3 +41,9 @@ Formal execution uses `make evaluate-preflight MANIFEST=... MANIFEST_SHA256=... 
 Private phase acceptance uses the stable `artifacts/evaluation-entry/entry.json` corpus/pilot index, private `corpus/` and `corpus-admission/` custody, then `formal-manifest.json`, `study-state/` and `report/`. The full report retains the entire target, explicitly unstarted affordability exclusions, interrupted attempts and actual captured request metrics. It reproduces fixed paired comparisons against STATIC_ROLE and BROAD, per-scenario intervals and missingness bounds. CSV tables, six PNG figures, exact plotted values and a finite authored-action permission universe are exported with checksums. A missing capture, unknown usage, unresolved charge or absent scenario is not replaced with a fabricated zero. Independent regeneration and trace review remain completion requirements after actual study execution.
 
 The security manifest represents 95% confidence as `confidence_basis_points=9500`, preserving its integer-only canonical wire. Scientific report and plotted-value artifacts use a separate bounded, checksum-bound private JSON reader/publisher that accepts finite decimal values and rejects NaN, infinity, duplicate keys, changed hashes and unsafe file custody. This does not relax action, receipt, policy or budget JSON contracts.
+
+Report export verifies corpus-admission acceptance and permission-surface custody
+before creating the output directory. Missing admission evidence fails without
+publishing partial report files. Regenerate historical studies from their admitted
+software checkout; a later implementation fix does not change the original freeze
+or authorize retries, new treatments or post hoc rescoring.
