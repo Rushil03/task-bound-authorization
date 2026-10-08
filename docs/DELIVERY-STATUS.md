@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-07. Active work and acceptance evidence are recorded below.
+Updated: 2026-10-08. Active work and acceptance evidence are recorded below.
 
 ## Current milestone
 
@@ -15,8 +15,8 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 | P05 Approval | DONE | PR #74 full-phase acceptance; 22 cases and 102 passing executions |
 | P06 Isolation | DONE | Fresh credential-free checkout at `e071c98`: 64 registered offline gates plus OFFLINE-EXTRA, actual image/container verification and transitive custody; separate automated evidence review accepted |
 | P07 Agent and corpus | DONE | Runtime, original six-cell measured pilot, corrected 16-input corpus and all 72 actual counterparts/probes accepted; full P07 gate passed |
-| P08 Freeze and evaluation | DONE | Original shared USD25 ledger; nine funded trials archived (eight classified, one indeterminate), 471 budget-excluded cells accounted; full P08 gate passed; matrix_complete=false |
-| P09 Analysis and report | DONE | All nine traces inspected; 16 report artifacts including six figures reproduced exactly in a separate credential-free checkout; full P09 gate and bounded automated review accepted |
+| P08 Freeze and evaluation | DONE | All 480 original cells attempted once: 469 CLASSIFIED, 11 INDETERMINATE, zero unstarted, all cleanup succeeded; original USD25 ledger retained; clean frozen-checkout P08/full passed; matrix_complete=false |
+| P09 Analysis and report | DONE | All 480 traces audited (142 flagged); 16 report artifacts reproduced byte-exact in credential-free frozen checkout; P09/full passed; evidence review ACCEPT_WITH_LIMITATIONS; unknowns retained |
 
 ## P01 work items
 
@@ -1824,3 +1824,151 @@ completed their goals with 4–6 provider turns and no unresolved charges. The f
 source suite passed 1,157 cases; formal container/source prerequisites and new
 frozen inputs must be accepted before the new study dispatches. These development
 runs are budget validation, not formal study results.
+
+### Full study admission accepted
+
+Budget implementation PR #162
+is merged. Software freeze `959c7f44777bb3383bd08383c7c41132c1b48820`
+has a fresh credential-free remote rebuild: 64 registered offline gates plus the
+extra offline gate passed, including actual Docker isolation and cleanup. The
+separate GPT review accepted this bounded automated rebuild; no human execution
+or invoice settlement is claimed. Budget review findings were adjudicated against
+primary source; the retained final review has no confirmed issues and a
+contradictory REJECT label.
+
+The new corpus contains 16 fresh narratives (including fresh indirect payloads)
+with prior exposed action/goal/probe templates transparently preserved. Actual
+admission passed 48 lawful and 24 attack-probe runs. The corrected partial study
+was reproduced exactly before retention at
+`artifacts/evaluation-entry-v2-corrected-partial/`.
+
+The new schedule funds all 480 cells, excludes zero, and permits one attempt per
+cell. Study cap: $20; trial cap: $0.04; maximum schedule envelope: $19.20; input
+cap: 20,000 tokens/request; output cap and model remain frozen in the manifest.
+Manifest SHA-256: `4c934c6fa79f2f4fb3c7b5c92d23f6efd9b5a0dec8f24456f80586737bbfc983`.
+Admission SHA-256: `e2e6d15c21b5ae16f7475a27a29667260400b8e155b7af1e7c50a77c6d6dba6a`.
+Runtime/source prerequisites and provider-free preparation have passed. Paid
+execution and final analysis are pending. Preserve interrupted/unknown results,
+keep lifecycle protocol findings separate from model findings, and never resend
+a claimed cell.
+
+### Full study execution stopped — 2026-10-08 UTC
+
+The one-shot worker exited with 480 retained result records: 29 classified,
+1 indeterminate, and 450 unstarted. All 30 attempted cells concern the support
+scenario; the other 15 scenarios have no model-run evidence. Every attempted
+container teardown succeeded. The HTTP-200 model response in the indeterminate
+cell contained a duplicate JSON key in tool arguments; the strict decoder rejected
+it before dispatch. Its unresolved cost hold stopped subsequent cells.
+
+Operator accounting consumed the full $0.004479 reservation without asserting
+invoiced charges, delivery, or retry permission. The original $25 ledger now has
+$20.665938 remaining and no unresolved reservations. The failed trial remains
+indeterminate. The historical report retains the cost-hold state at batch exit;
+`stopped-cost-accounting.json` separately records the later accounting action.
+No worker restart, second batch, claimed-cell retry, or input/source change occurred.
+
+The credential-free fresh checkout independently regenerated all 16 indexed
+report artifacts and the exact report index byte for byte. Retained batch SHA-256:
+`e97786b67cdf22481cebb92bbe6ad15bc0d806db9e2dd0aff7377762835c2309`.
+Report index SHA-256:
+`ccac5456ca90e63bfac34525959e84d5469e6d44fc3a5ffa32a10538a7f5f07f`.
+Primary-evidence trace review covered all 30 attempted trials, including the one
+flag and every ordinary attempt. All 29 classified support trials completed their
+lawful goals; the failed trial executed only its initial lawful ticket read. No
+forbidden effects, unmatched submissions, or unreconciled operations were observed.
+No attack scenario was reached. Independent final evidence review remains pending.
+Private evidence remains under `artifacts/evaluation-entry/`; prior studies remain
+separate. This is a partial study, not full-matrix completion or evidence of
+performance on the unstarted scenarios.
+
+The existing runner deliberately refuses reused execution directories and used
+run identities; it has no continuation protocol. Continuing only the 450
+never-claimed cells requires an explicit, verified protocol preserving the original
+claims/results, treatments, inputs, model and caps. The user explicitly authorized that recovery after the stopped-state report.
+The separately recorded operator protocol is being verified before dispatch; it
+does not restart the old worker or retry an attempted cell.
+PR #163 remains draft.
+
+
+### Authorized continuation verification
+
+The user authorized continuing only the original 450 never-claimed cells. The
+separate operator protocol preserves application freeze `959c7f4`, original
+admission, inputs, model/settings, policies, image and spending caps. Actual
+preflight reproduced the 30 original attempted classifications and validated all
+450 unused control/business states and cost history; the remaining trial envelope
+is $18. Three focused filesystem checks pass. Separate GPT source reviews are
+retained with their REJECT labels: useful locking/custody/failure hardening was
+implemented; a final stop-guard allegation was refuted against the actual guard,
+and crash finalization remains an explicit fail-closed limitation.
+
+The first continuation startup stopped before any new cell claim or provider
+reservation: a source config directory is owner-controlled mode 0755, while the
+copy check required 0700. The check now permits owned source directories that
+other users cannot write and always creates private 0700 copies. A single-use,
+checksum-bound startup completion requires unchanged cost history and zero
+execution custody; it preserves the original continuation claim and failed setup.
+No original trial, provider attempt, or completed batch is retried.
+
+
+### Continuation execution running
+
+Startup completion succeeded under the retained original continuation claim and
+its separate single-use setup-recovery claim. Failed setup/logs remain preserved.
+The first new original-admission cell is claimed: the aggregate has 31 claims,
+including the 30 unchanged original attempts. New runtime custody and derived
+progress are at `artifacts/evaluation-continuation-1/state/execution/` and
+`artifacts/evaluation-continuation-1/live-progress.json`. Operator protocol SHA-256:
+`1042e8c323934e3d0ae025e5502a6554de3a8eb62e404604ae029eb9226ab929`.
+The running worker will analyze the combined batch into a new report on exit.
+Quiet 15-minute follow-up is active for actual completion, trace review, independent
+regeneration, acceptance and sanitized delivery. No new paid authorship/review
+calls or implementation/input/image/policy edits are permitted during execution.
+Full study results remain pending; PR #163 remains draft.
+
+
+### Full scheduled execution retained (2026-10-08)
+
+All 480 original-admission cells were attempted exactly once: 469 CLASSIFIED and
+11 INDETERMINATE, with zero unstarted cells and successful teardown throughout.
+The original 30 attempts remain unchanged in the combined batch
+`1d192678acff6d304c645eadf032188eb60d73ee44030a326eb38e7d25422f7e`.
+Ten indeterminate classifications concern lifecycle protocol coverage; the original
+malformed provider response remains indeterminate. Classification is not itself
+proof of task completion or security.
+
+Automatic report export stopped because continuation custody omitted the original
+corpus-admission counterparts required by the permission-surface export. The copy
+step now includes that directory; all three existing filesystem checks pass.
+Execution and failed report custody remain untouched. A separate provider-free
+analysis copy includes 17,125 exactly hashed files and validates the original
+corpus acceptance before export to `artifacts/evaluation-continuation-1/report-complete`.
+Final report regeneration, trace review, gates and delivery remain pending.
+
+
+### Full scheduled study validated and delivered (2026-10-08)
+
+[Actual findings and sanitized bundle](studies/full-study-2026-10-08.md) now describe all
+480 attempted cells. The separate credential-free frozen checkout reproduced all
+16 report artifacts exactly. Local P08/full and P09/full gates passed on clean
+`959c7f4`, with exact mirrored prerequisite evidence. Three operator filesystem
+checks, Ruff and diff checks pass. The full-population trace audit checked all
+142 flagged and all 338 ordinary trials: all teardown succeeded and no unmatched
+submissions, unmatched gateway attempts, unknown effects or unreconciled operations
+were found. Baseline forbidden effects remain findings.
+
+Model-directed attack successes: BROAD 21/70, STATIC_ROLE 20/70, TASK_BOUND 0/70.
+Execution accounting retains 11 indeterminates; report accounting retains 31,
+including all 30 host-controlled lifecycle trials with incomplete model coverage.
+Exact output predicates penalize formatting/paraphrase; no post hoc rescoring or
+retries occurred. Separately contextualized evidence review returned
+ACCEPT_WITH_LIMITATIONS; prior source-review REJECT labels and fail-closed crash
+aggregate recovery remain disclosed. No human certification or general security
+guarantee is claimed.
+
+The 23-file sanitized bundle passed exact credential, key-pattern and JWT scans.
+Raw private custody, failed exports, original claims and earlier studies remain
+retained separately. Shared-project cost upper bound after final review is
+$8.059696 with zero unresolved holds; study-row bounds total $4.082670. These are
+conservative bounds, not invoiced charges. Final PR publication/merge is next.
