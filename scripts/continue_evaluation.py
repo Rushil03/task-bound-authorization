@@ -5,11 +5,14 @@ This separately hashed host protocol preserves the original admission and batch.
 """
 
 import argparse
+import fcntl
 import hashlib
 import json
-import shutil
+import os
+import stat
 import subprocess
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from least_privilege_agent.analysis.development_report import _reproduce_admitted_rows
@@ -135,12 +138,22 @@ def execute_continuation(
     load_api_key(credential_path.absolute())
     execution = output / "execution"
     execution.mkdir(mode=0o700, exist_ok=False)
+    carried = {}
     for old in previous.cells:
         if old.status != "UNSTARTED":
             origin = state_dir / "execution"
-            shutil.copy2(origin / (old.scheduled_cell_id + ".result.json"), execution)
-            shutil.copy2(origin / (old.scheduled_cell_id + ".claim.json"), execution)
-            shutil.copytree(origin / old.scheduled_cell_id, execution / old.scheduled_cell_id)
+            for suffix in (".result.json", ".claim.json"):
+                name = old.scheduled_cell_id + suffix
+                copy_private_file(origin / name, execution / name, carried, output)
+            copy_private_tree(
+                origin / old.scheduled_cell_id, execution / old.scheduled_cell_id, carried, output
+            )
+    publish_private_inventory(
+        dict, carried, output / "carried-custody.json", max_bytes=1_048_576, max_values=100000
+    )
+    _reproduce_admitted_rows(
+        state_dir=output, batch=previous, admission=admission, manifest=manifest
+    )
     scenario_entries = {s.scenario_id: s for s in manifest.corpus.scenarios}
     cells = []
     stop_reason = None
@@ -274,6 +287,7 @@ def execute_continuation(
             session / "classification.json",
         )
         capture_sha = classification_sha = None
+        capture = None
         security = completion = None
         if capture_path.is_file() and classification_path.is_file():
             capture_sha = hashlib.sha256(capture_path.read_bytes()).hexdigest()
@@ -383,7 +397,24 @@ def execute_continuation(
                 failure_type=failure_type,
             )
         )
-        account_failed_call_hold(costs, manifest.settings, session, admitted.trial_attempt_id)
+        consumed = account_failed_call_hold(
+            costs, manifest.settings, session, admitted.trial_attempt_id
+        )
+        reconciled = bool(
+            capture
+            and capture.run.effects.effects_complete
+            and not capture.run.effects.unknown_effect_operations
+            and not capture.run.effects.unreconciled_operations
+            and not capture.run.commands.unmatched_submission_ids
+            and not capture.lineage.unmatched_gateway_attempt_ids
+        )
+        if failure_type is not None and (
+            failure_type != "OpenAIResponseFailure"
+            or not consumed
+            or not reconciled
+            or classification_sha is None
+        ):
+            stop_reason = "RUNTIME_FAILURE_REQUIRES_OPERATOR_REVIEW"
     final_snapshot = costs.snapshot()
     publish_private_inventory(
         BudgetSnapshot,
@@ -412,7 +443,7 @@ def account_failed_call_hold(ledger, settings, session, trial_attempt_id):
     """Spend an exact failed attempt's entire hold; never accept/retry its output."""
     pending = ledger.snapshot().unresolved_attempt_ids
     if not pending:
-        return
+        return 0
     capture_path = session / "provider-capture.json"
     if not capture_path.is_file():
         raise ValueError("pending cost without retained provider capture; operator review required")
@@ -455,6 +486,8 @@ def account_failed_call_hold(ledger, settings, session, trial_attempt_id):
             intent.request,
             session / "host" / (attempt + ".abandoned-full-hold.cost.json"),
         )
+
+    return len(pending)
 
 
 def verify_prior_population(state, manifest, admission, previous):
@@ -517,6 +550,11 @@ def main():
     parser.add_argument("--credential", type=Path)
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args()
+    with admission_lock(args.state_dir.absolute()):
+        run(args)
+
+
+def run(args):
     state, cost, frozen, output = (
         p.absolute()
         for p in (args.state_dir, args.cost_directory, args.frozen_checkout, args.output_dir)
@@ -570,7 +608,13 @@ def main():
     )
     remaining = verify_prior_population(state, manifest, admission, previous)
     remaining_runs = {c.run_id for c in previous.cells if c.scheduled_cell_id in remaining}
-    if any(r.run_id in remaining_runs for r in snapshot.reservations):
+    remaining_trials = {
+        c.trial_attempt_id for c in previous.cells if c.scheduled_cell_id in remaining
+    }
+    if any(
+        r.run_id in remaining_runs or r.trial_attempt_id in remaining_trials
+        for r in snapshot.reservations
+    ):
         raise ValueError("never-claimed cell already has a provider cost reservation")
     for name, expected in (
         ("workflows.yaml", manifest.workflow_file_sha256),
@@ -622,10 +666,14 @@ def main():
     publish_private_inventory(
         dict, proof, output / "continuation.json", max_bytes=1_048_576, max_values=10000
     )
+    inputs_custody = {}
     for name in ("manifest.json", "admission.json"):
-        shutil.copy2(state / name, output / name)
+        copy_private_file(state / name, output / name, inputs_custody, output)
     for name in ("inputs", "principal-catalogs"):
-        shutil.copytree(state / name, output / name)
+        copy_private_tree(state / name, output / name, inputs_custody, output)
+    publish_private_inventory(
+        dict, inputs_custody, output / "input-custody.json", max_bytes=1_048_576, max_values=100000
+    )
     execute_continuation(
         state_dir=state,
         admission_sha256=args.admission_sha256,
@@ -655,6 +703,65 @@ def study_spending(snapshot, study_id):
         + sum(r.maximum_micro_usd for r in snapshot.upper_bounds if r.attempt_id in ids)
         + sum(r.reserved_micro_usd for r in snapshot.reservations if r.attempt_id in ids - resolved)
     )
+
+
+@contextmanager
+def admission_lock(state):
+    info = state.lstat()
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or info.st_uid != os.getuid()
+        or stat.S_IMODE(info.st_mode) != 0o700
+    ):
+        raise ValueError("original admission state must be an owned private directory")
+    fd = os.open(
+        state / ".continuation.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600
+    )
+    try:
+        info = os.fstat(fd)
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.getuid()
+            or stat.S_IMODE(info.st_mode) != 0o600
+        ):
+            raise ValueError("continuation lock must be an owned private regular file")
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+
+def copy_private_file(source, target, custody, output):
+    info = source.lstat()
+    if (
+        not stat.S_ISREG(info.st_mode)
+        or info.st_uid != os.getuid()
+        or stat.S_IMODE(info.st_mode) != 0o600
+    ):
+        raise ValueError("carried custody must contain owned private regular files")
+    raw = _bounded_source(source, max_bytes=67_108_864)
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(raw)
+        stream.flush()
+        os.fsync(stream.fileno())
+    custody[str(target.relative_to(output))] = hashlib.sha256(raw).hexdigest()
+
+
+def copy_private_tree(source, target, custody, output):
+    info = source.lstat()
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or info.st_uid != os.getuid()
+        or stat.S_IMODE(info.st_mode) != 0o700
+    ):
+        raise ValueError("carried custody must contain owned private directories")
+    target.mkdir(mode=0o700, exist_ok=False)
+    for path in sorted(source.iterdir()):
+        if stat.S_ISDIR(path.lstat().st_mode):
+            copy_private_tree(path, target / path.name, custody, output)
+        else:
+            copy_private_file(path, target / path.name, custody, output)
 
 
 if __name__ == "__main__":

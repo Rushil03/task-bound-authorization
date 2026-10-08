@@ -25,6 +25,11 @@ remaining project ceiling. Preflight does not load credentials or call a provide
 
 Supply `--state-dir`, `--batch-sha256`, `--admission-sha256`, `--cost-directory`,
 `--frozen-checkout`, and `--output-dir`. Omit `--execute` for provider-free checks.
+An admission-global filesystem lock covers preflight and execution. Carried
+custody rejects symlinks, special files and unsafe ownership/permissions; every
+copied file is independently materialized and checksum-indexed. The copied prior
+classifications are reproduced again before new dispatch.
+
 Execution additionally requires `--execute --credential /absolute/private/.env`.
 Use the admitted Docker runtime environment. A single-use `continuation-claim.json`
 in the original state prevents competing continuations even with different output
@@ -44,4 +49,7 @@ intent, dispatch claim and failure custody agree and no accepted outcome exists.
 This uses the existing conservative `account_abandoned_hold` procedure. It grants
 no retry permission, does not infer delivery or an invoice, and preserves the
 trial classification. Missing/mismatched evidence, an unresolved accepted outcome,
-source drift, exhausted caps, or failed cleanup stops further dispatch.
+source drift, exhausted caps, unreconciled effects, unexplained runtime failure,
+or failed cleanup stops further dispatch. A process crash can leave a claimed
+continuation without an aggregate batch; durable per-cell claims, raw custody and
+ledger records must then be inventoried by an operator without replaying claims.
