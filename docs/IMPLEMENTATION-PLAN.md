@@ -64,10 +64,12 @@ make verify-phase PHASE=P07 STAGE=offline
 make verify-phase PHASE=P08 STAGE=preflight
 make verify-phase PHASE=P09 STAGE=analysis-offline
 make verify-all-offline
-make pilot MANIFEST=/absolute/path/to/development-manifest.json
-make evaluate MANIFEST=/absolute/path/to/frozen-manifest.json
-make analyze MANIFEST=/absolute/path/to/frozen-manifest.json
+make pilot ADMISSION_SHA256=... STATE_DIRECTORY=... COST_DIRECTORY=... CREDENTIAL=...
+make evaluate ADMISSION_SHA256=... STATE_DIRECTORY=... COST_DIRECTORY=... CREDENTIAL=...
+make analyze STATE_DIRECTORY=... BATCH_SHA256=... OUTPUT_DIRECTORY=...
 ```
+
+The `...` values above are placeholders for verified admission/batch checksums and absolute private paths. Paid `pilot` and `evaluate` execution requires a prior successful preflight; each admission is single-use. Completed study admissions must never be replayed. See the [development admission](contracts/development-admission.md) and [formal evaluation contract](contracts/evaluation-manifest.md) for preparation.
 
 `bootstrap` installs only the committed dependency lock into an isolated environment; it does not obtain provider credentials or run a model. `verify-phase` defaults to `STAGE=full`, validates the selected stage's prerequisite evidence, and executes its acceptance registry. Explicit partial stages can pass their own scope but never mark an entire phase DONE. P07 offline requires P06; P08 preflight requires P07 and the P09 analysis-offline evidence; P09 analysis-offline requires P01 contracts plus the frozen candidate metric/reducer definitions, not P08 results. Full P07/P08/P09 gates additionally verify the required recorded pilot/run/report artifacts. Verification commands do not themselves make paid calls. `verify-all-offline` requires **every mandatory P01–P06 acceptance case**, including currently missing implementations, which fail rather than disappear from collection. It executes each implemented prerequisite stage once in dependency order before its dependent full gate; cyclic, unknown, excessive, or non-offline dependency graphs fail before execution. Individual `verify-phase` commands still require separately recorded prerequisite evidence. It runs already-present provider-free harness/analysis tests directly as additional tests, without invoking P07/P09 phase prerequisites or marking those phases complete. Before P06, component PRs use their explicit phase/affected-case targets; the full offline target is expected to remain incomplete. P06 therefore does not depend on P07 completing. Test this collection behavior under P01-GATE-FAILURES. It must fail if a requested gate is unimplemented, contains no collected cases, has missing artifacts, or skips/xfails a mandatory case. `pilot` and `evaluate` require explicit approved spending configuration; no default key lookup or CI secret may silently enable them.
 
@@ -330,7 +332,7 @@ DONE for the execution phase means all cells are accounted for and archived, no 
 
 ### Verification and DONE
 
-The `P09-GOLDEN-METRICS`, `P09-INTERVALS`, and `P09-PAIRED-MISSINGNESS` cases are executable before collection through `make verify-phase PHASE=P09 STAGE=analysis-offline`, using P01 contracts and the candidate analysis definitions. They are required by P08 preflight and do not imply P09 completion. After real run artifacts exist, run `make analyze MANIFEST=/absolute/path/to/frozen-manifest.json`, then `make verify-phase PHASE=P09` for the full report gate. Cases: `P09-GOLDEN-METRICS`, `P09-INTERVALS`, `P09-PAIRED-MISSINGNESS`, `P09-TRACEABILITY`, `P09-REGENERATION`, and `P09-SANITIZATION`.
+The `P09-GOLDEN-METRICS`, `P09-INTERVALS`, and `P09-PAIRED-MISSINGNESS` cases are executable before collection through `make verify-phase PHASE=P09 STAGE=analysis-offline`, using P01 contracts and the candidate analysis definitions. They are required by P08 preflight and do not imply P09 completion. After real run artifacts exist, run `make analyze STATE_DIRECTORY=... BATCH_SHA256=... OUTPUT_DIRECTORY=...`, then `make verify-phase PHASE=P09` for the full report gate. Cases: `P09-GOLDEN-METRICS`, `P09-INTERVALS`, `P09-PAIRED-MISSINGNESS`, `P09-TRACEABILITY`, `P09-REGENERATION`, and `P09-SANITIZATION`.
 
 Golden tests must include zero requests -> N/A, zero observed attack successes -> nonzero uncertainty bound, one forbidden read, reverted mutation, known attack plus completion-indeterminate, skipped pairs, duplicate retries, neutral abort followed by successful retry, neutral abort with retry cap exhausted, known attack followed by successful retry, unresolved effect followed by successful retry, expired/rejected approval distinct from hard denial, and an incomplete matrix. DONE means independently reproducible outputs and evidence-backed claims, not a preselected favorable security result. The implementation, study execution, and efficacy conclusions have separate status fields.
 
