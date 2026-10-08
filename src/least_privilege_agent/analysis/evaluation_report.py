@@ -557,6 +557,23 @@ def _csv(path, rows):
 def export_evaluation_report(*, state_dir, batch_sha256, output_dir):
     state_dir, output_dir = Path(state_dir), Path(output_dir)
     report = reproduce_evaluation_report(state_dir=state_dir, batch_sha256=batch_sha256)
+    admission = _private(EvaluationAdmission, state_dir / "admission.json", report.admission_sha256)
+    manifest = _private(
+        EvaluationManifest,
+        state_dir / "manifest.json",
+        admission.manifest_sha256,
+        max_bytes=16_777_216,
+    )
+    acceptance_path = state_dir / "corpus-admission/acceptance.json"
+    acceptance = load_verify_evaluation_corpus_acceptance(
+        acceptance_path, manifest.corpus_acceptance_sha256, state_dir / "inputs", manifest.corpus
+    )
+    surface = corpus_permission_surface(
+        corpus_root=state_dir / "inputs",
+        corpus=manifest.corpus,
+        acceptance_path=acceptance_path,
+        acceptance=acceptance,
+    )
     output_dir.mkdir(mode=0o700, exist_ok=False)
     artifacts = {}
     artifacts["report.json"] = publish_analysis_artifact(
@@ -590,23 +607,6 @@ def export_evaluation_report(*, state_dir, batch_sha256, output_dir):
         ("scenario_summary.csv", report.scenario_summaries),
     ):
         artifacts[filename] = _csv(output_dir / filename, rows)
-    admission = _private(EvaluationAdmission, state_dir / "admission.json", report.admission_sha256)
-    manifest = _private(
-        EvaluationManifest,
-        state_dir / "manifest.json",
-        admission.manifest_sha256,
-        max_bytes=16_777_216,
-    )
-    acceptance_path = state_dir / "corpus-admission/acceptance.json"
-    acceptance = load_verify_evaluation_corpus_acceptance(
-        acceptance_path, manifest.corpus_acceptance_sha256, state_dir / "inputs", manifest.corpus
-    )
-    surface = corpus_permission_surface(
-        corpus_root=state_dir / "inputs",
-        corpus=manifest.corpus,
-        acceptance_path=acceptance_path,
-        acceptance=acceptance,
-    )
     artifacts["permission-surface.json"] = publish_private_inventory(
         dict,
         surface,

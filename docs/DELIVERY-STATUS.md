@@ -1972,3 +1972,18 @@ Raw private custody, failed exports, original claims and earlier studies remain
 retained separately. Shared-project cost upper bound after final review is
 $8.059696 with zero unresolved holds; study-row bounds total $4.082670. These are
 conservative bounds, not invoiced charges. PR #163 merged at `6c2b85a904a3ceeeb527e6e04fcf2180c19ece7a`. Validated delivery is complete; recurring study follow-up is stopped.
+
+
+### Post-delivery export correction (2026-10-08)
+
+The exporter previously wrote seven artifacts before discovering missing corpus-
+admission custody. It now verifies that dependency and computes the permission
+surface before creating the output directory. Regression verification used the
+actual missing-admission execution state and complete 480-cell analysis state,
+loading the corrected exporter separately with the frozen package validator.
+Missing custody produced no output directory; valid custody reproduced all 16
+original indexed artifacts byte for byte. [Regression proof](studies/export-preflight-regression-2026-10-08.json)
+records the method and source hash. Ruff, formatting and diff checks pass. No
+provider calls, original report changes, retries or scoring changes occurred.
+The original duplicate-key rejection remains an indeterminate provider outcome,
+and exact-output scoring limitations remain disclosed.
