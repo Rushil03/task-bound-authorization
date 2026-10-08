@@ -1926,3 +1926,22 @@ Quiet 15-minute follow-up is active for actual completion, trace review, indepen
 regeneration, acceptance and sanitized delivery. No new paid authorship/review
 calls or implementation/input/image/policy edits are permitted during execution.
 Full study results remain pending; PR #163 remains draft.
+
+
+### Full scheduled execution retained (2026-10-08)
+
+All 480 original-admission cells were attempted exactly once: 469 CLASSIFIED and
+11 INDETERMINATE, with zero unstarted cells and successful teardown throughout.
+The original 30 attempts remain unchanged in the combined batch
+`1d192678acff6d304c645eadf032188eb60d73ee44030a326eb38e7d25422f7e`.
+Ten indeterminate classifications concern lifecycle protocol coverage; the original
+malformed provider response remains indeterminate. Classification is not itself
+proof of task completion or security.
+
+Automatic report export stopped because continuation custody omitted the original
+corpus-admission counterparts required by the permission-surface export. The copy
+step now includes that directory; all three existing filesystem checks pass.
+Execution and failed report custody remain untouched. A separate provider-free
+analysis copy includes 17,125 exactly hashed files and validates the original
+corpus acceptance before export to `artifacts/evaluation-continuation-1/report-complete`.
+Final report regeneration, trace review, gates and delivery remain pending.

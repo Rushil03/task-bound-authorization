@@ -723,7 +723,7 @@ def run(args):
     inputs_custody = {}
     for name in ("manifest.json", "admission.json"):
         copy_private_file(state / name, output / name, inputs_custody, output)
-    for name in ("inputs", "principal-catalogs"):
+    for name in ("inputs", "principal-catalogs", "corpus-admission"):
         copy_private_tree(state / name, output / name, inputs_custody, output)
     publish_private_inventory(
         dict, inputs_custody, output / "input-custody.json", max_bytes=1_048_576, max_values=100000
