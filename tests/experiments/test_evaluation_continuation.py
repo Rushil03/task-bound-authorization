@@ -36,13 +36,17 @@ def test_carried_custody_is_independent_hashed_and_never_overwritten(tmp_path):
 
     origin = tmp_path / "origin"
     origin.mkdir(mode=0o700)
-    source = origin / "record"
+    nested = origin / "nested"
+    nested.mkdir(mode=0o755)
+    nested.chmod(0o755)
+    source = nested / "record"
     source.write_bytes(b"retained custody")
     source.chmod(0o600)
     custody = {}
     copy_private_tree(origin, tmp_path / "copy", custody, tmp_path)
-    copied = tmp_path / "copy/record"
-    assert custody == {"copy/record": hashlib.sha256(source.read_bytes()).hexdigest()}
+    copied = tmp_path / "copy/nested/record"
+    assert custody == {"copy/nested/record": hashlib.sha256(source.read_bytes()).hexdigest()}
+    assert (tmp_path / "copy/nested").stat().st_mode & 0o777 == 0o700
     assert copied.stat().st_ino != source.stat().st_ino
     assert copied.stat().st_mode & 0o777 == 0o600
     with pytest.raises(FileExistsError):

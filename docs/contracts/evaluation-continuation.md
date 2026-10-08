@@ -26,7 +26,9 @@ remaining project ceiling. Preflight does not load credentials or call a provide
 Supply `--state-dir`, `--batch-sha256`, `--admission-sha256`, `--cost-directory`,
 `--frozen-checkout`, and `--output-dir`. Omit `--execute` for provider-free checks.
 An admission-global filesystem lock covers preflight and execution. Carried
-custody rejects symlinks, special files and unsafe ownership/permissions; every
+custody rejects symlinks, special files and unsafe ownership/permissions. Source
+directories must be owned and not writable by other users; copied directories
+are always mode 0700 and files remain mode 0600. Every
 copied file is independently materialized and checksum-indexed. The copied prior
 classifications are reproduced again before new dispatch.
 
@@ -53,3 +55,14 @@ source drift, exhausted caps, unreconciled effects, unexplained runtime failure,
 or failed cleanup stops further dispatch. A process crash can leave a claimed
 continuation without an aggregate batch; durable per-cell claims, raw custody and
 ledger records must then be inventoried by an operator without replaying claims.
+
+
+A setup failure before `execution/` exists may be completed once with
+`--finish-unstarted-setup --continuation-claim-sha256 SHA`. This requires the exact
+existing continuation claim, same output/admission/batch, unchanged entire cost
+snapshot, the same untouched cell population, and no execution custody. It keeps
+the original claim, publishes a separate permanent setup-recovery claim and
+archives the incomplete setup before constructing the output again. This narrow
+startup completion cannot retry a paid call or trial and refuses any already
+started or previously recovered continuation. It is not a recovery path for a
+crash after execution begins.

@@ -1889,3 +1889,24 @@ claims/results, treatments, inputs, model and caps. The user explicitly authoriz
 The separately recorded operator protocol is being verified before dispatch; it
 does not restart the old worker or retry an attempted cell.
 PR #163 remains draft.
+
+
+### Authorized continuation verification
+
+The user authorized continuing only the original 450 never-claimed cells. The
+separate operator protocol preserves application freeze `959c7f4`, original
+admission, inputs, model/settings, policies, image and spending caps. Actual
+preflight reproduced the 30 original attempted classifications and validated all
+450 unused control/business states and cost history; the remaining trial envelope
+is $18. Three focused filesystem checks pass. Separate GPT source reviews are
+retained with their REJECT labels: useful locking/custody/failure hardening was
+implemented; a final stop-guard allegation was refuted against the actual guard,
+and crash finalization remains an explicit fail-closed limitation.
+
+The first continuation startup stopped before any new cell claim or provider
+reservation: a source config directory is owner-controlled mode 0755, while the
+copy check required 0700. The check now permits owned source directories that
+other users cannot write and always creates private 0700 copies. A single-use,
+checksum-bound startup completion requires unchanged cost history and zero
+execution custody; it preserves the original continuation claim and failed setup.
+No original trial, provider attempt, or completed batch is retried.

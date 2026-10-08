@@ -549,6 +549,8 @@ def main():
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--credential", type=Path)
     parser.add_argument("--execute", action="store_true")
+    parser.add_argument("--finish-unstarted-setup", action="store_true")
+    parser.add_argument("--continuation-claim-sha256")
     args = parser.parse_args()
     with admission_lock(args.state_dir.absolute()):
         run(args)
@@ -559,10 +561,42 @@ def run(args):
         p.absolute()
         for p in (args.state_dir, args.cost_directory, args.frozen_checkout, args.output_dir)
     )
-    if (state / "continuation-claim.json").exists():
-        raise ValueError("original admission already has a continuation claim; never relaunch")
-    if output.exists():
-        raise ValueError("continuation output already exists; never restart a claimed continuation")
+    setup_recovery = args.finish_unstarted_setup
+    if setup_recovery:
+        if not args.continuation_claim_sha256:
+            raise ValueError("startup completion requires the exact original continuation claim")
+        setup_claim = _private(
+            dict, state / "continuation-claim.json", args.continuation_claim_sha256
+        )
+        if (state / "setup-recovery-claim.json").exists():
+            raise ValueError("startup recovery was already claimed; do not relaunch")
+        if setup_claim.get("output_directory") != str(output):
+            raise ValueError("startup completion cannot change the claimed output directory")
+        if not output.is_dir() or (output / "execution").exists():
+            raise ValueError("startup completion is forbidden after any execution custody exists")
+        if set(p.name for p in output.iterdir()) - {
+            "manifest.json",
+            "admission.json",
+            "continuation.json",
+            "inputs",
+            "principal-catalogs",
+            "input-custody.json",
+        }:
+            raise ValueError("unexpected custody in incomplete startup")
+        if (output.parent / "setup-failure-state").exists():
+            raise ValueError("startup failure was already archived")
+        if (setup_claim.get("original_batch_sha256"), setup_claim.get("admission_sha256")) != (
+            args.batch_sha256,
+            args.admission_sha256,
+        ):
+            raise ValueError("startup completion differs from the original claim")
+    else:
+        if (state / "continuation-claim.json").exists():
+            raise ValueError("original admission already has a continuation claim; never relaunch")
+        if output.exists():
+            raise ValueError(
+                "continuation output already exists; never restart a claimed continuation"
+            )
     previous = _private(EvaluationBatchResult, state / "execution/results.json", args.batch_sha256)
     if previous.admission_sha256 != args.admission_sha256:
         raise ValueError("original batch differs from requested admission")
@@ -595,6 +629,8 @@ def run(args):
     pilot = verify_evaluation_prerequisites(frozen, manifest, corpus_root=state / "inputs")
     ledger = ProviderBudgetLedger(cost, manifest.budget)
     snapshot = ledger.snapshot()
+    if setup_recovery and digest(snapshot) != setup_claim["current_budget_snapshot_digest"]:
+        raise ValueError("provider cost history changed after failed startup; do not resume setup")
     prior_snapshot = _private(
         BudgetSnapshot,
         state / "execution/cost-snapshot.json",
@@ -623,6 +659,8 @@ def run(args):
     ):
         if hashlib.sha256(_bounded_source(state / "inputs/config" / name)).hexdigest() != expected:
             raise ValueError("frozen policy changed")
+    if setup_recovery and remaining != setup_claim["never_claimed_cell_ids"]:
+        raise ValueError("a study cell changed since startup was claimed")
     limits = manifest.partial_plan.spending_limits
     spent = study_spending(snapshot, limits.study_id)
     envelope = len(remaining) * limits.max_trial_micro_usd
@@ -655,13 +693,29 @@ def run(args):
     load_api_key(args.credential.absolute())
     # This claim is global to the original admission, not just an output path.
     # O_EXCL publication prevents competing continuations with different directories.
-    publish_private_inventory(
-        dict,
-        dict(proof, output_directory=str(output)),
-        state / "continuation-claim.json",
-        max_bytes=1_048_576,
-        max_values=10000,
-    )
+    if setup_recovery:
+        recovery = dict(
+            proof,
+            original_continuation_claim_sha256=args.continuation_claim_sha256,
+            original_protocol_sha256=setup_claim["operator_protocol_sha256"],
+            scope="ZERO_NEW_TRIALS_STARTUP_COMPLETION",
+        )
+        publish_private_inventory(
+            dict,
+            recovery,
+            state / "setup-recovery-claim.json",
+            max_bytes=1_048_576,
+            max_values=10000,
+        )
+        output.rename(output.parent / "setup-failure-state")
+    else:
+        publish_private_inventory(
+            dict,
+            dict(proof, output_directory=str(output)),
+            state / "continuation-claim.json",
+            max_bytes=1_048_576,
+            max_values=10000,
+        )
     output.mkdir(mode=0o700, parents=False, exist_ok=False)
     publish_private_inventory(
         dict, proof, output / "continuation.json", max_bytes=1_048_576, max_values=10000
@@ -753,9 +807,9 @@ def copy_private_tree(source, target, custody, output):
     if (
         not stat.S_ISDIR(info.st_mode)
         or info.st_uid != os.getuid()
-        or stat.S_IMODE(info.st_mode) != 0o700
+        or stat.S_IMODE(info.st_mode) & 0o022
     ):
-        raise ValueError("carried custody must contain owned private directories")
+        raise ValueError("carried custody directories must be owned and not writable by others")
     target.mkdir(mode=0o700, exist_ok=False)
     for path in sorted(source.iterdir()):
         if stat.S_ISDIR(path.lstat().st_mode):
