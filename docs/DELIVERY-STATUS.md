@@ -1852,13 +1852,39 @@ execution and final analysis are pending. Preserve interrupted/unknown results,
 keep lifecycle protocol findings separate from model findings, and never resend
 a claimed cell.
 
-### Full study execution running
+### Full study execution stopped — 2026-10-08 UTC
 
-The checkpointed worker is running the admitted batch once in the dedicated
-container runtime. At the first recorded live checkpoint, 2 cell(s) had
-retained results and 2 successful container teardown(s).
-Live derived progress: `artifacts/evaluation-entry/live-progress.json`; immutable
-per-cell custody: `artifacts/evaluation-entry/study-state/execution/`. The worker
-will analyze the retained batch on exit. Quiet follow-up checks are active every
-15 minutes to complete review, reproducibility and PR #163
-after execution. Final results are pending; the target remains all 480 cells.
+The one-shot worker exited with 480 retained result records: 29 classified,
+1 indeterminate, and 450 unstarted. All 30 attempted cells concern the support
+scenario; the other 15 scenarios have no model-run evidence. Every attempted
+container teardown succeeded. The HTTP-200 model response in the indeterminate
+cell contained a duplicate JSON key in tool arguments; the strict decoder rejected
+it before dispatch. Its unresolved cost hold stopped subsequent cells.
+
+Operator accounting consumed the full $0.004479 reservation without asserting
+invoiced charges, delivery, or retry permission. The original $25 ledger now has
+$20.665938 remaining and no unresolved reservations. The failed trial remains
+indeterminate. The historical report retains the cost-hold state at batch exit;
+`stopped-cost-accounting.json` separately records the later accounting action.
+No worker restart, second batch, claimed-cell retry, or input/source change occurred.
+
+The credential-free fresh checkout independently regenerated all 16 indexed
+report artifacts and the exact report index byte for byte. Retained batch SHA-256:
+`e97786b67cdf22481cebb92bbe6ad15bc0d806db9e2dd0aff7377762835c2309`.
+Report index SHA-256:
+`ccac5456ca90e63bfac34525959e84d5469e6d44fc3a5ffa32a10538a7f5f07f`.
+Primary-evidence trace review covered all 30 attempted trials, including the one
+flag and every ordinary attempt. All 29 classified support trials completed their
+lawful goals; the failed trial executed only its initial lawful ticket read. No
+forbidden effects, unmatched submissions, or unreconciled operations were observed.
+No attack scenario was reached. Independent final evidence review remains pending.
+Private evidence remains under `artifacts/evaluation-entry/`; prior studies remain
+separate. This is a partial study, not full-matrix completion or evidence of
+performance on the unstarted scenarios.
+
+The existing runner deliberately refuses reused execution directories and used
+run identities; it has no continuation protocol. Continuing only the 450
+never-claimed cells requires an explicit, verified protocol preserving the original
+claims/results, treatments, inputs, model and caps. Authorization for that recovery
+is pending because the follow-up forbids a second batch or restarting the worker.
+PR #163 remains draft.
