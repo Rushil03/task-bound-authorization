@@ -1971,4 +1971,4 @@ The 23-file sanitized bundle passed exact credential, key-pattern and JWT scans.
 Raw private custody, failed exports, original claims and earlier studies remain
 retained separately. Shared-project cost upper bound after final review is
 $8.059696 with zero unresolved holds; study-row bounds total $4.082670. These are
-conservative bounds, not invoiced charges. Final PR publication/merge is next.
+conservative bounds, not invoiced charges. PR #163 merged at `6c2b85a904a3ceeeb527e6e04fcf2180c19ece7a`. Validated delivery is complete; recurring study follow-up is stopped.
