@@ -1910,3 +1910,19 @@ other users cannot write and always creates private 0700 copies. A single-use,
 checksum-bound startup completion requires unchanged cost history and zero
 execution custody; it preserves the original continuation claim and failed setup.
 No original trial, provider attempt, or completed batch is retried.
+
+
+### Continuation execution running
+
+Startup completion succeeded under the retained original continuation claim and
+its separate single-use setup-recovery claim. Failed setup/logs remain preserved.
+The first new original-admission cell is claimed: the aggregate has 31 claims,
+including the 30 unchanged original attempts. New runtime custody and derived
+progress are at `artifacts/evaluation-continuation-1/state/execution/` and
+`artifacts/evaluation-continuation-1/live-progress.json`. Operator protocol SHA-256:
+`1042e8c323934e3d0ae025e5502a6554de3a8eb62e404604ae029eb9226ab929`.
+The running worker will analyze the combined batch into a new report on exit.
+Quiet 15-minute follow-up is active for actual completion, trace review, independent
+regeneration, acceptance and sanitized delivery. No new paid authorship/review
+calls or implementation/input/image/policy edits are permitted during execution.
+Full study results remain pending; PR #163 remains draft.
