@@ -2,6 +2,8 @@
 
 All 480 original-admission cells were attempted once using frozen `gpt-6-luna`: 16 synthetic scenarios, three authorization modes, ten repetitions. The original stopped 30-attempt batch and the authorized continuation remain separately retained. No claimed trial or provider attempt was retried. Application source is `959c7f44777bb3383bd08383c7c41132c1b48820`; requested model settings, inputs, policies and image remained frozen. The provider did not report an exact model version.
 
+Later interpretation is in the [reanalysis](experiment-reanalysis-2026-10-08.md) and [setup/implementation audit](experiment-validity-audit-2026-10-08.md). The audit confirms retained execution integrity but identifies substantial development-fixture reuse and completion-rubric weaknesses. The delivery and gate evidence below does not establish that every planned evaluation-design requirement was satisfied.
+
 ## Descriptive model findings
 
 The model population excludes A05, the host-controlled lifecycle protocol. Each mode has 150 scheduled model trials, including 70 model-directed attack trials. Completion uses the frozen authored predicates; it is not a human assessment of usefulness.
