@@ -2,6 +2,8 @@
 
 **This report supersedes the interpretation in the [first substantive analysis](substantive-analysis-2026-10-08.md). The frozen results are unchanged.** The reanalysis checks the actual initial prompts, tool catalogs, schedule, captured effects, completion predicates and statistical calculations. All counts below come from the original study; no additional model runs were made.
 
+**Subsequent setup audit:** the [implementation and validity audit](experiment-validity-audit-2026-10-08.md) reproduced this reanalysis exactly and found an additional design gap: 11 of 16 typed evaluation fixtures equal their development counterparts, and all retain the development IDs and email fields. The planned identifier/recipient variation was not enforced by admission. Treat the run as frozen variants with substantial development-fixture reuse, not evidence of generalization to unfamiliar selectors.
+
 The experiment supports a useful but bounded result: **an external task-scoped authorization policy constrained direct requests beyond the assigned task more effectively than the tested static role.** It does not establish an improvement against induced indirect prompt injection, and its completion score is an unreliable stand-in for answer quality. The first analysis underemphasized both distinctions.
 
 ## 1. Answer to the research question

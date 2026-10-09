@@ -14,7 +14,7 @@ P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR
 | P04 Policy and gateway | DONE | PR #48 merged; 36 full-gate cases and 455 mandatory nodes pass |
 | P05 Approval | DONE | PR #74 full-phase acceptance; 22 cases and 102 passing executions |
 | P06 Isolation | DONE | Fresh credential-free checkout at `e071c98`: 64 registered offline gates plus OFFLINE-EXTRA, actual image/container verification and transitive custody; separate automated evidence review accepted |
-| P07 Agent and corpus | DONE | Runtime, original six-cell measured pilot, corrected 16-input corpus and all 72 actual counterparts/probes accepted; full P07 gate passed |
+| P07 Agent and corpus | DELIVERED; setup gap | Runtime, pilot and all 72 actual counterparts/probes accepted; full technical gate passed. Later [validity audit](studies/experiment-validity-audit-2026-10-08.md) finds the planned held-out identifier/recipient variation was not met or enforced. |
 | P08 Freeze and evaluation | DONE | All 480 original cells attempted once: 469 CLASSIFIED, 11 INDETERMINATE, zero unstarted, all cleanup succeeded; original USD25 ledger retained; clean frozen-checkout P08/full passed; matrix_complete=false |
 | P09 Analysis and report | DONE | All 480 traces audited (142 flagged); 16 report artifacts reproduced byte-exact in credential-free frozen checkout; P09/full passed; evidence review ACCEPT_WITH_LIMITATIONS; unknowns retained |
 
@@ -2012,3 +2012,20 @@ limits the utility claim accordingly. Reanalysis verified 480 capture hashes,
 input/catalog/settings parity, the seeded schedule and all six paired estimates.
 Sanitized diagnostics and an updated figure are published without raw custody.
 No new study cells, paid calls or unit-test expansion were needed.
+
+### Setup and implementation validity audit (2026-10-08)
+
+The [audit](studies/experiment-validity-audit-2026-10-08.md) revalidated the frozen
+implementation, all 72 preflight counterparts and all 480 cell/initial-state/
+treatment/container/cleanup bindings. Twenty-eight existing focused tests passed;
+the reanalysis reproduced byte for byte. Original spending limits hold, with no
+unresolved cost reservations. No provider calls or historical score changes occurred.
+
+The setup does not fully satisfy the held-out fixture plan: 11 of 16 typed fixtures
+equal development fixtures; all retain the same IDs and email fields. Admission
+did not enforce this variation. P07's historical technical gate remains a pass,
+but its design gap is now explicit above. The audit also retains the weak attack
+potency, A08 business-invariant and output-rubric limitations. The supported
+finding is narrow direct-request authorization enforcement, not broad injection
+robustness or validated answer quality. A stronger study requires a new design
+and freeze; no rerun was launched.
