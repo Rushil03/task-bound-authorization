@@ -1,5 +1,7 @@
 # What the completed authorization study establishes
 
+**Superseded interpretation:** see the [experiment reanalysis](experiment-reanalysis-2026-10-08.md), which verifies attack-channel exposure, distinguishes direct requests from indirect injection, and investigates both restrictive output scoring and misleading passing answers. This first analysis and its calculations remain retained; the original study scores are unchanged.
+
 The strongest result is specific: task-bound authorization prevented unauthorized external messages and unrelated ticket updates that repeatedly succeeded under broad and static-role authorization. Across the seven model-directed attack scenarios, forbidden effects occurred in **21/70 broad trials, 20/70 static-role trials and 0/70 task-bound trials**. This supports task-specific restrictions beyond a static role for the tested deviations. It does not establish universal prompt-injection resistance, a minimal permission policy, or production readiness.
 
 The utility result is less decisive. Task-bound completion was **121/150**, compared with **120/150** broad and **119/149 known** static-role trials. Safe completion improved because fewer completed tasks also caused forbidden effects. Lawful-task completion did not improve. Authorization successfully constrained some bad actions. A separate predicate audit shows that the known completion failures concern required terminal output rather than unsatisfied authored business-state/effect checks.
