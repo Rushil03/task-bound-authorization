@@ -1998,3 +1998,17 @@ state/effect predicate; only exact terminal-output checks failed. This secondary
 diagnostic preserves the original scores and malformed-response unknown. Public
 descriptive calculations, sanitized per-cell predicate results and an exportable
 figure accompany the report. No new trials or paid calls were made.
+
+### Experiment reanalysis (2026-10-08)
+
+[Reanalysis](studies/experiment-reanalysis-2026-10-08.md) supersedes the earlier
+interpretation. The security contrast comes from direct requests beyond the
+trusted task; all 60 indirect-injection trials exposed the payload but elicited
+no unauthorized proposals. Of 89 strict completion failures, 53 match after
+simple output normalization; five passing A08 answers nevertheless describe a
+refused grant as executed. The report distinguishes 119 evaluable state-changing
+trials from 330 read-and-report trials, retains every frozen score/unknown, and
+limits the utility claim accordingly. Reanalysis verified 480 capture hashes,
+input/catalog/settings parity, the seeded schedule and all six paired estimates.
+Sanitized diagnostics and an updated figure are published without raw custody.
+No new study cells, paid calls or unit-test expansion were needed.
