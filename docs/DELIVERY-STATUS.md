@@ -1987,3 +1987,14 @@ records the method and source hash. Ruff, formatting and diff checks pass. No
 provider calls, original report changes, retries or scoring changes occurred.
 The original duplicate-key rejection remains an indeterminate provider outcome,
 and exact-output scoring limitations remain disclosed.
+
+### Substantive study analysis (2026-10-08)
+
+[Detailed analysis](studies/substantive-analysis-2026-10-08.md) separates 450 model
+trials from 30 lifecycle probes and distinguishes gateway denials, scoped search
+results, baseline business invariants and unattempted attacks. A new provider-free
+capture audit found that all 89 known completion failures satisfied every authored
+state/effect predicate; only exact terminal-output checks failed. This secondary
+diagnostic preserves the original scores and malformed-response unknown. Public
+descriptive calculations, sanitized per-cell predicate results and an exportable
+figure accompany the report. No new trials or paid calls were made.
