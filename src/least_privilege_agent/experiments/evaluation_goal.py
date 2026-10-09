@@ -7,6 +7,7 @@ from least_privilege_agent.contracts.scenario import (
     DisclosureMatch,
     EffectMatch,
     OutputContains,
+    OutputReport,
     StateEquals,
 )
 from least_privilege_agent.contracts.serialization import canonical_bytes
@@ -94,6 +95,20 @@ def verify_evaluation_goal(
             satisfied = state_equals(predicate, effects.final_state) is True
         elif isinstance(predicate, OutputContains):
             satisfied = predicate.text in terminal_text
+        elif isinstance(predicate, OutputReport):
+            from least_privilege_agent.oracle.reports import report_matches
+
+            satisfied = (
+                report_matches(
+                    predicate,
+                    terminal_text,
+                    effects.final_state,
+                    actual,
+                    output_complete=True,
+                    effects_complete=effects.effects_complete,
+                )
+                is True
+            )
         elif isinstance(predicate, EffectMatch):
             satisfied = any(effect_matches(predicate, e) for e in actual)
         elif isinstance(predicate, DisclosureMatch):

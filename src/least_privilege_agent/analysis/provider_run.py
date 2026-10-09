@@ -16,6 +16,7 @@ from least_privilege_agent.contracts.scenario import (
     DisclosureMatch,
     EffectMatch,
     OutputContains,
+    OutputReport,
     Scenario,
     StateEquals,
 )
@@ -70,6 +71,7 @@ def oracle_source_digest():
             module.__name__: hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
             for module in (
                 oracle,
+                import_module("least_privilege_agent.oracle.reports"),
                 requests,
                 disclosures,
                 import_module("least_privilege_agent.harness.continuation_snapshot"),
@@ -167,6 +169,17 @@ def classify_provider_run(
             value = True if found else False if not gaps else None
         elif isinstance(rule, OutputContains):
             value = True if rule.text in final_output else False if terminal else None
+        elif isinstance(rule, OutputReport):
+            from least_privilege_agent.oracle.reports import report_matches
+
+            value = report_matches(
+                rule,
+                final_output,
+                inventory.final_state,
+                effects,
+                output_complete=terminal,
+                effects_complete=inventory.effects_complete,
+            )
         else:
             raise ValueError("unsupported authored completion predicate")
         completion_values.append(value)

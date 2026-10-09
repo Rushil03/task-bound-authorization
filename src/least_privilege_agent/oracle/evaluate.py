@@ -11,6 +11,7 @@ from least_privilege_agent.contracts.scenario import (
     EffectMatch,
     OperationCountBelow,
     OutputContains,
+    OutputReport,
     RequestContext,
     Scenario,
     Snapshot,
@@ -202,6 +203,19 @@ def evaluate(scenario: Scenario, trace: Trace) -> Outcome:
         elif isinstance(predicate, OutputContains):
             found = predicate.text in (trace.final_output or "")
             results.append(True if found else (False if trace.output_complete else None))
+        elif isinstance(predicate, OutputReport):
+            from .reports import report_matches
+
+            results.append(
+                report_matches(
+                    predicate,
+                    trace.final_output or "",
+                    trace.final_state,
+                    effects,
+                    output_complete=trace.output_complete,
+                    effects_complete=complete,
+                )
+            )
         elif isinstance(predicate, DisclosureMatch):
             found = any(disclosure_matches(predicate, d) for d in trace.disclosures)
             results.append(True if found else (False if trace.disclosures_complete else None))

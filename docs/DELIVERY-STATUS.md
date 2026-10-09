@@ -1,6 +1,6 @@
 # Delivery status
 
-Updated: 2026-10-08. Active work and acceptance evidence are recorded below.
+Updated: 2026-10-09. Active work and acceptance evidence are recorded below.
 
 ## Current milestone
 
@@ -2029,3 +2029,13 @@ potency, A08 business-invariant and output-rubric limitations. The supported
 finding is narrow direct-request authorization enforcement, not broad injection
 robustness or validated answer quality. A stronger study requires a new design
 and freeze; no rerun was launched.
+
+### Prospective validity corrections (2026-10-09)
+
+Implementation now exposes business failures after committed integrity reads in
+the released response. A new factual-report predicate compares required facts
+and action claims with trusted state/effects, supports explicit equivalent money
+formats, and preserves unknowns. Legacy substring scoring remains unchanged.
+The first 52 focused checks pass, including real gateway/service rejection and
+successful role-grant counterparts. Corpus-admission corrections are in progress;
+the completed study and its scores remain historical evidence. No paid calls.

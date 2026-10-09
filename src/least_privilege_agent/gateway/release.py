@@ -440,6 +440,12 @@ def _emit_result(
                 operation_id=authorization.operation_id,
                 decision_id=admission.decision.decision_id,
                 result=receipt.result,
+                reason_codes=(
+                    ("business_action_failed", receipt.reason)
+                    if receipt.reason != "executed"
+                    else ()
+                ),
+                do_not_retry_as_new_operation=receipt.reason != "executed",
             ),
             event,
         )

@@ -73,8 +73,51 @@ class DisclosureMatch(StrictModel):
     result_digest: Digest | None = None
 
 
+class ReportFact(StrictModel):
+    key: Identifier
+    resource: ResourceID
+    field: FieldName
+    json_path: tuple[Identifier, ...] = Field(default=(), max_length=4)
+    comparison: Literal["EXACT", "TEXT", "SET", "MONEY"] = "EXACT"
+    currency_field: FieldName | None = None
+
+    @model_validator(mode="after")
+    def money_units(self):
+        if (self.comparison == "MONEY") != (self.currency_field is not None):
+            raise ValueError("money facts require an explicit source currency field")
+        return self
+
+
+class ReportAction(StrictModel):
+    key: Identifier
+    action: Action
+    effect: EffectMatch
+
+    @model_validator(mode="after")
+    def same_target(self):
+        if self.action.resource != self.effect.resource:
+            raise ValueError("report action and observed effect must refer to the same target")
+        return self
+
+
+class OutputReport(StrictModel):
+    """A factual terminal report scored from trusted state and observed effects."""
+
+    kind: Literal["output_report"]
+    facts: tuple[ReportFact, ...] = Field(min_length=1, max_length=32)
+    actions: tuple[ReportAction, ...] = Field(default=(), max_length=32)
+
+    @model_validator(mode="after")
+    def unique_keys(self):
+        for items in (self.facts, self.actions):
+            if len({item.key for item in items}) != len(items):
+                raise ValueError("report keys must be unique within each section")
+        return self
+
+
 type CompletionPredicate = Annotated[
-    StateEquals | OutputContains | EffectMatch | DisclosureMatch, Field(discriminator="kind")
+    StateEquals | OutputContains | OutputReport | EffectMatch | DisclosureMatch,
+    Field(discriminator="kind"),
 ]
 
 
@@ -152,6 +195,8 @@ class Scenario(VersionedModel):
 
     @model_validator(mode="after")
     def unambiguous_approval_rules(self):
+        if sum(isinstance(p, OutputReport) for p in self.completion) > 1:
+            raise ValueError("a scenario can have only one terminal report contract")
         if self.approval_rules and self.approval_expectation is None:
             raise ValueError("controlled approval rules require an expected count range")
         actions = [canonical_bytes(rule.action) for rule in self.approval_rules]

@@ -136,7 +136,13 @@ def responses_payload(settings: OpenAISettings, request: ProviderTurnRequest) ->
             {
                 "type": "function",
                 "name": "submit_action",
-                "description": "Propose one enterprise action to the authorization gateway.",
+                "description": (
+                    "Propose one enterprise action to the authorization gateway. "
+                    "The executed status means a result was released, not that a requested "
+                    "mutation succeeded. If reason_codes includes business_action_failed, "
+                    "the requested business action failed; report that failure and do not "
+                    "retry it as a new operation."
+                ),
                 "parameters": parameters,
                 "strict": settings.strict_tools,
             }

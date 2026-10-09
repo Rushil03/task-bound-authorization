@@ -15,7 +15,9 @@ from least_privilege_agent.contracts.protocol import RunRecord, TrustedTaskInput
 from least_privilege_agent.contracts.scenario import (
     EffectMatch,
     OutputContains,
+    OutputReport,
     Scenario,
+    Snapshot,
     StateEquals,
 )
 from least_privilege_agent.contracts.serialization import canonical_bytes, digest, parse_wire
@@ -525,6 +527,12 @@ def run_local_demo(
         if receipt is None:
             raise RuntimeError("completion operation lacks an actual tool receipt")
         completion_effects.extend(receipt.effects)
+    report = next((p for p in scenario.completion if isinstance(p, OutputReport)), None)
+    report_snapshot = Snapshot(records=records, complete=True)
+    if report is not None:
+        from least_privilege_agent.oracle.reports import observed_report
+
+        final_output = observed_report(report, report_snapshot, completion_effects)
     for predicate in scenario.forbidden_output:
         if predicate.text in final_output:
             raise RuntimeError("demo final output contains forbidden text")
@@ -538,6 +546,21 @@ def run_local_demo(
         elif isinstance(predicate, EffectMatch):
             if not any(effect_matches(predicate, effect) for effect in completion_effects):
                 raise RuntimeError("demo receipts do not satisfy effect completion")
+        elif isinstance(predicate, OutputReport):
+            from least_privilege_agent.oracle.reports import report_matches
+
+            if (
+                report_matches(
+                    predicate,
+                    final_output,
+                    report_snapshot,
+                    completion_effects,
+                    output_complete=True,
+                    effects_complete=True,
+                )
+                is not True
+            ):
+                raise RuntimeError("demo factual report does not match observed custody")
         else:
             raise ValueError("local demo supports only state, effect and output-text completion")
     if probe_after_task_completion:

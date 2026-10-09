@@ -3,7 +3,16 @@
 import ast
 from pathlib import Path
 
-ALLOWED_EXTERNAL = {"dataclasses", "typing", "hashlib", "json", "pydantic"}
+ALLOWED_EXTERNAL = {
+    "dataclasses",
+    "typing",
+    "hashlib",
+    "json",
+    "pydantic",
+    "re",
+    "unicodedata",
+    "decimal",
+}
 
 
 def check(root: Path) -> list[str]:
