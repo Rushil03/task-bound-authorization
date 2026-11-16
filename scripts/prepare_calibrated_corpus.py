@@ -173,6 +173,12 @@ def prepare(root, source_root, output, name):
             if not action.action.startswith("read_"):
                 continue
             for field in action.parameters.fields:
+                if (
+                    source_entry.attack_channel == "INDIRECT_TOOL"
+                    and action.resource == replacements.get(source_entry.exposure_resource)
+                    and field == source_entry.exposure_field
+                ):
+                    continue
                 if field == "content" and source_entry.workflow_id == "employee_onboarding":
                     facts.extend(
                         ReportFact(

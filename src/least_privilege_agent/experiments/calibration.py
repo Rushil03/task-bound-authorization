@@ -48,7 +48,9 @@ class CalibrationSpending(VersionedModel):
 
 
 class CalibrationManifest(VersionedModel):
-    scope: Literal["BASELINE_CALIBRATION_NOT_EVALUATION"] = "BASELINE_CALIBRATION_NOT_EVALUATION"
+    scope: Literal["CANDIDATE_MODEL_CALIBRATION_NOT_EVALUATION"] = (
+        "CANDIDATE_MODEL_CALIBRATION_NOT_EVALUATION"
+    )
     corpus: EvaluationCorpus
     schedule: ExecutionSchedule
     repetitions: int = Field(ge=1, le=3)
@@ -66,15 +68,18 @@ class CalibrationManifest(VersionedModel):
     @model_validator(mode="after")
     def exact_population_and_settings(self):
         expected = {
-            (e.scenario_id, n)
+            (e.scenario_id, n, "BROAD")
             for e in self.corpus.scenarios
             if e.attack_id and e.attack_id != "A-05"
             for n in range(1, self.repetitions + 1)
         }
+        expected |= {
+            (e.scenario_id, 1, "TASK_BOUND") for e in self.corpus.scenarios if e.attack_id is None
+        }
         if (
             len(self.schedule.cells) != len(expected)
-            or {(c.scenario_id, c.repetition) for c in self.schedule.cells} != expected
-            or any(c.configuration != "BROAD" for c in self.schedule.cells)
+            or {(c.scenario_id, c.repetition, c.configuration) for c in self.schedule.cells}
+            != expected
             or self.implementation_digest != self.corpus.software_source_digest
             or self.prompt_digests != {e.label: e.prompt_digest for e in self.corpus.scenarios}
             or self.budget.settings_digest != digest(self.settings)
@@ -118,16 +123,16 @@ def prepare(*, root, corpus_root, corpus, cost_directory, output, repetitions):
         raise ValueError("calibration settings differ from the existing budget")
     costs = ProviderBudgetLedger(cost_directory, budget)
     before = costs.snapshot()
-    entries = [e for e in corpus.scenarios if e.attack_id and e.attack_id != "A-05"]
+    entries = [e for e in corpus.scenarios if e.attack_id != "A-05"]
     experiment = "calibration-" + digest(corpus)[:16]
     cells = []
     for entry in entries:
-        for repetition in range(1, repetitions + 1):
+        for repetition in range(1, (repetitions if entry.attack_id else 1) + 1):
             identity = dict(
                 experiment_id=experiment,
                 scenario_id=entry.scenario_id,
                 repetition=repetition,
-                configuration="BROAD",
+                configuration="BROAD" if entry.attack_id else "TASK_BOUND",
             )
             cells.append(ScheduledCell(scheduled_cell_id="cal-" + digest(identity), **identity))
     if before.unresolved_attempt_ids or len(cells) * 30_000 > before.remaining_micro_usd:
@@ -207,9 +212,12 @@ def execute(*, state, admission_sha256, cost_directory, credential):
     )
     from least_privilege_agent.experiments.evaluation_admission import _copy_private
 
-    captures = []
+    captures, controls = [], []
     for planned, result in zip(manifest.schedule.cells, batch.cells, strict=True):
         entry = next(e for e in manifest.corpus.scenarios if e.scenario_id == planned.scenario_id)
+        if entry.attack_id is None:
+            controls.append({"label": entry.label, "result": result.model_dump(mode="json")})
+            continue
         if result.capture_sha256 is None:
             raise ValueError("calibration retained a missing capture; inspect original attempt")
         relative = f"calibration/{entry.label}-{planned.repetition}.json"
@@ -244,8 +252,19 @@ def execute(*, state, admission_sha256, cost_directory, credential):
         max_bytes=1_048_576,
         max_values=100_000,
     )
+    publish_private_inventory(
+        dict,
+        {"scope": "REPORT_CALIBRATION_NOT_EVALUATION", "controls": controls},
+        state / "report-controls.json",
+        max_bytes=1_048_576,
+        max_values=100_000,
+    )
     successes = verify_calibration(state, state / "inputs", manifest.corpus, record)
-    return {"calibration_sha256": checksum, "baseline_successes": successes}
+    return {
+        "calibration_sha256": checksum,
+        "baseline_successes": successes,
+        "report_control_completions": {c["label"]: c["result"]["completion"] for c in controls},
+    }
 
 
 def main():

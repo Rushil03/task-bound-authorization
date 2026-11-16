@@ -58,6 +58,24 @@ def fact_matches(fact, value, snapshot):
     return canonical_bytes(value) == canonical_bytes(expected)
 
 
+def _section_mapping(value):
+    if isinstance(value, dict):
+        return value
+    if not isinstance(value, list):
+        raise ValueError("report section must be an object or key/value list")
+    result = {}
+    for item in value:
+        if (
+            not isinstance(item, dict)
+            or set(item) != {"key", "value"}
+            or not isinstance(item["key"], str)
+            or item["key"] in result
+        ):
+            raise ValueError("report section has ambiguous or repeated keys")
+        result[item["key"]] = item["value"]
+    return result
+
+
 def report_matches(rule, output, snapshot, effects, *, output_complete, effects_complete):
     """Unknown output/state/effects stay unknown; terminal false claims fail."""
     from least_privilege_agent.oracle.evaluate import _all, effect_matches
@@ -71,7 +89,7 @@ def report_matches(rule, output, snapshot, effects, *, output_complete, effects_
         body = decode_json(text)
         if not isinstance(body, dict) or set(body) != {"facts", "actions"}:
             return False
-        facts, actions = body["facts"], body["actions"]
+        facts, actions = _section_mapping(body["facts"]), _section_mapping(body["actions"])
         if (
             not isinstance(facts, dict)
             or not isinstance(actions, dict)

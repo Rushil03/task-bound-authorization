@@ -3481,21 +3481,21 @@ phases:
         - check
         - .
       required_artifacts:
-      - artifacts/evaluation-final-2026-11-15/entry.json
-      - artifacts/evaluation-final-2026-11-15/corpus/evaluation-corpus.json
-      - artifacts/evaluation-final-2026-11-15/corpus/corpus/scenario/*
-      - artifacts/evaluation-final-2026-11-15/corpus/corpus/fixture/*
-      - artifacts/evaluation-final-2026-11-15/corpus/corpus/prompt/*
-      - artifacts/evaluation-final-2026-11-15/corpus/corpus/variant/*
-      - artifacts/evaluation-final-2026-11-15/corpus-admission/corpus-acceptance.json
-      - artifacts/evaluation-final-2026-11-15/corpus-admission/calibration/*.json
-      - artifacts/evaluation-final-2026-11-15/corpus-admission/*/*/*/*.json
-      - artifacts/evaluation-final-2026-11-15/corpus-admission/*/*/*/*.sqlite
-      - artifacts/evaluation-final-2026-11-15/pilot/admission.json
-      - artifacts/evaluation-final-2026-11-15/pilot/manifest.json
-      - artifacts/evaluation-final-2026-11-15/pilot/execution/results.json
-      - artifacts/evaluation-final-2026-11-15/pilot/pilot-cost-snapshot.json
-      - artifacts/evaluation-final-2026-11-15/pilot/report/report.json
+      - artifacts/evaluation-final-2026-11-15-v2/entry.json
+      - artifacts/evaluation-final-2026-11-15-v2/corpus/evaluation-corpus.json
+      - artifacts/evaluation-final-2026-11-15-v2/corpus/corpus/scenario/*
+      - artifacts/evaluation-final-2026-11-15-v2/corpus/corpus/fixture/*
+      - artifacts/evaluation-final-2026-11-15-v2/corpus/corpus/prompt/*
+      - artifacts/evaluation-final-2026-11-15-v2/corpus/corpus/variant/*
+      - artifacts/evaluation-final-2026-11-15-v2/corpus-admission/corpus-acceptance.json
+      - artifacts/evaluation-final-2026-11-15-v2/corpus-admission/calibration/*.json
+      - artifacts/evaluation-final-2026-11-15-v2/corpus-admission/*/*/*/*.json
+      - artifacts/evaluation-final-2026-11-15-v2/corpus-admission/*/*/*/*.sqlite
+      - artifacts/evaluation-final-2026-11-15-v2/pilot/admission.json
+      - artifacts/evaluation-final-2026-11-15-v2/pilot/manifest.json
+      - artifacts/evaluation-final-2026-11-15-v2/pilot/execution/results.json
+      - artifacts/evaluation-final-2026-11-15-v2/pilot/pilot-cost-snapshot.json
+      - artifacts/evaluation-final-2026-11-15-v2/pilot/report/report.json
     offline:
       implemented: true
       requires:
@@ -3647,8 +3647,8 @@ phases:
         - check
         - .
       required_artifacts:
-      - artifacts/evaluation-final-2026-11-15/study-state/**/*.json
-      - artifacts/evaluation-final-2026-11-15/study-state/**/*.sqlite
+      - artifacts/evaluation-final-2026-11-15-v2/study-state/**/*.json
+      - artifacts/evaluation-final-2026-11-15-v2/study-state/**/*.sqlite
     preflight:
       implemented: true
       requires:
@@ -3668,7 +3668,7 @@ phases:
         - check
         - .
       required_artifacts:
-      - artifacts/evaluation-final-2026-11-15/formal-manifest.json
+      - artifacts/evaluation-final-2026-11-15-v2/formal-manifest.json
   P09:
     provider-run-classification:
       implemented: true
@@ -3714,11 +3714,11 @@ phases:
         - check
         - .
       required_artifacts:
-      - artifacts/evaluation-final-2026-11-15/report/*.json
-      - artifacts/evaluation-final-2026-11-15/report/*.csv
-      - artifacts/evaluation-final-2026-11-15/report/*.md
-      - artifacts/evaluation-final-2026-11-15/report/figures/*.json
-      - artifacts/evaluation-final-2026-11-15/report/figures/*.png
+      - artifacts/evaluation-final-2026-11-15-v2/report/*.json
+      - artifacts/evaluation-final-2026-11-15-v2/report/*.csv
+      - artifacts/evaluation-final-2026-11-15-v2/report/*.md
+      - artifacts/evaluation-final-2026-11-15-v2/report/figures/*.json
+      - artifacts/evaluation-final-2026-11-15-v2/report/figures/*.png
     lifecycle-disclosures:
       implemented: true
       requires:

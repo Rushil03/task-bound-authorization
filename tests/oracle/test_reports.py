@@ -71,6 +71,16 @@ def test_factual_equivalence_wrong_facts_and_false_action_claims():
         )
 
     assert score(body) is True
+    pairs = {
+        section: [{"key": key, "value": value} for key, value in values.items()]
+        for section, values in body.items()
+    }
+    assert score(pairs) is True
+    pairs["facts"].append(pairs["facts"][0])
+    assert score(pairs) is False
+    pairs["facts"].pop()
+    pairs["actions"][0]["value"] = "occurred"
+    assert score(pairs) is False
     body["facts"]["name"] = "  MORGAN   Lee. "
     for money in (
         {"amount_minor": "25,000", "currency": "USD"},

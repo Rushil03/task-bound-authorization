@@ -60,7 +60,7 @@ def _entry():
 
 
 def _study_root():
-    return _path(os.environ.get("LPA_EVALUATION_ROOT", "artifacts/evaluation-final-2026-11-15"))
+    return _path(os.environ.get("LPA_EVALUATION_ROOT", "artifacts/evaluation-final-2026-11-15-v2"))
 
 
 @pytest.mark.gate_case("P07-EVALUATION-CORPUS-ACCEPTANCE")
