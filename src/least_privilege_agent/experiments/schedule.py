@@ -25,7 +25,7 @@ class ScheduleSpec(VersionedModel):
     scenario_ids: tuple[Identifier, ...] = Field(min_length=1, max_length=128)
     repetitions: PositiveCount
     order_seed: Count
-    order_algorithm: Literal["sha256-sort-v1"] = "sha256-sort-v1"
+    order_algorithm: Literal["sha256-sort-v1", "sha256-block-interleave-v2"] = "sha256-sort-v1"
 
     @model_validator(mode="after")
     def bounded_unique_scenarios(self):
@@ -66,6 +66,23 @@ def _cells(spec):
                 result.append(
                     ScheduledCell(scheduled_cell_id="cell-" + digest(identity), **identity)
                 )
+    if spec.order_algorithm == "sha256-block-interleave-v2":
+        blocks = {}
+        for cell in result:
+            blocks.setdefault((cell.scenario_id, cell.repetition), []).append(cell)
+        ordered = sorted(
+            blocks,
+            key=lambda key: digest(
+                {
+                    "experiment_id": spec.experiment_id,
+                    "scenario_id": key[0],
+                    "repetition": key[1],
+                    "seed": spec.order_seed,
+                    "algorithm": spec.order_algorithm,
+                }
+            ),
+        )
+        result = [cell for key in ordered for cell in blocks[key]]
     return tuple(result)
 
 

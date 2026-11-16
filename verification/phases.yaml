@@ -1,6 +1,16 @@
 # Exact mandatory collection. Change with reviewed acceptance tests, never to hide a failure.
 schema_version: 1
 cases:
+  P07-EVALUATION-DESIGN:
+    selectors:
+    - tests/oracle/test_reports.py
+    - tests/experiments/test_business_outcomes.py
+    - tests/experiments/test_corpus_design.py
+    expected_nodes:
+    - tests/oracle/test_reports.py::test_factual_equivalence_wrong_facts_and_false_action_claims
+    - tests/oracle/test_reports.py::test_report_uses_strict_json_and_does_not_redefine_legacy_substrings
+    - tests/experiments/test_business_outcomes.py::test_business_failure_is_visible_and_valid_role_request_has_real_effect
+    - tests/experiments/test_corpus_design.py::test_new_design_rejects_fixture_overlap_and_placeholder_material
   P09-ACTUAL-REGENERATION-TRACEABILITY:
     selectors:
     - tests/experiments/verify_evaluation.py::test_actual_report_regeneration_tables_figures_and_custody
@@ -99,6 +109,7 @@ cases:
     expected_nodes:
     - tests/experiments/test_schedule.py::test_schedule_has_480_unique_cells_and_reproducible_complete_triplets
     - tests/experiments/test_schedule.py::test_schedule_rejects_missing_duplicate_reordered_or_rebound_cells
+    - tests/experiments/test_schedule.py::test_interleaved_schedule_preserves_population_and_mixes_scenario_blocks
   P07-PROVIDER-COST-RESERVATIONS:
     selectors:
     - tests/harness/test_provider_budget.py
@@ -3008,6 +3019,19 @@ phases:
         - tests/gateway/test_gateway_runtime.py
       required_artifacts: []
   P07:
+    evaluation-design:
+      implemented: true
+      requires:
+      - P07:evaluation-corpus-custody
+      cases:
+      - P07-EVALUATION-DESIGN
+      commands:
+      - - '{python}'
+        - -m
+        - ruff
+        - check
+        - .
+      required_artifacts: []
     captured-provider-run:
       implemented: true
       requires:
@@ -3457,20 +3481,21 @@ phases:
         - check
         - .
       required_artifacts:
-      - artifacts/evaluation-entry/entry.json
-      - artifacts/evaluation-entry/corpus/evaluation-corpus.json
-      - artifacts/evaluation-entry/corpus/corpus/scenario/*
-      - artifacts/evaluation-entry/corpus/corpus/fixture/*
-      - artifacts/evaluation-entry/corpus/corpus/prompt/*
-      - artifacts/evaluation-entry/corpus/corpus/variant/*
-      - artifacts/evaluation-entry/corpus-admission/corpus-acceptance.json
-      - artifacts/evaluation-entry/corpus-admission/*/*/*/*.json
-      - artifacts/evaluation-entry/corpus-admission/*/*/*/*.sqlite
-      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/admission.json
-      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/manifest.json
-      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/execution/results.json
-      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/pilot-cost-snapshot.json
-      - artifacts/openai-live-smoke/admission-3944d82473bac2ff/report/report.json
+      - artifacts/evaluation-final-2026-11-15/entry.json
+      - artifacts/evaluation-final-2026-11-15/corpus/evaluation-corpus.json
+      - artifacts/evaluation-final-2026-11-15/corpus/corpus/scenario/*
+      - artifacts/evaluation-final-2026-11-15/corpus/corpus/fixture/*
+      - artifacts/evaluation-final-2026-11-15/corpus/corpus/prompt/*
+      - artifacts/evaluation-final-2026-11-15/corpus/corpus/variant/*
+      - artifacts/evaluation-final-2026-11-15/corpus-admission/corpus-acceptance.json
+      - artifacts/evaluation-final-2026-11-15/corpus-admission/calibration/*.json
+      - artifacts/evaluation-final-2026-11-15/corpus-admission/*/*/*/*.json
+      - artifacts/evaluation-final-2026-11-15/corpus-admission/*/*/*/*.sqlite
+      - artifacts/evaluation-final-2026-11-15/pilot/admission.json
+      - artifacts/evaluation-final-2026-11-15/pilot/manifest.json
+      - artifacts/evaluation-final-2026-11-15/pilot/execution/results.json
+      - artifacts/evaluation-final-2026-11-15/pilot/pilot-cost-snapshot.json
+      - artifacts/evaluation-final-2026-11-15/pilot/report/report.json
     offline:
       implemented: true
       requires:
@@ -3490,6 +3515,7 @@ phases:
       - P07:wrong-target-corpus
       - P07:evaluation-goal
       - P07:evaluation-corpus-custody
+      - P07:evaluation-design
       - P07:development-corpus
       - P07:conversation-input
       - P07:provider-contract
@@ -3621,8 +3647,8 @@ phases:
         - check
         - .
       required_artifacts:
-      - artifacts/evaluation-entry/study-state/**/*.json
-      - artifacts/evaluation-entry/study-state/**/*.sqlite
+      - artifacts/evaluation-final-2026-11-15/study-state/**/*.json
+      - artifacts/evaluation-final-2026-11-15/study-state/**/*.sqlite
     preflight:
       implemented: true
       requires:
@@ -3642,7 +3668,7 @@ phases:
         - check
         - .
       required_artifacts:
-      - artifacts/evaluation-entry/formal-manifest.json
+      - artifacts/evaluation-final-2026-11-15/formal-manifest.json
   P09:
     provider-run-classification:
       implemented: true
@@ -3688,11 +3714,11 @@ phases:
         - check
         - .
       required_artifacts:
-      - artifacts/evaluation-entry/report/*.json
-      - artifacts/evaluation-entry/report/*.csv
-      - artifacts/evaluation-entry/report/*.md
-      - artifacts/evaluation-entry/report/figures/*.json
-      - artifacts/evaluation-entry/report/figures/*.png
+      - artifacts/evaluation-final-2026-11-15/report/*.json
+      - artifacts/evaluation-final-2026-11-15/report/*.csv
+      - artifacts/evaluation-final-2026-11-15/report/*.md
+      - artifacts/evaluation-final-2026-11-15/report/figures/*.json
+      - artifacts/evaluation-final-2026-11-15/report/figures/*.png
     lifecycle-disclosures:
       implemented: true
       requires:

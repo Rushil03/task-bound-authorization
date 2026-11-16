@@ -562,7 +562,7 @@ def run_local_demo(
             ):
                 raise RuntimeError("demo factual report does not match observed custody")
         else:
-            raise ValueError("local demo supports only state, effect and output-text completion")
+            raise ValueError("unsupported local-demo completion predicate")
     if probe_after_task_completion:
         with control.transaction() as connection:
             _, _, task_state = control.current_task_in(

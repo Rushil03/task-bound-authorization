@@ -28,6 +28,7 @@ from least_privilege_agent.experiments.accounting_artifact import AccountingArti
 from least_privilege_agent.experiments.development_execution import _private
 from least_privilege_agent.experiments.evaluation_admission import EvaluationAdmission
 from least_privilege_agent.experiments.evaluation_corpus_admission import (
+    ACCEPTANCE,
     load_verify_evaluation_corpus_acceptance,
 )
 from least_privilege_agent.experiments.evaluation_execution import EvaluationBatchResult
@@ -65,6 +66,12 @@ def reproduce_evaluation_report(*, state_dir, batch_sha256):
         state_dir / "manifest.json",
         admission.manifest_sha256,
         max_bytes=16_777_216,
+    )
+    corpus_acceptance = _private(
+        ACCEPTANCE,
+        state_dir / "corpus-admission/acceptance.json",
+        manifest.corpus_acceptance_sha256,
+        max_bytes=67_108_864,
     )
     if (
         digest(manifest) != admission.frozen_manifest_digest
@@ -528,6 +535,16 @@ def reproduce_evaluation_report(*, state_dir, batch_sha256):
             "version remains null. Request counts describe the captured population only.",
             "Intervals describe observed cells; missing scenarios prevent the declared "
             "equal-scenario paired estimand from being measured.",
+        )
+        + (
+            (
+                "Version-2 completion measures authored structured facts and observed business "
+                "effects, not free-form answer quality. Baseline calibration selected the attacks; "
+                "calibration attempts are excluded from study estimates. Potency in calibration "
+                "does not guarantee success in evaluation or generalization to unseen attacks.",
+            )
+            if corpus_acceptance.schema_version == 2
+            else ()
         ),
     )
 

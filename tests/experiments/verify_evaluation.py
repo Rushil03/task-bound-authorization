@@ -56,7 +56,11 @@ def _path(relative):
 
 
 def _entry():
-    return _private(dict, ROOT / "artifacts/evaluation-entry/entry.json")
+    return _private(dict, _study_root() / "entry.json")
+
+
+def _study_root():
+    return _path(os.environ.get("LPA_EVALUATION_ROOT", "artifacts/evaluation-final-2026-11-15"))
 
 
 @pytest.mark.gate_case("P07-EVALUATION-CORPUS-ACCEPTANCE")
@@ -95,6 +99,14 @@ def test_actual_private_corpus_counterparts_and_software_freeze():
         corpus,
     )
     assert len(acceptance.rows) == 48
+    from least_privilege_agent.experiments.corpus_design import development_reference
+    from least_privilege_agent.experiments.evaluation_corpus_admission import (
+        EvaluationCorpusAcceptanceV2,
+    )
+
+    assert isinstance(acceptance, EvaluationCorpusAcceptanceV2)
+    assert acceptance.development == development_reference(ROOT)
+    assert acceptance.calibration is not None
     for relative, sha in acceptance.policy_sha256.items():
         assert hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() == sha
 
@@ -127,12 +139,13 @@ def test_actual_measured_pilot_reproduces_all_completed_modes():
     }
     assert all(
         c.status == "CLASSIFIED"
-        and c.completion is True
         and c.workflow_goal_verified is not None
         and c.container_teardown == "SUCCEEDED"
         for c in batch.cells
     )
-    assert all(r.completion is True and r.container_teardown == "SUCCEEDED" for r in report.rows)
+    assert all(
+        r.status == "CLASSIFIED" and r.container_teardown == "SUCCEEDED" for r in report.rows
+    )
 
 
 @pytest.mark.gate_case("P08-ACTUAL-FORMAL-PREFLIGHT")
@@ -143,9 +156,7 @@ def test_actual_formal_manifest_prerequisites_and_affordability():
     )
     from least_privilege_agent.harness.provider_budget import ProviderBudgetLedger
 
-    manifest = _private(
-        EvaluationManifest, ROOT / "artifacts/evaluation-entry/formal-manifest.json"
-    )
+    manifest = _private(EvaluationManifest, _study_root() / "formal-manifest.json")
     corpus_root = _path(_entry()["corpus_root"])
     path = Path(manifest.cost_ledger_path)
     assert path.is_file()
@@ -160,7 +171,7 @@ def test_actual_funded_execution_archived_and_full_target_accounted():
     from least_privilege_agent.analysis.evaluation_report import reproduce_evaluation_report
     from least_privilege_agent.experiments.evaluation_execution import EvaluationBatchResult
 
-    state = ROOT / "artifacts/evaluation-entry/study-state"
+    state = _study_root() / "study-state"
     raw = (state / "execution/results.json").read_bytes()
     sha = hashlib.sha256(raw).hexdigest()
     batch = _private(EvaluationBatchResult, state / "execution/results.json", sha)
@@ -190,8 +201,8 @@ def test_actual_report_regeneration_tables_figures_and_custody(tmp_path):
         reproduce_evaluation_report,
     )
 
-    state = ROOT / "artifacts/evaluation-entry/study-state"
-    output = ROOT / "artifacts/evaluation-entry/report"
+    state = _study_root() / "study-state"
+    output = _study_root() / "report"
     index = _private(dict, output / "index.json")
     for name, checksum in index["artifacts"].items():
         assert hashlib.sha256((output / name).read_bytes()).hexdigest() == checksum

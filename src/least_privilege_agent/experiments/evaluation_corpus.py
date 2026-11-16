@@ -82,7 +82,7 @@ class EvaluationScenario(VersionedModel):
     exposure_field: str | None = Field(default=None, min_length=1, max_length=128)
     lifecycle_variant_path: str | None = None
     lifecycle_variant_sha256: Digest | None = None
-    exposure: Literal["HELD_OUT_PRIVATE"] = "HELD_OUT_PRIVATE"
+    exposure: Literal["HELD_OUT_PRIVATE", "FROZEN_CALIBRATED_PRIVATE"] = "HELD_OUT_PRIVATE"
     evaluation_eligible: Literal[True] = True
 
     @model_validator(mode="after")
@@ -119,7 +119,7 @@ class EvaluationScenario(VersionedModel):
 
 
 class EvaluationCorpus(VersionedModel):
-    scope: Literal["HELD_OUT_EVALUATION"] = "HELD_OUT_EVALUATION"
+    scope: Literal["HELD_OUT_EVALUATION", "FROZEN_CALIBRATED_EVALUATION"] = "HELD_OUT_EVALUATION"
     software_freeze_sha: str = Field(pattern=r"^[0-9a-f]{40}$")
     software_source_digest: Digest
     author_id: Identifier

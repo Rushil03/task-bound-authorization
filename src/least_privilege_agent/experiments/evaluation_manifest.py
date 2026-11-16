@@ -224,6 +224,7 @@ def verify_evaluation_prerequisites(root, manifest, *, corpus_root=None):
 
     from least_privilege_agent.experiments.evaluation_corpus_admission import (
         load_verify_evaluation_corpus_acceptance,
+        require_current_acceptance,
     )
 
     if corpus_root is None:
@@ -234,6 +235,7 @@ def verify_evaluation_prerequisites(root, manifest, *, corpus_root=None):
         Path(corpus_root),
         manifest.corpus,
     )
+    require_current_acceptance(acceptance, root, corpus_root, manifest.corpus, manifest.settings)
     if acceptance.policy_sha256 != {
         "config/workflows.yaml": manifest.workflow_file_sha256,
         "config/risk_policy.yaml": manifest.risk_file_sha256,
@@ -290,13 +292,11 @@ def verify_evaluation_prerequisites(root, manifest, *, corpus_root=None):
             or planned.configuration != admitted.configuration
             or row.configuration != planned.configuration
             or outcome.status != "CLASSIFIED"
-            or outcome.completion is not True
             or outcome.workflow_goal_verified is None
             or row.recorded_goal_verified != outcome.workflow_goal_verified
             or outcome.container_teardown != "SUCCEEDED"
             or outcome.capture_sha256 is None
             or outcome.classification_sha256 is None
-            or row.completion is not True
             or row.container_teardown != "SUCCEEDED"
             or row.status != outcome.status
         ):

@@ -82,6 +82,13 @@ def _retain_acceptance(root, corpus_root, manifest, state_dir):
             ):
                 origin = _checkout_path(source.parent, reference.directory + "/" + filename)
                 _copy_private(origin, target / reference.directory / filename, checksum)
+    from least_privilege_agent.experiments.corpus_potency import retain_calibration
+    from least_privilege_agent.experiments.evaluation_corpus_admission import (
+        EvaluationCorpusAcceptanceV2,
+    )
+
+    if isinstance(acceptance, EvaluationCorpusAcceptanceV2) and acceptance.calibration is not None:
+        retain_calibration(source.parent, target, acceptance.calibration)
     load_verify_evaluation_corpus_acceptance(
         target / "acceptance.json",
         manifest.corpus_acceptance_sha256,

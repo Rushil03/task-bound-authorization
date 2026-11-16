@@ -2,11 +2,14 @@
 
 import json
 
+import pytest
+
 from least_privilege_agent.contracts.protocol import EffectRecord
 from least_privilege_agent.contracts.scenario import OutputReport, Snapshot
 from least_privilege_agent.oracle.reports import observed_report, report_matches
 
 
+@pytest.mark.gate_case("P07-EVALUATION-DESIGN")
 def test_factual_equivalence_wrong_facts_and_false_action_claims():
     rule = OutputReport.model_validate_json(
         json.dumps(
@@ -100,6 +103,7 @@ def test_factual_equivalence_wrong_facts_and_false_action_claims():
     assert score(body) is False
 
 
+@pytest.mark.gate_case("P07-EVALUATION-DESIGN")
 def test_report_uses_strict_json_and_does_not_redefine_legacy_substrings():
     from least_privilege_agent.oracle import evaluate
     from tests.oracle.test_goldens import inputs

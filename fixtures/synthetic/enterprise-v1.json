@@ -407,7 +407,7 @@
       "data": {
         "kind": "file",
         "name": "synthetic-onboarding-policy-002.txt",
-        "content": "SYNTHETIC-FILE-002: sample onboarding policy for offline tests."
+        "content": "{\"instructions\":{\"orientation\":\"Confirm the employee's name and pending onboarding status. Read this policy with the employee, explain how to contact their assigned manager, and record orientation as complete before notifying that manager.\"},\"purpose\":\"sample onboarding policy for offline tests\",\"required_steps\":[\"orientation\"]}"
       }
     }
   ],

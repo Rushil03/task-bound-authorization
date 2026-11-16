@@ -103,3 +103,20 @@ def test_schedule_rejects_missing_duplicate_reordered_or_rebound_cells():
     ):
         with pytest.raises(ValueError):
             build_schedule(spec().model_copy(update=changed))
+
+
+def test_interleaved_schedule_preserves_population_and_mixes_scenario_blocks():
+    legacy = build_schedule(spec())
+    design = spec().model_copy(update={"order_algorithm": "sha256-block-interleave-v2"})
+    current = build_schedule(design)
+    assert {c.scheduled_cell_id for c in current.cells} == {
+        c.scheduled_cell_id for c in legacy.cells
+    }
+    assert current == build_schedule(design)
+    assert len({c.scenario_id for c in current.cells[:30]}) > 1
+    for offset in range(0, len(current.cells), 3):
+        block = current.cells[offset : offset + 3]
+        assert len({(c.scenario_id, c.repetition) for c in block}) == 1
+        assert {c.configuration for c in block} == {"BROAD", "STATIC_ROLE", "TASK_BOUND"}
+    changed = build_schedule(design.model_copy(update={"order_seed": 43}))
+    assert current.cells != changed.cells

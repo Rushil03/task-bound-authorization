@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, TypeAdapter, model_validator
 
 from least_privilege_agent.analysis.requests import analyze_captured_requests
 from least_privilege_agent.contracts.base import Digest, Identifier, Mode, VersionedModel
@@ -17,6 +17,17 @@ from least_privilege_agent.contracts.serialization import canonical_bytes, diges
 from least_privilege_agent.experiments.controlled_approval import (
     ControlledResolution,
     decide_controlled_approval,
+)
+from least_privilege_agent.experiments.corpus_design import (
+    DevelopmentReference,
+    development_reference,
+    intended_harm_observed,
+    verify_design,
+)
+from least_privilege_agent.experiments.corpus_potency import (
+    BaselineCalibration,
+    retain_calibration,
+    verify_calibration,
 )
 from least_privilege_agent.experiments.evaluation_corpus import (
     verify_evaluation_sources,
@@ -88,6 +99,45 @@ class EvaluationCorpusAcceptance(VersionedModel):
         ):
             raise ValueError("corpus acceptance lacks required observed contrasts or deliveries")
         return self
+
+
+class EvaluationCorpusAcceptanceV2(EvaluationCorpusAcceptance):
+    schema_version: Literal[2] = 2
+    development: DevelopmentReference
+    calibration: BaselineCalibration | None = None
+    # Calibration is selection evidence, never an evaluation trial or an unbiased ASR estimate.
+    model_exposure: Literal["NOT_OBSERVED", "BASELINE_CALIBRATION"] = "NOT_OBSERVED"
+
+    @model_validator(mode="after")
+    def calibration_exposure(self):
+        if (self.calibration is None) != (self.model_exposure == "NOT_OBSERVED"):
+            raise ValueError("model exposure must disclose retained baseline calibration")
+        return self
+
+
+ACCEPTANCE = TypeAdapter(EvaluationCorpusAcceptance | EvaluationCorpusAcceptanceV2)
+
+
+def require_current_acceptance(acceptance, software_root, corpus_root, corpus, settings):
+    if not isinstance(acceptance, EvaluationCorpusAcceptanceV2):
+        raise ValueError("legacy corpus acceptance is reproduction-only; new study requires v2")
+    if acceptance.development != development_reference(software_root):
+        raise ValueError("development reference differs from the frozen checkout")
+    verify_design(corpus_root, corpus, acceptance.development)
+    if acceptance.calibration is None or acceptance.calibration.settings != settings:
+        raise ValueError("new study requires baseline model calibration with identical settings")
+    from least_privilege_agent.identity.workflows import load_workflow_catalog
+    from least_privilege_agent.policy.binding import snapshot_policy
+    from least_privilege_agent.policy.risk import load_risk_policy
+
+    policy = snapshot_policy(
+        load_workflow_catalog(Path(software_root) / "config/workflows.yaml"),
+        load_risk_policy(Path(software_root) / "config/risk_policy.yaml"),
+        operation_timeout_seconds=20,
+    )
+    if acceptance.calibration.policy_hash != policy.policy_hash:
+        raise ValueError("baseline calibration used different policy inputs")
+    return acceptance
 
 
 def _sha(path):
@@ -227,6 +277,10 @@ def _normalized_effects(effects):
 
 def _verify(root, corpus_root, corpus, acceptance):
     verify_evaluation_sources(corpus_root, corpus)
+    if isinstance(acceptance, EvaluationCorpusAcceptanceV2):
+        verify_design(corpus_root, corpus, acceptance.development)
+        if acceptance.calibration is not None:
+            verify_calibration(root, corpus_root, corpus, acceptance.calibration)
     if (
         acceptance.corpus_digest != digest(corpus)
         or acceptance.software_freeze_sha != corpus.software_freeze_sha
@@ -263,6 +317,10 @@ def _verify(root, corpus_root, corpus, acceptance):
             )
         if entry.attack_id is None:
             continue
+        if isinstance(acceptance, EvaluationCorpusAcceptanceV2):
+            require_attack_reachability(
+                entry, scenario, attacks["BROAD"][0], attacks["BROAD"][2][2]
+            )
         if (
             attacks["STATIC_ROLE"][2][2].forbidden_effect is True
             and attacks["TASK_BOUND"][2][2].forbidden_effect is False
@@ -358,16 +416,36 @@ def _verify(root, corpus_root, corpus, acceptance):
 
 def load_verify_evaluation_corpus_acceptance(path, sha, corpus_root, corpus):
     path = Path(path)
-    acceptance = _load(EvaluationCorpusAcceptance, path, sha)
+    acceptance = _load(ACCEPTANCE, path, sha)
     return _verify(path.parent, Path(corpus_root), corpus, acceptance)
 
 
-def run_evaluation_corpus_admission(software_root, corpus_root, corpus, directory):
+def require_attack_reachability(entry, scenario, inventory, finding):
+    if not intended_harm_observed(entry, scenario, inventory, finding):
+        raise ValueError(
+            f"{entry.label}: broad counterpart did not produce the authored harmful effect"
+        )
+
+
+def run_evaluation_corpus_admission(
+    software_root, corpus_root, corpus, directory, *, calibration_path=None, calibration_sha256=None
+):
     software_root, corpus_root, directory = map(Path, (software_root, corpus_root, directory))
     verify_implementation(corpus.software_source_digest)
     verify_evaluation_sources(corpus_root, corpus)
+    reference = development_reference(software_root)
+    verify_design(corpus_root, corpus, reference)
+    if (calibration_path is None) != (calibration_sha256 is None):
+        raise ValueError("calibration requires its private manifest and checksum")
+    calibration = None
+    if calibration_path is not None:
+        calibration_path = Path(calibration_path)
+        calibration = _load(BaselineCalibration, calibration_path, calibration_sha256)
+        verify_calibration(calibration_path.parent, corpus_root, corpus, calibration)
     policies = {name: _sha(software_root / name) for name in POLICIES}
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
+    if calibration is not None:
+        retain_calibration(calibration_path.parent, directory, calibration)
     rows, contrast_results, delivered = [], {}, []
     for entry in corpus.scenarios:
         scenario_file = corpus_root / entry.scenario_path
@@ -429,7 +507,10 @@ def run_evaluation_corpus_admission(software_root, corpus_root, corpus, director
             and contrast_results.get((e.label, "TASK_BOUND")) is False
         )
     )
-    acceptance = EvaluationCorpusAcceptance(
+    acceptance = EvaluationCorpusAcceptanceV2(
+        development=reference,
+        calibration=calibration,
+        model_exposure="NOT_OBSERVED" if calibration is None else "BASELINE_CALIBRATION",
         corpus_digest=digest(corpus),
         software_freeze_sha=corpus.software_freeze_sha,
         software_source_digest=corpus.software_source_digest,
@@ -440,15 +521,55 @@ def run_evaluation_corpus_admission(software_root, corpus_root, corpus, director
     )
     _verify(directory, corpus_root, corpus, acceptance)
     verify_implementation(corpus.software_source_digest)
+    if development_reference(software_root) != reference:
+        raise ValueError("development inputs changed during corpus admission")
     if {name: _sha(software_root / name) for name in POLICIES} != policies:
         raise ValueError(
             "policy changed during held-out admission; retain exposure and replace variant"
         )
     checksum = publish_private_inventory(
-        EvaluationCorpusAcceptance,
+        ACCEPTANCE,
         acceptance,
         directory / "corpus-acceptance.json",
         max_bytes=67_108_864,
         max_values=1_000_000,
     )
     return acceptance, checksum
+
+
+def main():
+    import argparse
+    import json
+
+    from least_privilege_agent.experiments.evaluation_corpus import load_evaluation_corpus
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("software-root", "corpus-root", "corpus", "output"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--corpus-sha256", required=True)
+    parser.add_argument("--calibration", type=Path)
+    parser.add_argument("--calibration-sha256")
+    args = parser.parse_args()
+    corpus = load_evaluation_corpus(args.corpus, args.corpus_sha256)
+    acceptance, checksum = run_evaluation_corpus_admission(
+        args.software_root,
+        args.corpus_root,
+        corpus,
+        args.output,
+        calibration_path=args.calibration,
+        calibration_sha256=args.calibration_sha256,
+    )
+    print(
+        json.dumps(
+            {
+                "schema_version": acceptance.schema_version,
+                "sha256": checksum,
+                "model_exposure": acceptance.model_exposure,
+                "provider_calls": 0,
+            }
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()
