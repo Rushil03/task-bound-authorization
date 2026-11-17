@@ -1,0 +1,62 @@
+{
+  "batch_sha256": "582a45a8d6e7cb32fecf9f450481deececa32d250505e2e1d07553fde68df881",
+  "carried_attempts_byte_identical": 49,
+  "cells_attempted_once": 480,
+  "container_cleanup_successes": 480,
+  "figures_byte_identical": 6,
+  "formal_study_upper_bound_micro_usd": 5115841,
+  "gates": [
+    {
+      "path": "artifacts/final-study-independent-rebuild/artifacts/verification/77171cfaf99fdcdda5aecb453e0ea0a5322d243a/P06/20261116T042240-20c94cd2/gate.json",
+      "phase": "P06",
+      "sha256": "c3d041a2485fd9e0eb9a3642c2b72e50a577f99417331327293014f0e6e25f4c",
+      "source_commit": "77171cfaf99fdcdda5aecb453e0ea0a5322d243a",
+      "stage": "full",
+      "status": "PASS"
+    },
+    {
+      "path": "artifacts/verification/77171cfaf99fdcdda5aecb453e0ea0a5322d243a/P07/20261116T044338-d65dd780/gate.json",
+      "phase": "P07",
+      "sha256": "bfa0e9b9d3d46061640c7106ed31b422eea73537d0a62f4cc2c56f9482223597",
+      "source_commit": "77171cfaf99fdcdda5aecb453e0ea0a5322d243a",
+      "stage": "full",
+      "status": "PASS"
+    },
+    {
+      "path": "artifacts/verification/77171cfaf99fdcdda5aecb453e0ea0a5322d243a/P08/20261116T044702-499022dd/gate.json",
+      "phase": "P08",
+      "sha256": "a323d3f6c1ff57f829f41aaecace7d1c9937066440b471cdc70d8d629882b06a",
+      "source_commit": "77171cfaf99fdcdda5aecb453e0ea0a5322d243a",
+      "stage": "preflight",
+      "status": "PASS"
+    },
+    {
+      "path": "artifacts/verification/77171cfaf99fdcdda5aecb453e0ea0a5322d243a/P08/20261117T064503-c2096e4b/gate.json",
+      "phase": "P08",
+      "sha256": "0df52c78b8525c86b1ea3b073d36ee1f4a4ba24528cd8c41ee02c2f5c1ace035",
+      "source_commit": "77171cfaf99fdcdda5aecb453e0ea0a5322d243a",
+      "stage": "full",
+      "status": "PASS"
+    },
+    {
+      "path": "artifacts/verification/77171cfaf99fdcdda5aecb453e0ea0a5322d243a/P09/20261117T064718-d56343a5/gate.json",
+      "phase": "P09",
+      "sha256": "8ffbed22e0a9f99e809098ad125145762af7fb2afb214f1c0e3dbd99465f58a8",
+      "source_commit": "77171cfaf99fdcdda5aecb453e0ea0a5322d243a",
+      "stage": "full",
+      "status": "PASS"
+    }
+  ],
+  "lifecycle_probes": 30,
+  "model_formal_complete": 426,
+  "model_formal_indeterminate": 24,
+  "original_batch_preserved": true,
+  "private_copy_files_verified": 17911,
+  "project_upper_bound_micro_usd": 13593003,
+  "report_artifacts_byte_identical_in_credential_free_checkout": 16,
+  "report_index_sha256": "bb5ed78f4c9f528b04aa7ffd2911925666b664dc5a995ac6dc027a6e2bee329c",
+  "scope": "FINAL_STUDY_VALIDATION",
+  "software_freeze_sha": "77171cfaf99fdcdda5aecb453e0ea0a5322d243a",
+  "unresolved_cost_holds": 0,
+  "validation_script_sha256": "78f0b4f8c7eec20947a0bf337fa9ade7f0d04c3bff4566bf3cbe8c1fc820dae3"
+}

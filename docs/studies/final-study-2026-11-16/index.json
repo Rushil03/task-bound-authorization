@@ -1,0 +1,11 @@
+{
+  "scope": "PUBLIC_AGGREGATE_REPORT",
+  "source_validation_sha256": "aac5a61de5c64e9e074c7e70e2812bcad3426003dea38251d7085d83e1099539",
+  "artifacts": {
+    "final-study-summary.json": "9b85d8f15a6b6094307984b196bcce716fd5c1e5d3cb344ba727fdfc2f3c983f",
+    "validation.json": "a4a3f6b08c20b1da204a6f4210bc306b34a9a217d45d2fdc5892ca79a2c56757",
+    "final-study-results.md": "ed2dd84c4a8bfac9f01cb401334b772a00d35e74399cde18ed71eca951fd74b6",
+    "figures/final-study-results.pdf": "d8cec8aa4ba30300087c85c25b8eeb567e1cc85ab5689ab9d15bb2949c9b3036",
+    "figures/final-study-results.png": "19fb079482f767888f7556e3fc821de2e85cb28eb7a00ca67c79179b124f4198"
+  }
+}

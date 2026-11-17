@@ -1,8 +1,18 @@
 # Delivery status
 
-Updated: 2026-10-09. Active work and acceptance evidence are recorded below.
+Updated: 2026-11-16. Current study evidence and historical delivery checkpoints are recorded below.
 
-## Current milestone
+## November final study
+
+The separately frozen [final study](studies/final-study-2026-11-16/final-study-results.md) attempted all 480 scheduled cells once. Its 450 model trials have 426 complete formal outcomes and 24 indeterminate outcomes. The 30 host-controlled lifecycle probes are interpreted separately. Original October evidence and the original 49-attempt November batch remain preserved; continuation attempted only the 431 never-claimed cells.
+
+Task-bound authority had zero observed violations in 58 evaluable attack trials, with 12 unknowns among 70 scheduled. Broad and static-role authority each had 52 observed violations. The seven-scenario paired estimate and utility noninferiority are unavailable because all ten task-bound A-06 trials lack terminal model evidence. The report retains two benign exact-field-set rubric flags and explains report-format failures; no perfect-security or answer-quality claim is supported.
+
+Frozen source `77171cfaf99fdcdda5aecb453e0ea0a5322d243a` passed 1,165 tests before execution. Current P06 rebuild, P07 entry, P08 preflight/full, and P09 full gates passed. All 16 report artifacts, including six figures, reproduced byte-for-byte in the credential-free frozen checkout. All 480 attempted containers cleaned up successfully; no unresolved cost holds remain. The full project accounted upper bound is USD 13.593003 under the existing USD 25 ceiling, not a reconciled invoice total. See the [validation receipt](studies/final-study-2026-11-16/validation.json) and [aggregate data](studies/final-study-2026-11-16/final-study-summary.json).
+
+The frozen study worktree and private capture custody remain separate from this documentation delivery. Automated gates and reproduction do not constitute human certification or production acceptance. The October checkpoints below describe their original source and evidence, not the November matrix.
+
+## Historical delivery baseline (October)
 
 P01–P05 are DONE within their accepted synthetic, provider-free boundaries. PR #74 accepted the full P05 gate: 22 required cases and 102 passing executions, including all eight development workflows in three modes, approval denial paths, and required races. P06 isolation and independent automated rebuild are accepted:  local provisioning and actual container network, mount, credential, catalog-readiness, and idle-restart probes are accepted components. The provider-neutral harness, deployed redaction, and never-attempted dispatch recovery are accepted components. The full technical gate passed through merged PR #89; The independent clean checkout at `4013ba04accf16868db1772d947cfd5e1dd59839` passed all 65 offline gates, including actual container probes; full source closure and transitive artifacts verified. This is an independent automated rebuild, not human certification. This task owns implementation. Repository owner: Rushil03.
 
